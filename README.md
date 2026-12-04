@@ -1,4 +1,4 @@
-# NeoPlayer
+# TPlayer
 
 <p align="center">
   <b>Feature-rich Android media player engine based on mpv</b>
@@ -10,28 +10,20 @@
   <img src="https://img.shields.io/badge/Kotlin-2.2.21-purple.svg" />
 </p>
 
-## Installation
-
-NeoPlayer is officially distributed through Google Play.
-
-* **Google Play Store:** [NeoPlayer on Google Play](https://play.google.com/store/apps/details?id=live.alist.mpv.gp)
-
----
-
 > [!NOTE]
 > This repository is an independently maintained and actively developed fork derived from the original **mpvEx** project.
 >
 > Original project: https://github.com/marlboro-advance/mpvEx
 >
-> NeoPlayer continues expanding the ecosystem with new features, active bug fixes, performance optimizations, Android TV adaptation, casting support, enhanced network streaming protocols, and UI refinements.
+> TPlayer continues expanding the ecosystem with new features, active bug fixes, performance optimizations, Android TV adaptation, casting support, enhanced network streaming protocols, and UI refinements.
 
 ---
 
 ## About
 
-**NeoPlayer** is a modern Android media player application built around the powerful mpv playback engine.
+**TPlayer** is a modern Android media player application built around the powerful mpv playback engine.
 
-This repository contains the open-source player core and related Android application components used as part of NeoPlayer development.
+This repository contains the open-source player core and related Android application components used as part of TPlayer development.
 
 The project originated from **mpvEx** and continues to build, innovate, and refactor upon that foundation to provide a clean, high-performance, and feature-rich media consumption experience across mobile and Android TV platforms.
 
@@ -86,7 +78,7 @@ Actively adapted for big-screen interfaces:
 
 ## Credits & Acknowledgments
 
-NeoPlayer relies on, builds upon, and draws technical or design inspiration from the amazing open-source community. We express our deepest gratitude to the creators and maintainers of the following projects:
+TPlayer relies on, builds upon, and draws technical or design inspiration from the amazing open-source community. We express our deepest gratitude to the creators and maintainers of the following projects:
 
 ### Core Player Engine & Foundations
 * **[mpvEx](https://github.com/marlboro-advance/mpvEx)** — The original foundation for this project core.
@@ -110,7 +102,7 @@ NeoPlayer relies on, builds upon, and draws technical or design inspiration from
 
 This repository is a maintained fork derived from **mpvEx**, while incorporating original developments, modern Jetpack Compose refactoring, and functional inspirations from the projects credited above.
 
-NeoPlayer is engineered as an independent media player solution. Major custom enhancements include:
+TPlayer is engineered as an independent media player solution. Major custom enhancements include:
 
 - Complete Android TV adaptation with D-pad navigation
 - Refactored Jetpack Compose UI architecture
@@ -127,7 +119,7 @@ All original project copyrights, licenses, and design credit belong to their res
 
 Unless otherwise stated, source code original to this repository or derived from mpvEx is distributed under the **Apache License 2.0**. See [`LICENSE`](LICENSE) for full details.
 
-NeoPlayer respects all open-source software licenses. Where specific functional concepts, layout ideas, or code structures were referenced from open-source projects (such as mpvRx, mpvKt, Next Player, etc.), those implementations are written with independent adjustments or managed in compliance with their respective licenses.
+TPlayer respects all open-source software licenses. Where specific functional concepts, layout ideas, or code structures were referenced from open-source projects (such as mpvRx, mpvKt, Next Player, etc.), those implementations are written with independent adjustments or managed in compliance with their respective licenses.
 
 Third-party libraries, native dependencies (including `libmpv`), and external packages included or linked in this repository remain subject to their own original open-source licenses (GPL/LGPL, Apache 2.0, MIT, etc.).
 
@@ -135,4 +127,4 @@ Third-party libraries, native dependencies (including `libmpv`), and external pa
 
 ## Disclaimer
 
-NeoPlayer is an independent open-source software project. It is not affiliated with, officially endorsed by, or directly associated with mpv, mpv-android, or any of the open-source projects listed in the Credits section. All trademarks and brand names belong to their respective owners.
+TPlayer is an independent open-source software project. It is not affiliated with, officially endorsed by, or directly associated with mpv, mpv-android, or any of the open-source projects listed in the Credits section. All trademarks and brand names belong to their respective owners.

@@ -1,5 +1,5 @@
 <resources>
-  <string name="app_name" translatable="false">NeoPlayer</string>
+  <string name="app_name" translatable="false">TPlayer</string>
   <string name="generic_reset">Reset</string>
   <string name="generic_share">Share</string>
   <string name="generic_confirm">Confirm</string>

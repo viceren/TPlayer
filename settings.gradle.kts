@@ -33,5 +33,5 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "NeoPlayer"
+rootProject.name = "TPlayer"
 include(":app")
