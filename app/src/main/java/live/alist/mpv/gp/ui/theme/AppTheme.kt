@@ -24,16 +24,18 @@ enum class AppTheme(
   val backgroundDark: Color,
   val isDynamic: Boolean = false,
 ) {
+  // 默认主题：Material 3 基线色系（与 NeoPlayer v1.8.4 一致：
+  // 亮色 primary #6750A4 / 深色 primary #D0BCFF，底色 #FFFBFE / #1C1B1F）
   Default(
     titleRes = R.string.theme_default,
-    primaryLight = Color(0xFF794F81),
-    primaryDark = Color(0xFFE8B5EF),
-    secondaryLight = Color(0xFF6A596C),
-    secondaryDark = Color(0xFFD6C0D6),
-    tertiaryLight = Color(0xFF82524D),
-    tertiaryDark = Color(0xFFF5B7B0),
-    backgroundLight = Color(0xFFFFF7FB),
-    backgroundDark = Color(0xFF161217),
+    primaryLight = Color(0xFF6750A4),
+    primaryDark = Color(0xFFD0BCFF),
+    secondaryLight = Color(0xFF625B71),
+    secondaryDark = Color(0xFFCCC2DC),
+    tertiaryLight = Color(0xFF7D5260),
+    tertiaryDark = Color(0xFFEFB8C8),
+    backgroundLight = Color(0xFFFFFBFE),
+    backgroundDark = Color(0xFF1C1B1F),
   ),
   Dynamic(
     titleRes = R.string.theme_dynamic,
