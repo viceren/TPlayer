@@ -34,10 +34,6 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Generate short SHA
-        id: vars
-        run: echo "SHORT_SHA=${GITHUB_SHA:0:7}" >> $GITHUB_ENV
-
       - name: Build release APK (arm64-v8a only)
         run: ./gradlew assembleStandardRelease --stacktrace
 
@@ -52,10 +48,34 @@ jobs:
           fi
           ls -lah "$APK"
 
+      - name: Decode signing keystore
+        if: ${{ secrets.SIGNING_KEYSTORE != '' }}
+        run: echo "${{ secrets.SIGNING_KEYSTORE }}" | base64 -d > release.keystore
+
+      - name: Sign APK
+        run: |
+          SRC="app/build/outputs/apk/standard/release/app-standard-arm64-v8a-release-unsigned.apk"
+          DST="app-standard-arm64-v8a-release-signed.apk"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          if [ -f release.keystore ]; then
+            "$BT/apksigner" sign \
+              --ks release.keystore \
+              --ks-key-alias "${{ secrets.SIGNING_KEY_ALIAS }}" \
+              --ks-pass "pass:${{ secrets.SIGNING_STORE_PASSWORD }}" \
+              --key-pass "pass:${{ secrets.SIGNING_KEY_PASSWORD }}" \
+              --min-sdk-version 26 \
+              --out "$DST" "$SRC"
+            "$BT/apksigner" verify --print-certs "$DST"
+          else
+            echo "SIGNING_KEYSTORE secret not set, publishing unsigned APK"
+            cp "$SRC" "$DST"
+          fi
+          rm -f release.keystore
+
       - name: Copy artifact
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/standard/release/app-standard-arm64-v8a-release-unsigned.apk dist/TPlayer-arm64-v8a.apk
+          cp app-standard-arm64-v8a-release-signed.apk dist/TPlayer-arm64-v8a.apk
           sha256sum dist/TPlayer-arm64-v8a.apk | awk '{ print $1 }' > dist/TPlayer-arm64-v8a.apk.sha256
 
       - name: Publish to Releases (rolling nightly)
@@ -73,6 +93,7 @@ jobs:
             | Branch | ${{ github.ref_name }} |
             | Architecture | arm64-v8a only |
             | Package | com.viceren.tplayer |
+            | Signature | Release key (voreulch); unsigned fallback if SIGNING_KEYSTORE secret is absent |
 
             由 `main` 分支推送自动触发构建。此滚动发布在每次推送后覆盖更新。
           files: |
