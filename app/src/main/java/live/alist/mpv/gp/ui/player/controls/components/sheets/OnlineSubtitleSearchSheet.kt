@@ -19,7 +19,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import live.alist.mpv.gp.R
+import live.alist.mpv.gp.repository.subtitle.SubtitleProvider
 import live.alist.mpv.gp.repository.wyzie.WyzieSubtitle
+import live.alist.mpv.gp.repository.xunlei.XunleiResult
 import live.alist.mpv.gp.ui.theme.spacing
 import live.alist.mpv.gp.utils.media.MediaInfoParser
 import kotlinx.collections.immutable.ImmutableList
@@ -27,6 +29,7 @@ import kotlinx.collections.immutable.toImmutableList
 
 sealed class OnlineSubtitleItem {
   data class OnlineTrack(val subtitle: WyzieSubtitle) : OnlineSubtitleItem()
+  data class XunleiTrack(val subtitle: XunleiResult) : OnlineSubtitleItem()
   data class Header(val title: String) : OnlineSubtitleItem()
   object Divider : OnlineSubtitleItem()
 }
@@ -40,6 +43,15 @@ fun OnlineSubtitleSearchSheet(
   searchResults: ImmutableList<WyzieSubtitle> = emptyList<WyzieSubtitle>().toImmutableList(),
   isOnlineSectionExpanded: Boolean = true,
   onToggleOnlineSection: () -> Unit = {},
+  // Xunlei provider results
+  xunleiResults: ImmutableList<XunleiResult> = emptyList<XunleiResult>().toImmutableList(),
+  onDownloadXunlei: (XunleiResult) -> Unit = {},
+  isXunleiSectionExpanded: Boolean = true,
+  onToggleXunleiSection: () -> Unit = {},
+  // Provider filter
+  selectedProviders: Set<SubtitleProvider> = setOf(SubtitleProvider.WYZIE, SubtitleProvider.XUNLEI),
+  onToggleProvider: (SubtitleProvider) -> Unit = {},
+  onSelectAllProviders: () -> Unit = {},
   modifier: Modifier = Modifier,
   mediaTitle: String = "",
   // Autocomplete & Series Selection
@@ -57,7 +69,7 @@ fun OnlineSubtitleSearchSheet(
   onSelectEpisode: (live.alist.mpv.gp.repository.wyzie.WyzieEpisode) -> Unit = {},
   onClearMediaSelection: () -> Unit = {}
 ) {
-  val items = remember(searchResults, isSearching, isOnlineSectionExpanded) {
+  val items = remember(searchResults, isSearching, isOnlineSectionExpanded, xunleiResults, isXunleiSectionExpanded) {
     val list = mutableListOf<OnlineSubtitleItem>()
     
     // Online Search Results section
@@ -65,6 +77,14 @@ fun OnlineSubtitleSearchSheet(
         list.add(OnlineSubtitleItem.Header("Online Results (${searchResults.size})"))
         if (isOnlineSectionExpanded) {
             list.addAll(searchResults.map { OnlineSubtitleItem.OnlineTrack(it) })
+        }
+    }
+
+    // Xunlei Search Results section
+    if (xunleiResults.isNotEmpty()) {
+        list.add(OnlineSubtitleItem.Header("Xunlei Results (${xunleiResults.size})"))
+        if (isXunleiSectionExpanded) {
+            list.addAll(xunleiResults.map { OnlineSubtitleItem.XunleiTrack(it) })
         }
     }
 
@@ -229,6 +249,33 @@ fun OnlineSubtitleSearchSheet(
           )
         }
       }
+      // 提供商筛选：全部 / Wyzie / 迅雷
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.extraSmall),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        val allSelected = selectedProviders.contains(SubtitleProvider.WYZIE) &&
+          selectedProviders.contains(SubtitleProvider.XUNLEI)
+        FilterChip(
+          selected = allSelected,
+          onClick = onSelectAllProviders,
+          label = { Text("All", style = MaterialTheme.typography.labelLarge) }
+        )
+        FilterChip(
+          selected = selectedProviders.contains(SubtitleProvider.WYZIE),
+          onClick = { onToggleProvider(SubtitleProvider.WYZIE) },
+          label = { Text("Wyzie", style = MaterialTheme.typography.labelLarge) }
+        )
+        FilterChip(
+          selected = selectedProviders.contains(SubtitleProvider.XUNLEI),
+          onClick = { onToggleProvider(SubtitleProvider.XUNLEI) },
+          label = { Text("Xunlei", style = MaterialTheme.typography.labelLarge) }
+        )
+      }
+
       if (isSearching) {
         LinearProgressIndicator(
           modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.spacing.medium).height(2.dp),
@@ -245,12 +292,24 @@ fun OnlineSubtitleSearchSheet(
                 modifier = Modifier.padding(horizontal = MaterialTheme.spacing.small, vertical = 2.dp)
             )
         }
+        is OnlineSubtitleItem.XunleiTrack -> {
+            XunleiSubtitleRow(
+                subtitle = item.subtitle,
+                onDownload = { onDownloadXunlei(item.subtitle) },
+                modifier = Modifier.padding(horizontal = MaterialTheme.spacing.small, vertical = 2.dp)
+            )
+        }
         is OnlineSubtitleItem.Header -> {
             val isOnlineHeader = item.title.startsWith("Online Results")
+            val isXunleiHeader = item.title.startsWith("Xunlei Results")
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (isOnlineHeader) Modifier.clickable { onToggleOnlineSection() } else Modifier)
+                    .then(
+                        if (isOnlineHeader) Modifier.clickable { onToggleOnlineSection() }
+                        else if (isXunleiHeader) Modifier.clickable { onToggleXunleiSection() }
+                        else Modifier
+                    )
                     .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.extraSmall),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -261,9 +320,15 @@ fun OnlineSubtitleSearchSheet(
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                 )
-                if (isOnlineHeader) {
-                    Icon(
+                when {
+                    isOnlineHeader -> Icon(
                         imageVector = if (isOnlineSectionExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    isXunleiHeader -> Icon(
+                        imageVector = if (isXunleiSectionExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
@@ -344,6 +409,56 @@ fun TmdbResultRow(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+@Composable
+fun XunleiSubtitleRow(
+    subtitle: XunleiResult,
+    onDownload: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth().clickable { onDownload() },
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = subtitle.displayName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = subtitle.displayLanguage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = " • Xunlei",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                    subtitle.ext?.takeIf { it.isNotBlank() }?.let {
+                        Text(
+                            text = " • ${it.uppercase()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
+                }
+            }
+            IconButton(onClick = onDownload) {
+                Icon(imageVector = Icons.Default.Download, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
         }
     }
 }

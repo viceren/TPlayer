@@ -143,6 +143,11 @@ fun PlayerSheets(
       val results by viewModel.wyzieSearchResults.composeCollectAsState()
       val isOnlineSectionExpanded by viewModel.isOnlineSectionExpanded.composeCollectAsState()
 
+      // Xunlei subtitle results & provider filter
+      val xunleiResults by viewModel.xunleiSearchResults.composeCollectAsState()
+      val isXunleiSectionExpanded by viewModel.isXunleiSectionExpanded.composeCollectAsState()
+      val selectedProviders by viewModel.selectedSubtitleProviders.composeCollectAsState()
+
       // Media Search / Autocomplete
       val mediaResults by viewModel.mediaSearchResults.composeCollectAsState()
       val isSearchingMedia by viewModel.isSearchingMedia.composeCollectAsState()
@@ -163,6 +168,13 @@ fun PlayerSheets(
         searchResults = results.toImmutableList(),
         isOnlineSectionExpanded = isOnlineSectionExpanded,
         onToggleOnlineSection = { viewModel.toggleOnlineSection() },
+        xunleiResults = xunleiResults.toImmutableList(),
+        onDownloadXunlei = { viewModel.downloadXunleiSubtitle(it) },
+        isXunleiSectionExpanded = isXunleiSectionExpanded,
+        onToggleXunleiSection = { viewModel.toggleXunleiSection() },
+        selectedProviders = selectedProviders,
+        onToggleProvider = { viewModel.toggleSubtitleProvider(it) },
+        onSelectAllProviders = { viewModel.selectAllSubtitleProviders() },
         mediaTitle = viewModel.currentMediaTitle,
         // Autocomplete & Series Selection
         mediaSearchResults = mediaResults.toImmutableList(),

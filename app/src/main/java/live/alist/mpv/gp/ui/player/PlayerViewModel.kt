@@ -23,6 +23,9 @@ import live.alist.mpv.gp.preferences.PlayerPreferences
 import live.alist.mpv.gp.preferences.SubtitlesPreferences
 import live.alist.mpv.gp.repository.wyzie.WyzieSearchRepository
 import live.alist.mpv.gp.repository.wyzie.WyzieSubtitle
+import live.alist.mpv.gp.repository.subtitle.SubtitleProvider
+import live.alist.mpv.gp.repository.xunlei.XunleiResult
+import live.alist.mpv.gp.repository.xunlei.XunleiSubtitleRepository
 import live.alist.mpv.gp.utils.media.ChecksumUtils
 import live.alist.mpv.gp.utils.media.MediaInfoParser
 import `is`.xyz.mpv.MPVLib
@@ -91,6 +94,7 @@ class PlayerViewModel(
   private val json: Json by inject()
   private val playbackStateDao: live.alist.mpv.gp.database.dao.PlaybackStateDao by inject()
   private val wyzieRepository: WyzieSearchRepository by inject()
+  private val xunleiRepository: XunleiSubtitleRepository by inject()
 
   // Playlist items for the playlist sheet
   private val _playlistItems = kotlinx.coroutines.flow.MutableStateFlow<List<live.alist.mpv.gp.ui.player.controls.components.sheets.PlaylistItem>>(emptyList())
@@ -99,6 +103,28 @@ class PlayerViewModel(
   // Wyzie Search Results
   private val _wyzieSearchResults = MutableStateFlow<List<WyzieSubtitle>>(emptyList())
   val wyzieSearchResults: StateFlow<List<WyzieSubtitle>> = _wyzieSearchResults.asStateFlow()
+
+  // Xunlei Search Results
+  private val _xunleiSearchResults = MutableStateFlow<List<XunleiResult>>(emptyList())
+  val xunleiSearchResults: StateFlow<List<XunleiResult>> = _xunleiSearchResults.asStateFlow()
+
+  private val _isXunleiSectionExpanded = MutableStateFlow(true)
+  val isXunleiSectionExpanded: StateFlow<Boolean> = _isXunleiSectionExpanded.asStateFlow()
+
+  // 在线字幕提供商筛选，默认 Wyzie + 迅雷双源
+  private val _selectedSubtitleProviders = MutableStateFlow<Set<SubtitleProvider>>(
+    setOf(SubtitleProvider.WYZIE, SubtitleProvider.XUNLEI)
+  )
+  val selectedSubtitleProviders: StateFlow<Set<SubtitleProvider>> = _selectedSubtitleProviders.asStateFlow()
+
+  // 记录最近一次搜索参数，切换提供商筛选后用于重搜
+  private data class SubtitleQuery(
+    val title: String,
+    val season: Int?,
+    val episode: Int?,
+    val year: String?
+  )
+  private var lastSubtitleQuery: SubtitleQuery? = null
 
   private val _isDownloadingSub = MutableStateFlow(false)
   val isDownloadingSub: StateFlow<Boolean> = _isDownloadingSub.asStateFlow()
@@ -138,6 +164,35 @@ class PlayerViewModel(
 
   fun toggleOnlineSection() {
       _isOnlineSectionExpanded.value = !_isOnlineSectionExpanded.value
+  }
+
+  fun toggleXunleiSection() {
+      _isXunleiSectionExpanded.value = !_isXunleiSectionExpanded.value
+  }
+
+  fun toggleSubtitleProvider(provider: SubtitleProvider) {
+      val current = _selectedSubtitleProviders.value
+      _selectedSubtitleProviders.value =
+          if (provider in current) current - provider else current + provider
+      // 用最近一次搜索参数重新触发搜索，以便立即刷新结果
+      lastSubtitleQuery?.let { searchSubtitles(it.title, it.season, it.episode, it.year) }
+  }
+
+  fun selectAllSubtitleProviders() {
+      val all = setOf(SubtitleProvider.WYZIE, SubtitleProvider.XUNLEI)
+      if (_selectedSubtitleProviders.value == all) return
+      _selectedSubtitleProviders.value = all
+      lastSubtitleQuery?.let { searchSubtitles(it.title, it.season, it.episode, it.year) }
+  }
+
+  // 迅雷字幕名称通常带 SxxExx 标识，季播拼接以提高匹配率
+  private fun buildXunleiQuery(title: String, season: Int?, episode: Int?): String {
+      val base = title.trim()
+      return if (season != null && episode != null) {
+          "%s S%02dE%02d".format(base, season, episode)
+      } else {
+          base
+      }
   }
 
   // Cache for video metadata to avoid re-extracting — LruCache handles bounds + thread-safety
@@ -720,17 +775,57 @@ class PlayerViewModel(
 
   // --- Subtitle Search ---
   fun searchSubtitles(query: String, season: Int? = null, episode: Int? = null, year: String? = null) {
+     lastSubtitleQuery = SubtitleQuery(query, season, episode, year)
      viewModelScope.launch {
          _isSearchingSub.value = true
-         wyzieRepository.search(query, season, episode, year)
-             .onSuccess { results ->
-                 _wyzieSearchResults.value = results
+         val providers = _selectedSubtitleProviders.value
+
+         // 未选中的提供商立即清空旧结果
+         if (SubtitleProvider.WYZIE !in providers) _wyzieSearchResults.value = emptyList()
+         if (SubtitleProvider.XUNLEI !in providers) _xunleiSearchResults.value = emptyList()
+
+         val wyzieJob = if (SubtitleProvider.WYZIE in providers) {
+             launch {
+                 wyzieRepository.search(query, season, episode, year)
+                     .onSuccess { results ->
+                         _wyzieSearchResults.value = results
+                     }
+                     .onFailure {
+                         showToast("Search failed: ${it.message}")
+                     }
              }
-             .onFailure {
-                 showToast("Search failed: ${it.message}")
+         } else null
+
+         val xunleiJob = if (SubtitleProvider.XUNLEI in providers) {
+             launch {
+                 xunleiRepository.search(buildXunleiQuery(query, season, episode))
+                     .onSuccess { results ->
+                         _xunleiSearchResults.value = results
+                     }
+                     .onFailure {
+                         // 迅雷搜索失败静默处理，避免与 Wyzie 的提示重复打扰
+                     }
              }
+         } else null
+
+         wyzieJob?.join()
+         xunleiJob?.join()
          _isSearchingSub.value = false
      }
+  }
+
+  fun downloadXunleiSubtitle(subtitle: XunleiResult) {
+      viewModelScope.launch {
+          _isDownloadingSub.value = true
+          xunleiRepository.download(subtitle, currentMediaTitle)
+              .onSuccess { uri ->
+                  addSubtitle(uri)
+              }
+              .onFailure {
+                  showToast("Download failed: ${it.message}")
+              }
+          _isDownloadingSub.value = false
+      }
   }
 
   fun downloadSubtitle(subtitle: WyzieSubtitle) {

@@ -2,6 +2,7 @@ package live.alist.mpv.gp.di
 
 import live.alist.mpv.gp.domain.anime4k.Anime4KManager
 import live.alist.mpv.gp.repository.wyzie.WyzieSearchRepository
+import live.alist.mpv.gp.repository.xunlei.XunleiSubtitleRepository
 import okhttp3.OkHttpClient
 import org.koin.dsl.module
 import org.koin.android.ext.koin.androidContext
@@ -17,4 +18,5 @@ val domainModule = module {
     }
     single { Anime4KManager(androidContext()) }
     single { WyzieSearchRepository(androidContext(), get(), get(), get()) }
+    single { XunleiSubtitleRepository(androidContext(), get(), get(), get()) }
 }
