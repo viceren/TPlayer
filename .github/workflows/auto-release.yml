@@ -49,8 +49,13 @@ jobs:
           ls -lah "$APK"
 
       - name: Decode signing keystore
-        if: ${{ secrets.SIGNING_KEYSTORE != '' }}
-        run: echo "${{ secrets.SIGNING_KEYSTORE }}" | base64 -d > release.keystore
+        run: |
+          if [ -n "${{ secrets.SIGNING_KEYSTORE }}" ]; then
+            echo "${{ secrets.SIGNING_KEYSTORE }}" | base64 -d > release.keystore
+            echo "Signing keystore decoded"
+          else
+            echo "SIGNING_KEYSTORE secret not set, will publish unsigned APK"
+          fi
 
       - name: Sign APK
         run: |
