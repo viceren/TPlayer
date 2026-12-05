@@ -28,10 +28,25 @@ class LibavAudioExtractor(private val context: Context?) {
         @Volatile
         private var available: Boolean? = null
 
+        /**
+         * 预加载 ffmpeg 依赖库。
+         *
+         * APK 使用 useLegacyPackaging = false，.so 只存在于 APK 内部、不释放到 lib 目录，
+         * 而 libavaudioext.so 内部是用 dlopen("libavformat.so") 按裸名查找的，
+         * 裸名不会搜索 APK，必须先 System.loadLibrary 载入，dlopen 才会复用已加载实例。
+         */
+        private fun preloadFfmpeg() {
+            listOf("avutil", "swresample", "swscale", "avcodec", "avformat").forEach { name ->
+                runCatching { System.loadLibrary(name) }
+                    .onFailure { Log.w(TAG, "preload lib$name failed: ${it.message}") }
+            }
+        }
+
         /** 原生库是否可用（加载失败或 probe 失败返回 false） */
         fun isAvailable(): Boolean {
             available?.let { return it }
             val result = try {
+                preloadFfmpeg()
                 System.loadLibrary("avaudioext")
                 LibavAudioExtractor(null).nativeProbe() == 1
             } catch (t: Throwable) {
