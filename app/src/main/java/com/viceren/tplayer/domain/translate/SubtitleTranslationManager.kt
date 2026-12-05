@@ -1,7 +1,9 @@
 package com.viceren.tplayer.domain.translate
 
+import android.content.Context
 import com.viceren.tplayer.domain.ai.AiSubtitleTranscriber
 import com.viceren.tplayer.domain.ai.SubtitleCue
+import com.viceren.tplayer.domain.ai.TranslationManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
@@ -14,8 +16,11 @@ import java.util.Locale
  *
  * 负责：读取字幕文件 → 解析为 cue 列表 → 按批调用翻译引擎 → 写回新字幕文件。
  * 支持 SRT / VTT / ASS 的读取与写出；翻译时保留时间轴与序号，只替换文本。
+ *
+ * 新增：ML Kit 翻译委托给 TranslationManager（带缓存、韩语后处理、批量优化）。
  */
 class SubtitleTranslationManager(
+  private val context: Context,
   private val mlKitTranslator: MlKitTranslator,
   private val googleTranslator: GoogleTranslator,
   private val bingTranslator: BingTranslator,
@@ -30,11 +35,15 @@ class SubtitleTranslationManager(
     val fraction: Float get() = if (total <= 0) 0f else done.toFloat() / total
   }
 
+  // 懒加载 TranslationManager
+  private val translationManager by lazy { TranslationManager(context) }
+
   private fun translatorFor(engine: String): SubtitleTranslator = when (engine.uppercase(Locale.US)) {
     "GOOGLE" -> googleTranslator
     "BING" -> bingTranslator
     "LLM" -> llmTranslator
-    else -> mlKitTranslator
+    "MLKIT" -> MlKitTranslatorAdapter(translationManager)
+    else -> MlKitTranslatorAdapter(translationManager) // 默认走新的 ML Kit 实现
   }
 
   /**
@@ -297,4 +306,20 @@ internal class SubtitleDocument(
       return SubtitleDocument(cues, header)
     }
   }
+}
+
+/** 适配器：将 TranslationManager 适配为 SubtitleTranslator 接口 */
+private class MlKitTranslatorAdapter(
+  private val manager: TranslationManager
+) : SubtitleTranslator {
+  override suspend fun prepare(sourceLang: String, targetLang: String) {
+    // TranslationManager 内部懒加载翻译器，无需显式 prepare
+  }
+
+  override suspend fun translateBatch(
+    texts: List<String>,
+    sourceLang: String,
+    targetLang: String,
+    context: List<String>
+  ): List<String> = manager.translateBatch(texts, targetLang, sourceLang)
 }
