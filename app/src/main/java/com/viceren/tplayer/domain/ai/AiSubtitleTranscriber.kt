@@ -53,9 +53,9 @@ class AiSubtitleTranscriber(
     companion object {
         private const val TAG = "AiSubtitleTranscriber"
         const val SAMPLE_RATE = 16000
-        // 首块更短，让第一条字幕尽快出现；之后按 30 秒分块。
-        private const val FIRST_CHUNK_MS = 15_000L
-        private const val CHUNK_MS = 30_000L
+        // 分块尽量短，让字幕尽快出现并跟上播放进度；Whisper 需要更长上下文，单独放宽。
+        private const val CHUNK_MS = 4_000L
+        private const val WHISPER_CHUNK_MS = 15_000L
         // 音频抽取预取队列长度：抽取与识别并行，最多领先识别 2 块。
         private const val PREFETCH_CHUNKS = 2
         private const val VAD_WINDOW = 512
@@ -85,6 +85,7 @@ class AiSubtitleTranscriber(
         format: String,
         onlineConfig: OnlineAsrClient.Config? = null,
         language: String = "",
+        startMs: Long = 0L,
         onProgress: (Progress) -> Unit,
         onChunkCues: (suspend (List<SubtitleCue>, Float) -> Unit)? = null
     ): Result<TranscribeResult> = withContext(Dispatchers.IO) {
@@ -93,7 +94,7 @@ class AiSubtitleTranscriber(
                 return@withContext Result.failure(it)
             }
             session.use { s ->
-                val plan = chunkPlan(s.durationMs)
+                val plan = chunkPlan(s.durationMs, startMs, s.splitWithVad.not())
                 val total = plan.size.coerceAtLeast(1)
                 val cues = mutableListOf<SubtitleCue>()
                 val channel = Channel<Chunk>(capacity = PREFETCH_CHUNKS)
@@ -189,7 +190,7 @@ class AiSubtitleTranscriber(
     ) : java.lang.AutoCloseable {
 
         /** Whisper 自身按 30 秒窗口建模，不再用 VAD 短切，避免破坏上下文与标点。 */
-        private val splitWithVad: Boolean get() = model.type != AiSubtitleModelType.WHISPER
+        val splitWithVad: Boolean get() = model.type != AiSubtitleModelType.WHISPER
 
         fun readWindow(fromMs: Long, toMs: Long): FloatArray? = extractor.readWindow(fromMs, toMs)
 
@@ -292,18 +293,19 @@ class AiSubtitleTranscriber(
         }
     }
 
-    /** 首块 15 秒、之后 30 秒的分块计划（时长确定，进度总数无需重算）。 */
-    private fun chunkPlan(durationMs: Long): List<LongRange> {
+    /**
+     * 分块计划：从 [startMs] 开始（支持“从当前播放位置开始生成”），
+     * 普通模型 4 秒一块以降低出字幕延迟，Whisper 用 15 秒保留上下文。
+     */
+    private fun chunkPlan(durationMs: Long, startMs: Long, whisper: Boolean): List<LongRange> {
         if (durationMs <= 0) return emptyList()
+        val chunk = if (whisper) WHISPER_CHUNK_MS else CHUNK_MS
         val plan = mutableListOf<LongRange>()
-        var start = 0L
-        var first = true
+        var start = startMs.coerceIn(0L, (durationMs - 1).coerceAtLeast(0L))
         while (start < durationMs) {
-            val length = if (first) FIRST_CHUNK_MS else CHUNK_MS
-            val end = (start + length).coerceAtMost(durationMs)
+            val end = (start + chunk).coerceAtMost(durationMs)
             plan.add(start until end)
             start = end
-            first = false
         }
         return plan
     }

@@ -49,6 +49,8 @@ class AiSubtitleService : Service() {
         const val EXTRA_MODEL_ID = "extra_model_id"
         const val EXTRA_FORMAT = "extra_format"
         const val EXTRA_OUTPUT_PATH = "extra_output_path"
+        /** 从当前播放位置开始转写（毫秒），0 表示从头开始 */
+        const val EXTRA_START_MS = "extra_start_ms"
 
         private const val CHANNEL_ID = "ai_subtitles_channel"
         private const val NOTI_ID = 20261026
@@ -184,6 +186,7 @@ class AiSubtitleService : Service() {
         val modelId = intent.getStringExtra(EXTRA_MODEL_ID) ?: AiSubtitleModels.DEFAULT.id
         val format = intent.getStringExtra(EXTRA_FORMAT) ?: "srt"
         val outputPath = intent.getStringExtra(EXTRA_OUTPUT_PATH)
+        val startMs = intent.getLongExtra(EXTRA_START_MS, 0L).coerceAtLeast(0L)
 
         startForegroundCompat(getString(R.string.ai_sub_preparing), title, 0f, false)
 
@@ -203,7 +206,9 @@ class AiSubtitleService : Service() {
             val translationFirst =
                 prefs.bilingualOrder.get() ==
                     com.viceren.tplayer.preferences.SubtitlesPreferences.BilingualOrder.TranslationFirst
-            val cacheKey = cacheKey(videoUri, modelId, language, translate, targetLang)
+            // 从中间位置开始的任务单独缓存在不同 key 上，避免命中整片结果
+            val cacheKey = cacheKey(videoUri, modelId, language, translate, targetLang) +
+                if (startMs > 0L) "@${startMs / 1000L}" else ""
 
             // 已生成过同样的字幕：直接回填结果，避免重复转写与翻译。
             cachedResultUri(this@AiSubtitleService, cacheKey)?.let { cached ->
@@ -315,6 +320,7 @@ class AiSubtitleService : Service() {
                     format = format,
                     onlineConfig = online,
                     language = language,
+                    startMs = startMs,
                     onProgress = { p ->
                         _state.value = _state.value.copy(
                             stage = p.stage,

@@ -303,9 +303,13 @@ fun AiSubtitleDialog(
                             downloadedFlags[selectedModelId] == true,
                         onClick = {
                             val mediaUri = runCatching { android.net.Uri.parse(mediaPath) }.getOrNull()
+                            // 从当前播放位置开始生成，避免“边播边转”时还要从 0 追进度
+                            val posMs = ((MPVLib.getPropertyString("time-pos")?.toDoubleOrNull() ?: 0.0) * 1000).toLong()
+                            val startMs = (posMs - 1_000L).coerceAtLeast(0L)
                             val intent = Intent(context, AiSubtitleService::class.java).apply {
                                 action = AiSubtitleService.ACTION_GENERATE
                                 putExtra(AiSubtitleService.EXTRA_VIDEO_URI, mediaPath)
+                                putExtra(AiSubtitleService.EXTRA_START_MS, startMs)
                                 putExtra(AiSubtitleService.EXTRA_MEDIA_TITLE, mediaTitle)
                                 putExtra(AiSubtitleService.EXTRA_MODEL_ID, selectedModelId)
                                 putExtra(AiSubtitleService.EXTRA_FORMAT, format)
