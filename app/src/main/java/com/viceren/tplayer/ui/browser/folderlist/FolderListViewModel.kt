@@ -348,7 +348,8 @@ class FolderListViewModel(
               if (!hasExistingData) {
                 _scanStatus.value = "Found $count folders..."
               }
-            }
+            },
+            extraPaths = foldersPreferences.scanPaths.get().toList()
           )
 
         Log.d(TAG, "Fast scan completed: found ${fastFolders.size} folders")

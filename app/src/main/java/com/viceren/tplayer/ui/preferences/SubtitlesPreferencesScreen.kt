@@ -67,7 +67,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import me.zhanghai.compose.preference.ListPreference
 import me.zhanghai.compose.preference.Preference
-import me.zhanghai.compose.preference.ProvidePreferenceLocals
 import me.zhanghai.compose.preference.SliderPreference
 import me.zhanghai.compose.preference.SwitchPreference
 import me.zhanghai.compose.preference.TextFieldPreference
@@ -117,7 +116,7 @@ object SubtitlesPreferencesScreen : Screen {
         )
       },
     ) { padding ->
-      ProvidePreferenceLocals {
+      ProvideFlatPreferenceTheme {
         val fontsFolder by preferences.fontsFolder.collectAsState()
         var availableFonts by remember { mutableStateOf<List<String>>(emptyList()) }
         var customFontEntries by remember { mutableStateOf<List<CustomFontEntry>>(emptyList()) }

@@ -437,6 +437,7 @@ private fun NeoNavigationRail(
       .fillMaxHeight()
       .width(88.dp)
       .statusBarsPadding()
+      .navigationBarsPadding()
       .padding(vertical = 16.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
@@ -455,7 +456,9 @@ private fun NeoNavigationRail(
       )
     }
 
-    Spacer(modifier = Modifier.height(20.dp))
+    // Push the navigation items to the bottom-left for easier one-handed reach
+    Spacer(modifier = Modifier.weight(1f))
+    Spacer(modifier = Modifier.height(16.dp))
 
     mainTabs.forEachIndexed { index, tab ->
       val selected = index == selectedTab

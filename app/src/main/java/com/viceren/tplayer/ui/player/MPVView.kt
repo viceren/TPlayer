@@ -95,13 +95,15 @@ class MPVView(
   var aid: Int by TrackDelegate("aid")
 
   override fun initOptions() {
-    val profile = decoderPreferences.profile.get()
-    MPVLib.setOptionString("profile", profile)
+    applyMpvProfile(MPVProfile.fromValue(decoderPreferences.profile.get()))
     setVo(if (decoderPreferences.gpuNext.get()) "gpu-next" else "gpu")
     
-    // Set GPU API context (Vulkan or OpenGL)
+    // Set GPU API context (Vulkan or zero-copy Android surface)
     if (decoderPreferences.useVulkan.get()) {
       MPVLib.setOptionString("gpu-context", "androidvk")
+    } else if (decoderPreferences.useSurfaceMode.get()) {
+      // Render directly into the ANativeWindow for zero-copy output.
+      MPVLib.setOptionString("gpu-context", "android")
     }
 
     // Set hwdec with fallback order: HW+ (mediacodec) -> HW (mediacodec-copy) -> SW (no)
@@ -150,6 +152,39 @@ class MPVView(
     setupPlugins()
     setupSubtitlesOptions()
     setupAudioOptions()
+  }
+
+  /**
+   * Applies the selected playback profile.
+   *
+   * "fast", "gpu-hq" and "sw-fast" are mpv built-in profiles. The remaining
+   * presets are expanded into explicit options so every entry has an effect
+   * (mpv has no built-in "default", "high-quality" or "low-latency" profiles).
+   */
+  private fun applyMpvProfile(profile: MPVProfile) {
+    when (profile) {
+      MPVProfile.Default -> Unit
+      MPVProfile.Fast -> MPVLib.setOptionString("profile", "fast")
+      MPVProfile.GpuHQ -> MPVLib.setOptionString("profile", "gpu-hq")
+      MPVProfile.SwFast -> MPVLib.setOptionString("profile", "sw-fast")
+      MPVProfile.HighQuality -> {
+        MPVLib.setOptionString("profile", "gpu-hq")
+        MPVLib.setOptionString("scale", "ewa_lanczossharp")
+        MPVLib.setOptionString("cscale", "ewa_lanczossharp")
+        MPVLib.setOptionString("dscale", "mitchell")
+        MPVLib.setOptionString("scale-antiring", "0.7")
+        MPVLib.setOptionString("cscale-antiring", "0.7")
+        MPVLib.setOptionString("dither-depth", "auto")
+        MPVLib.setOptionString("correct-downscaling", "yes")
+        MPVLib.setOptionString("linear-downscaling", "yes")
+        MPVLib.setOptionString("sigmoid-upscaling", "yes")
+      }
+      MPVProfile.LowLatency -> {
+        MPVLib.setOptionString("audio-buffer", "0.1")
+        MPVLib.setOptionString("demuxer-readahead-secs", "0")
+        MPVLib.setOptionString("video-sync", "audio")
+      }
+    }
   }
 
   /**
@@ -280,9 +315,47 @@ class MPVView(
     MPVLib.setOptionString("volume-max", (audioPreferences.volumeBoostCap.get() + 100).toString())
     
     // Volume normalization using dynamic audio normalization filter
+    val audioFilters = mutableListOf<String>()
     if (audioPreferences.volumeNormalization.get()) {
-      MPVLib.setOptionString("af", "dynaudnorm")
+      audioFilters += "dynaudnorm"
     }
+    buildEqualizerFilters()?.let { audioFilters += it }
+    if (audioFilters.isNotEmpty()) {
+      MPVLib.setOptionString("af", audioFilters.joinToString(","))
+    }
+  }
+
+  /**
+   * Builds an FFmpeg equalizer filter chain from the saved band gains.
+   * Bands are stored as JSON: [{"freq": 60, "gain": 3.0}, ...]
+   */
+  private fun buildEqualizerFilters(): String? {
+    if (!decoderPreferences.equalizerEnabled.get()) return null
+
+    val parts = mutableListOf<String>()
+    val preamp = decoderPreferences.equalizerPreamp.get()
+    if (preamp != 0f) {
+      parts += "lavfi=[volume=${preamp}dB]"
+    }
+
+    val bandsJson = decoderPreferences.equalizerBands.get()
+    if (bandsJson.isNotBlank()) {
+      try {
+        val bands = org.json.JSONArray(bandsJson)
+        for (i in 0 until bands.length()) {
+          val band = bands.getJSONObject(i)
+          val freq = band.optInt("freq")
+          val gain = band.optDouble("gain", 0.0)
+          if (freq > 0 && gain != 0.0) {
+            parts += "lavfi=[equalizer=f=$freq:t=q:w=1:g=$gain]"
+          }
+        }
+      } catch (e: Exception) {
+        android.util.Log.e("MPVView", "Failed to parse equalizer bands", e)
+      }
+    }
+
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(",")
   }
 
   // Setup

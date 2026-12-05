@@ -12,6 +12,7 @@ class DecoderPreferences(
   val hwDecodingCodec = preferenceStore.getString("hw_decoding_codec", "") // auto, mediacodec, mediacodec-copy
   val gpuNext = preferenceStore.getBoolean("gpu_next")
   val useVulkan = preferenceStore.getBoolean("use_vulkan", false)
+  val useSurfaceMode = preferenceStore.getBoolean("use_surface_mode", false)
   val useYUV420P = preferenceStore.getBoolean("use_yuv420p", false)
 
   val debanding = preferenceStore.getEnum("debanding", Debanding.None)

@@ -53,7 +53,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import me.zhanghai.compose.preference.Preference
-import me.zhanghai.compose.preference.ProvidePreferenceLocals
 import me.zhanghai.compose.preference.SwitchPreference
 import org.json.JSONObject
 import org.koin.compose.koinInject
@@ -144,7 +143,7 @@ object ThemeEditorScreen : Screen {
         )
       },
     ) { padding ->
-      ProvidePreferenceLocals {
+      ProvideFlatPreferenceTheme {
         LazyColumn(
           modifier =
             Modifier

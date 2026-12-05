@@ -62,12 +62,14 @@ object FolderViewScanner {
      */
     suspend fun getAllVideoFolders(
         context: Context,
-        filterConfig: FileFilterUtils.FilterConfig = FileFilterUtils.FilterConfig.DEFAULT
+        filterConfig: FileFilterUtils.FilterConfig = FileFilterUtils.FilterConfig.DEFAULT,
+        extraPaths: List<String> = emptyList()
     ): List<VideoFolder> = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
+        val useCache = filterConfig == FileFilterUtils.FilterConfig.DEFAULT && extraPaths.isEmpty()
         
         // Return cached data if still valid (only for default config)
-        if (filterConfig == FileFilterUtils.FilterConfig.DEFAULT) {
+        if (useCache) {
             cachedFolderList?.let { cached ->
                 if (now - cacheTimestamp < CACHE_TTL_MS) {
                     return@withContext cached
@@ -83,6 +85,16 @@ object FolderViewScanner {
         
         // Step 2: Scan external volumes via filesystem (USB OTG, SD cards)
         scanExternalVolumes(context, allFolders, filterConfig)
+
+        // Step 3: Scan user-authorized extra paths (SAF)
+        extraPaths.forEach { path ->
+            val directory = File(path)
+            if (directory.exists() && directory.canRead() && directory.isDirectory) {
+                scanDirectoryRecursive(directory, allFolders, maxDepth = 20, filterConfig = filterConfig)
+            } else {
+                Log.w(TAG, "Extra scan path unavailable: $path")
+            }
+        }
         
         // Convert to VideoFolder list
         val result = allFolders.values.map { data ->
@@ -98,7 +110,7 @@ object FolderViewScanner {
         }.sortedBy { it.name.lowercase(Locale.getDefault()) }
         
         // Update cache (only for default config)
-        if (filterConfig == FileFilterUtils.FilterConfig.DEFAULT) {
+        if (useCache) {
             cachedFolderList = result
             cacheTimestamp = now
         }

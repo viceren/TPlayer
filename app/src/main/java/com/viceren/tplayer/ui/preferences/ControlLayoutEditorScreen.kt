@@ -51,7 +51,6 @@ import com.viceren.tplayer.ui.preferences.components.PlayerButtonChip
 import com.viceren.tplayer.ui.utils.LocalBackStack
 import kotlinx.serialization.Serializable
 import me.zhanghai.compose.preference.PreferenceCategory
-import me.zhanghai.compose.preference.ProvidePreferenceLocals
 import org.koin.compose.koinInject
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
@@ -198,7 +197,7 @@ data class ControlLayoutEditorScreen(
         )
       },
     ) { padding ->
-      ProvidePreferenceLocals {
+      ProvideFlatPreferenceTheme {
         val gridState = rememberLazyGridState()
         val reorderableState = rememberReorderableLazyGridState(gridState) { from, to ->
             val fromKey = from.key as? PlayerButton

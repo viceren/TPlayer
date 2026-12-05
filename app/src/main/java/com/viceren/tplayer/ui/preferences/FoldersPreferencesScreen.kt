@@ -1,9 +1,10 @@
 package com.viceren.tplayer.ui.preferences
 
 import android.media.MediaScannerConnection
-import android.os.storage.StorageVolume
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -91,6 +92,7 @@ object FoldersPreferencesScreen : Screen {
     val useWhitelist by browserPreferences.useWhitelist.collectAsState()
     val blacklistedFolders by foldersPreferences.blacklistedFolders.collectAsState()
     val whitelistedFolders by foldersPreferences.whitelistedFolders.collectAsState()
+    val scanPaths by foldersPreferences.scanPaths.collectAsState()
 
     val storageVolumes = remember {
       StorageVolumeUtils.getAllStorageVolumes(context.applicationContext)
@@ -98,7 +100,6 @@ object FoldersPreferencesScreen : Screen {
 
     var showDurationDialog by remember { mutableStateOf(false) }
     var showSizeDialog by remember { mutableStateOf(false) }
-    var showScanPathsDialog by remember { mutableStateOf(false) }
 
     Scaffold(
       topBar = {
@@ -226,8 +227,11 @@ object FoldersPreferencesScreen : Screen {
           NeoSettingRow(
             icon = Icons.Outlined.CreateNewFolder,
             title = stringResource(R.string.pref_folders_scan_paths_title),
-            summary = stringResource(R.string.pref_folders_scan_paths_summary, storageVolumes.size),
-            onClick = { showScanPathsDialog = true },
+            summary = stringResource(
+              R.string.pref_folders_scan_paths_summary,
+              storageVolumes.size + scanPaths.size,
+            ),
+            onClick = { backstack.add(ScanPathsScreen) },
             showChevron = true,
           )
         }
@@ -289,13 +293,6 @@ object FoldersPreferencesScreen : Screen {
         onDismiss = { showSizeDialog = false },
       )
     }
-
-    if (showScanPathsDialog) {
-      ScanPathsDialog(
-        volumes = storageVolumes,
-        onDismiss = { showScanPathsDialog = false },
-      )
-    }
   }
 }
 
@@ -334,14 +331,14 @@ internal fun NeoSectionHeader(title: String) {
     style = MaterialTheme.typography.titleMedium,
     fontWeight = FontWeight.Bold,
     color = MaterialTheme.colorScheme.onSurface,
-    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 8.dp),
+    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
   )
 }
 
 @Composable
 internal fun NeoSettingDivider() {
   HorizontalDivider(
-    modifier = Modifier.padding(start = 68.dp, end = 20.dp),
+    modifier = Modifier.padding(start = 74.dp, end = 20.dp),
     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
   )
 }
@@ -350,7 +347,8 @@ internal fun NeoSettingDivider() {
 internal fun NeoSettingRow(
   icon: ImageVector,
   title: String,
-  summary: String?,
+  summary: String? = null,
+  summaryContent: (@Composable () -> Unit)? = null,
   modifier: Modifier = Modifier,
   onClick: (() -> Unit)? = null,
   trailing: (@Composable () -> Unit)? = null,
@@ -362,33 +360,44 @@ internal fun NeoSettingRow(
     modifier = modifier
       .fillMaxWidth()
       .then(clickModifier)
-      .padding(horizontal = 20.dp, vertical = 14.dp),
+      .padding(horizontal = 20.dp, vertical = 9.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(
-      imageVector = icon,
-      contentDescription = null,
-      modifier = Modifier.size(24.dp),
-      tint = MaterialTheme.colorScheme.secondary,
-    )
-    Spacer(modifier = Modifier.width(24.dp))
+    // Rounded tonal container around the icon, matching the NeoPlayer settings rows
+    Box(
+      modifier = Modifier
+        .size(38.dp)
+        .clip(RoundedCornerShape(11.dp))
+        .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(
+        imageVector = icon,
+        contentDescription = null,
+        modifier = Modifier.size(21.dp),
+        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+      )
+    }
+    Spacer(modifier = Modifier.width(16.dp))
     Column(modifier = Modifier.weight(1f)) {
       Text(
         text = title,
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
       )
-      if (summary != null) {
+      if (summaryContent != null) {
+        summaryContent()
+      } else if (summary != null) {
         Text(
           text = summary,
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.padding(top = 2.dp),
+          modifier = Modifier.padding(top = 1.dp),
         )
       }
     }
@@ -409,7 +418,7 @@ internal fun NeoSettingRow(
 }
 
 @Composable
-private fun NeoChoiceDialog(
+internal fun NeoChoiceDialog(
   title: String,
   options: List<Pair<String, Long>>,
   selectedValue: Long,
@@ -444,71 +453,7 @@ private fun NeoChoiceDialog(
     },
     confirmButton = {
       TextButton(onClick = onDismiss) {
-        Text(stringResource(R.string.pref_folders_done))
-      }
-    },
-  )
-}
-
-@Composable
-private fun ScanPathsDialog(
-  volumes: List<StorageVolume>,
-  onDismiss: () -> Unit,
-) {
-  val context = LocalContext.current
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text(stringResource(R.string.pref_folders_scan_paths_dialog_title)) },
-    text = {
-      Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-        Text(
-          text = stringResource(R.string.pref_folders_scan_paths_note),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.size(12.dp))
-        if (volumes.isEmpty()) {
-          Text(
-            text = stringResource(R.string.pref_folders_no_folders),
-            style = MaterialTheme.typography.bodyMedium,
-          )
-        } else {
-          volumes.forEach { volume ->
-            val path = StorageVolumeUtils.getVolumePath(volume)
-            Row(
-              modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Icon(
-                imageVector = Icons.Outlined.Folder,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.secondary,
-              )
-              Spacer(modifier = Modifier.width(16.dp))
-              Column(modifier = Modifier.weight(1f)) {
-                Text(
-                  text = volume.getDescription(context),
-                  style = MaterialTheme.typography.bodyMedium,
-                )
-                if (path != null) {
-                  Text(
-                    text = path,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    confirmButton = {
-      TextButton(onClick = onDismiss) {
-        Text(stringResource(R.string.pref_folders_done))
+        Text(stringResource(R.string.generic_done))
       }
     },
   )

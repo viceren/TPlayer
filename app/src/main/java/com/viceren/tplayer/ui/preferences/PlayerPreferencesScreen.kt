@@ -28,7 +28,6 @@ import com.viceren.tplayer.ui.player.controls.components.sheets.toFixed
 import com.viceren.tplayer.ui.utils.LocalBackStack
 import kotlinx.serialization.Serializable
 import me.zhanghai.compose.preference.ListPreference
-import me.zhanghai.compose.preference.ProvidePreferenceLocals
 import me.zhanghai.compose.preference.SliderPreference
 import me.zhanghai.compose.preference.SwitchPreference
 import org.koin.compose.koinInject
@@ -65,7 +64,7 @@ object PlayerPreferencesScreen : Screen {
         )
       },
     ) { padding ->
-      ProvidePreferenceLocals {
+      ProvideFlatPreferenceTheme {
         LazyColumn(
           modifier =
             Modifier

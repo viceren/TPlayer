@@ -69,12 +69,13 @@ object MediaFileRepository {
    */
   suspend fun getAllVideoFolders(
     context: Context,
-    browserPrefs: com.viceren.tplayer.preferences.BrowserPreferences? = null
+    browserPrefs: com.viceren.tplayer.preferences.BrowserPreferences? = null,
+    extraPaths: List<String> = emptyList(),
   ): List<VideoFolder> =
     withContext(Dispatchers.IO) {
       try {
         val filterConfig = browserPrefs?.let { createFilterConfig(it) } ?: FileFilterUtils.FilterConfig.DEFAULT
-        FolderViewScanner.getAllVideoFolders(context, filterConfig)
+        FolderViewScanner.getAllVideoFolders(context, filterConfig, extraPaths)
       } catch (e: Exception) {
         Log.e(TAG, "Error scanning for video folders", e)
         emptyList()
@@ -89,7 +90,8 @@ object MediaFileRepository {
     context: Context,
     browserPrefs: com.viceren.tplayer.preferences.BrowserPreferences? = null,
     onProgress: ((Int) -> Unit)? = null,
-  ): List<VideoFolder> = getAllVideoFolders(context, browserPrefs)
+    extraPaths: List<String> = emptyList(),
+  ): List<VideoFolder> = getAllVideoFolders(context, browserPrefs, extraPaths)
 
   /**
    * No-op enrichment - MediaStore already provides all metadata
