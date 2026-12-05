@@ -14,7 +14,6 @@ import kotlinx.coroutines.withContext
 import com.viceren.tplayer.domain.ai.AiSubtitleTranscriber
 import com.viceren.tplayer.domain.ai.OnlineAsrClient
 import com.viceren.tplayer.domain.ai.SubtitleCue
-import com.viceren.tplayer.domain.ai.SubtitleSegment
 import java.io.File
 
 /**
@@ -74,12 +73,10 @@ class LiveSubtitleController(
           if (posMs - cursorMs < 3_000L) continue
           val toMs = (posMs - 400L).coerceAtLeast(cursorMs + 1_000L)
 
-          val result: Result<List<SubtitleSegment>> = runCatching {
-            val samples = opened.readWindow(cursorMs, toMs)
-            if (samples == null) emptyList<SubtitleSegment>() else opened.recognizeWindowWithTokens(samples, cursorMs, toMs)
-          }
-          result.onSuccess { newSegments ->
-            val newCues = newSegments.map { it.toCue() }
+          runCatching {
+            val samples = opened.readWindow(cursorMs, toMs) ?: return@runCatching emptyList<SubtitleCue>()
+            opened.recognizeWindow(samples, cursorMs, toMs)
+          }.onSuccess { newCues ->
             if (newCues.isNotEmpty()) {
               cues += newCues
               runCatching { file.writeText(transcriber.buildSrt(cues)) }
