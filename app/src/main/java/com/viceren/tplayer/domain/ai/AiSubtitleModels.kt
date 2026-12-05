@@ -10,7 +10,7 @@ import java.util.TimeZone
  * 下载源：中国大陆优先 ModelScope → hf-mirror → HuggingFace，海外优先 HuggingFace。
  */
 enum class AiSubtitleModelType {
-    SENSE_VOICE, DOLPHIN, PARAFORMER, TRANSDUCER, MOONSHINE
+    SENSE_VOICE, DOLPHIN, PARAFORMER, TRANSDUCER, MOONSHINE, WHISPER
 }
 
 data class AiSubtitleModel(
@@ -34,6 +34,62 @@ data class AiSubtitleModel(
 object AiSubtitleModels {
 
     val ALL: List<AiSubtitleModel> = listOf(
+        AiSubtitleModel(
+            id = "whisper-tiny",
+            displayName = "Whisper-Tiny",
+            hint = "约 99 种语言 · 约 103MB，速度最快，适合低配设备/快速预览",
+            dir = "sherpa_models/whisper-tiny",
+            type = AiSubtitleModelType.WHISPER,
+            approxSizeMB = 103,
+            languages = "约 99 种语言",
+            files = listOf(
+                AiSubtitleModel.ModelFile("tiny-encoder.int8.onnx", 12_937_772, "csukuangfj/sherpa-onnx-whisper-tiny"),
+                AiSubtitleModel.ModelFile("tiny-decoder.int8.onnx", 89_855_401, "csukuangfj/sherpa-onnx-whisper-tiny"),
+                AiSubtitleModel.ModelFile("tiny-tokens.txt", 816_730, "csukuangfj/sherpa-onnx-whisper-tiny")
+            )
+        ),
+        AiSubtitleModel(
+            id = "whisper-base",
+            displayName = "Whisper-Base",
+            hint = "约 99 种语言 · 约 160MB，速度与多语言覆盖均衡",
+            dir = "sherpa_models/whisper-base",
+            type = AiSubtitleModelType.WHISPER,
+            approxSizeMB = 160,
+            languages = "约 99 种语言",
+            files = listOf(
+                AiSubtitleModel.ModelFile("base-encoder.int8.onnx", 29_120_534, "csukuangfj/sherpa-onnx-whisper-base"),
+                AiSubtitleModel.ModelFile("base-decoder.int8.onnx", 130_672_026, "csukuangfj/sherpa-onnx-whisper-base"),
+                AiSubtitleModel.ModelFile("base-tokens.txt", 816_730, "csukuangfj/sherpa-onnx-whisper-base")
+            )
+        ),
+        AiSubtitleModel(
+            id = "whisper-small",
+            displayName = "Whisper-Small",
+            hint = "约 99 种语言 · 约 375MB，多语言精度明显优于 Base（推荐）",
+            dir = "sherpa_models/whisper-small",
+            type = AiSubtitleModelType.WHISPER,
+            approxSizeMB = 375,
+            languages = "约 99 种语言",
+            files = listOf(
+                AiSubtitleModel.ModelFile("small-encoder.int8.onnx", 112_442_483, "csukuangfj/sherpa-onnx-whisper-small"),
+                AiSubtitleModel.ModelFile("small-decoder.int8.onnx", 262_226_114, "csukuangfj/sherpa-onnx-whisper-small"),
+                AiSubtitleModel.ModelFile("small-tokens.txt", 816_730, "csukuangfj/sherpa-onnx-whisper-small")
+            )
+        ),
+        AiSubtitleModel(
+            id = "whisper-turbo",
+            displayName = "Whisper-Turbo（旗舰）",
+            hint = "Large-v3-Turbo · 约 1GB，多语言精度最高，建议 Wi-Fi 下载",
+            dir = "sherpa_models/whisper-turbo",
+            type = AiSubtitleModelType.WHISPER,
+            approxSizeMB = 1036,
+            languages = "约 99 种语言",
+            files = listOf(
+                AiSubtitleModel.ModelFile("turbo-encoder.int8.onnx", 674_716_297, "csukuangfj/sherpa-onnx-whisper-turbo"),
+                AiSubtitleModel.ModelFile("turbo-decoder.int8.onnx", 361_080_764, "csukuangfj/sherpa-onnx-whisper-turbo"),
+                AiSubtitleModel.ModelFile("turbo-tokens.txt", 816_730, "csukuangfj/sherpa-onnx-whisper-turbo")
+            )
+        ),
         AiSubtitleModel(
             id = "sense-voice",
             displayName = "SenseVoice-Small",

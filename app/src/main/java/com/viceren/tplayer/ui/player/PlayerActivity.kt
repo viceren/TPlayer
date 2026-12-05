@@ -39,6 +39,7 @@ import com.viceren.tplayer.database.entities.PlaybackStateEntity
 import com.viceren.tplayer.databinding.PlayerLayoutBinding
 import com.viceren.tplayer.domain.playbackstate.repository.PlaybackStateRepository
 import android.widget.Toast
+import com.viceren.tplayer.domain.ai.AiSubtitleService
 import com.viceren.tplayer.domain.ai.AiSubtitleTranscriber
 import com.viceren.tplayer.domain.ai.OnlineAsrClient
 import com.viceren.tplayer.preferences.AdvancedPreferences
@@ -59,6 +60,7 @@ import `is`.xyz.mpv.MPVLib
 import `is`.xyz.mpv.MPVNode
 import `is`.xyz.mpv.Utils
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -360,6 +362,7 @@ class PlayerActivity :
     setupPlayerControls()
     setupPipHelper()
     setupMediaSession()
+    observeAiSubtitleResult()
 
     playlistId = intent.getIntExtra("playlist_id", -1).takeIf { it != -1 }
     playlistIndex = intent.getIntExtra("playlist_index", 0)
@@ -2841,6 +2844,32 @@ class PlayerActivity :
       windowSeconds = subtitlesPreferences.realtimeSubtitleWindowSeconds.get(),
     )
     Toast.makeText(this, "实时字幕已开始", Toast.LENGTH_SHORT).show()
+  }
+
+  /**
+   * 全局消费 AI 字幕成品：即使对话框已关闭，生成完成也会自动加载最终字幕，
+   * 并先移除边生成边显示的临时 AI 轨。
+   */
+  private fun observeAiSubtitleResult() {
+    lifecycleScope.launch {
+      AiSubtitleService.state.collect { state ->
+        val uri = state.resultUri ?: return@collect
+        AiSubtitleService.consumeResult()
+        removeLiveAiSubtitleTrack()
+        viewModel.addSubtitle(uri, select = true, autoTranslate = false)
+      }
+    }
+  }
+
+  /** 移除实时面板添加的临时字幕轨（ai_live_display.srt）。 */
+  private fun removeLiveAiSubtitleTrack() {
+    val count = MPVLib.getPropertyString("track-list/count")?.toIntOrNull() ?: return
+    for (i in 0 until count) {
+      val filename = MPVLib.getPropertyString("track-list/$i/external-filename") ?: continue
+      if (!filename.contains("ai_live_display")) continue
+      val id = MPVLib.getPropertyString("track-list/$i/id")?.toIntOrNull() ?: continue
+      runCatching { MPVLib.command("sub-remove", id.toString()) }
+    }
   }
 
   private fun releaseMediaSession() {

@@ -72,12 +72,30 @@ class SubtitlesPreferences(
   // AI 语音转字幕（本地离线识别）
   val aiSubtitleModel = preferenceStore.getString("ai_subtitle_model", "sense-voice")
   val aiSubtitleFormat = preferenceStore.getString("ai_subtitle_format", "srt")
+  // 识别语言（Whisper 需要；留空/auto 表示自动检测）
+  val aiSubtitleLanguage = preferenceStore.getString("ai_subtitle_language", "auto")
 
-  // 翻译（P2：ML Kit 离线 / Google 免费 / Bing 免密，不接大模型）
+  // 翻译（ML Kit / Google / Bing / 本地 GGUF 大模型）
   val translationEngine = preferenceStore.getEnum("ai_translation_engine", TranslationEngine.MlKit)
   val translationTargetLanguage = preferenceStore.getString("ai_translation_target_language", "zh")
   val autoTranslateOnImport = preferenceStore.getBoolean("ai_auto_translate_on_import", false)
   val translationBatchSize = preferenceStore.getInt("ai_translation_batch_size", 40)
+  // 生成字幕时同步流式翻译
+  val translateDuringGeneration = preferenceStore.getBoolean("ai_translate_during_generation", true)
+
+  // 本地大模型（GGUF）翻译
+  val llmModelPath = preferenceStore.getString("ai_llm_model_path", "")
+  val llmModelName = preferenceStore.getString("ai_llm_model_name", "Hy-MT2-1.8B-Q4_K_M.gguf")
+  val llmContextLines = preferenceStore.getInt("ai_llm_context_lines", 3)
+  val llmMaxTokens = preferenceStore.getInt("ai_llm_max_tokens", 512)
+  // 默认按核心数取 (核心数 - 2)，骁龙 8 Elite（8 核）为 6 线程
+  val llmThreads = preferenceStore.getInt(
+    "ai_llm_threads",
+    (Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 8),
+  )
+  val llmTemperature = preferenceStore.getFloat("ai_llm_temperature", 0.2f)
+  // 强制使用 CPU（部分设备 Vulkan 驱动异常时更稳定）
+  val llmForceCpu = preferenceStore.getBoolean("ai_llm_force_cpu", false)
 
   // 双语字幕（原文 + 译文同时显示）
   val bilingualSubtitlesEnabled = preferenceStore.getBoolean("bilingual_subtitles_enabled", false)
@@ -100,6 +118,7 @@ class SubtitlesPreferences(
     MlKit(R.string.pref_translation_engine_mlkit),
     Google(R.string.pref_translation_engine_google),
     Bing(R.string.pref_translation_engine_bing),
+    Llm(R.string.pref_translation_engine_llm),
   }
 
   enum class BilingualOrder(val titleRes: Int) {

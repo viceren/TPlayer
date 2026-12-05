@@ -35,7 +35,6 @@ import org.koin.compose.koinInject
 @Composable
 fun AiSubtitleDialog(
     onDismissRequest: () -> Unit,
-    onSubtitleReady: (android.net.Uri) -> Unit
 ) {
     val context = LocalContext.current
     val prefs = koinInject<SubtitlesPreferences>()
@@ -56,13 +55,9 @@ fun AiSubtitleDialog(
     }
     LaunchedEffect(Unit) { refreshFlags() }
 
-    // 服务完成 → 回调加载字幕；消费一次性事件，避免重复加载
+    // 服务完成 → 关闭对话框；成品字幕由播放器全局观察加载（对话框关闭也生效）
     LaunchedEffect(serviceState.resultUri) {
-        serviceState.resultUri?.let { uri ->
-            onSubtitleReady(uri)
-            AiSubtitleService.consumeResult()
-            onDismissRequest()
-        }
+        if (serviceState.resultUri != null) onDismissRequest()
     }
 
     val rawMediaPath = remember { MPVLib.getPropertyString("path") ?: "" }

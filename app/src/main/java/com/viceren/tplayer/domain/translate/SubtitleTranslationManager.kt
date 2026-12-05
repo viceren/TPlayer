@@ -19,6 +19,7 @@ class SubtitleTranslationManager(
   private val mlKitTranslator: MlKitTranslator,
   private val googleTranslator: GoogleTranslator,
   private val bingTranslator: BingTranslator,
+  private val llmTranslator: LlmTranslator,
 ) {
   companion object {
     private const val TAG = "SubtitleTranslation"
@@ -29,9 +30,10 @@ class SubtitleTranslationManager(
     val fraction: Float get() = if (total <= 0) 0f else done.toFloat() / total
   }
 
-  private fun translatorFor(engine: String): SubtitleTranslator = when (engine) {
-    "GOOGLE", "Google" -> googleTranslator
-    "BING", "Bing" -> bingTranslator
+  private fun translatorFor(engine: String): SubtitleTranslator = when (engine.uppercase(Locale.US)) {
+    "GOOGLE" -> googleTranslator
+    "BING" -> bingTranslator
+    "LLM" -> llmTranslator
     else -> mlKitTranslator
   }
 
@@ -74,12 +76,20 @@ class SubtitleTranslationManager(
       val total = translatable.size
       val translatedTexts = ArrayList<String>(total)
       var done = 0
+      val contextLines = ArrayDeque<String>()
       for (batch in translatable.chunked(batchSize.coerceIn(5, 200))) {
         currentCoroutineContext().ensureActive()
         val result = runCatching {
-          translator.translateBatch(batch.map { it.value.text }, sourceLang, targetLang)
+          translator.translateBatch(
+            batch.map { it.value.text },
+            sourceLang,
+            targetLang,
+            context = contextLines.toList(),
+          )
         }.getOrElse { List(batch.size) { "" } }
         translatedTexts.addAll(result)
+        batch.forEach { contextLines.addLast(it.value.text) }
+        while (contextLines.size > 5) contextLines.removeFirst()
         done += batch.size
         onProgress(Progress("translate", done, total))
       }
@@ -116,6 +126,48 @@ class SubtitleTranslationManager(
     }
   }
 
+  /**
+   * 流式翻译：只翻译新产生的 cue，返回与输入等长的译文 cue（时间轴不变）。
+   * 供“边转写边翻译”使用，避免整片转完再翻译。
+   */
+  suspend fun translateCues(
+    cues: List<SubtitleCue>,
+    targetLang: String,
+    engine: String,
+    sourceLang: String = "auto",
+    context: List<String> = emptyList(),
+  ): Result<List<SubtitleCue>> = withContext(Dispatchers.IO) {
+    try {
+      if (cues.isEmpty()) return@withContext Result.success(emptyList())
+      val translator = translatorFor(engine)
+      translator.prepare(sourceLang, targetLang)
+      val translatable = cues.withIndex().filter { it.value.text.isNotBlank() }
+      if (translatable.isEmpty()) return@withContext Result.success(cues)
+      val translated = runCatching {
+        translator.translateBatch(
+          translatable.map { it.value.text },
+          sourceLang,
+          targetLang,
+          context = context,
+        )
+      }.getOrElse { List(translatable.size) { "" } }
+      var i = 0
+      val out = cues.map { cue ->
+        if (cue.text.isBlank()) {
+          cue
+        } else {
+          val text = translated.getOrNull(i).orEmpty().ifBlank { cue.text }
+          i++
+          cue.copy(text = text)
+        }
+      }
+      Result.success(out)
+    } catch (e: Exception) {
+      android.util.Log.e(TAG, "translateCues failed: ${e.message}", e)
+      Result.failure(e)
+    }
+  }
+
   private fun buildVtt(cues: List<SubtitleCue>): String = buildString {
     append("WEBVTT\n\n")
     cues.forEach { c ->
@@ -124,7 +176,7 @@ class SubtitleTranslationManager(
     }
   }
 
-  private fun buildSrt(cues: List<SubtitleCue>): String = buildString {
+  fun buildSrt(cues: List<SubtitleCue>): String = buildString {
     cues.forEachIndexed { i, cue ->
       append(i + 1).append('\n')
       append(tsSrt(cue.startMs)).append(" --> ").append(tsSrt(cue.endMs)).append('\n')

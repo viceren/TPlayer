@@ -48,6 +48,7 @@ class LiveSubtitleController(
     modelId: String,
     onlineConfig: OnlineAsrClient.Config?,
     windowSeconds: Int,
+    language: String = "auto",
   ) {
     stop()
     cues.clear()
@@ -56,28 +57,40 @@ class LiveSubtitleController(
     subtitleFile = file
 
     job = scope.launch(Dispatchers.IO) {
-      var cursorMs = currentPositionMs()
-      while (isActive) {
-        delay(windowSeconds.coerceIn(5, 30) * 1000L)
-        if (isPaused()) continue
-        val posMs = currentPositionMs()
-        if (posMs - cursorMs < 3_000L) continue
-        val toMs = (posMs - 400L).coerceAtLeast(cursorMs + 1_000L)
+      // 打开一次会话后常驻复用：不为每个窗口重新 open 媒体 / 加载模型。
+      val opened = transcriber.openSession(videoUri, modelId, onlineConfig, language)
+        .getOrElse { e ->
+          Log.w(TAG, "open session failed: ${e.message}")
+          withContext(Dispatchers.Main) { onError?.invoke(e.message ?: "Realtime subtitle failed") }
+          return@launch
+        }
+      try {
+        var cursorMs = currentPositionMs()
+        while (isActive) {
+          delay(windowSeconds.coerceIn(5, 30) * 1000L)
+          if (isPaused()) continue
+          val posMs = currentPositionMs()
+          if (posMs - cursorMs < 3_000L) continue
+          val toMs = (posMs - 400L).coerceAtLeast(cursorMs + 1_000L)
 
-        transcriber.transcribeWindow(videoUri, modelId, cursorMs, toMs, onlineConfig)
-          .onSuccess { newCues ->
+          runCatching {
+            val samples = opened.readWindow(cursorMs, toMs) ?: return@runCatching emptyList<SubtitleCue>()
+            opened.recognizeWindow(samples, cursorMs, toMs)
+          }.onSuccess { newCues ->
             if (newCues.isNotEmpty()) {
               cues += newCues
               runCatching { file.writeText(transcriber.buildSrt(cues)) }
                 .onFailure { Log.w(TAG, "write live subtitle failed: ${it.message}") }
               withContext(Dispatchers.Main) { onFileUpdated?.invoke(file) }
             }
-          }
-          .onFailure { e ->
+          }.onFailure { e ->
             Log.w(TAG, "live window failed: ${e.message}")
             withContext(Dispatchers.Main) { onError?.invoke(e.message ?: "Realtime subtitle failed") }
           }
-        cursorMs = toMs
+          cursorMs = toMs
+        }
+      } finally {
+        runCatching { opened.close() }
       }
     }
   }

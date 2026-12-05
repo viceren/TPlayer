@@ -15,10 +15,16 @@ import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
+import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
+import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.Vad
+import com.k2fsa.sherpa.onnx.VadModelConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import live.alist.mpv.repository.ai.LibavAudioExtractor
 import java.io.File
@@ -47,8 +53,17 @@ class AiSubtitleTranscriber(
     companion object {
         private const val TAG = "AiSubtitleTranscriber"
         const val SAMPLE_RATE = 16000
-        private const val CHUNK_MS = 30_000L        // 单块音频时长，块内再按静音切段
+        // 首块更短，让第一条字幕尽快出现；之后按 30 秒分块。
+        private const val FIRST_CHUNK_MS = 15_000L
+        private const val CHUNK_MS = 30_000L
+        // 音频抽取预取队列长度：抽取与识别并行，最多领先识别 2 块。
+        private const val PREFETCH_CHUNKS = 2
+        private const val VAD_WINDOW = 512
+        private const val VAD_ASSET = "silero_vad.onnx"
     }
+
+    private val vadLock = Any()
+    private var vad: Vad? = null
 
     data class Progress(
         val stage: String,
@@ -69,84 +84,78 @@ class AiSubtitleTranscriber(
         modelId: String,
         format: String,
         onlineConfig: OnlineAsrClient.Config? = null,
-        onProgress: (Progress) -> Unit
+        language: String = "",
+        onProgress: (Progress) -> Unit,
+        onChunkCues: (suspend (List<SubtitleCue>, Float) -> Unit)? = null
     ): Result<TranscribeResult> = withContext(Dispatchers.IO) {
         try {
-            if (!LibavAudioExtractor.isAvailable()) {
-                return@withContext Result.failure(IllegalStateException("libavaudioext not available"))
+            val session = openSession(videoUri, modelId, onlineConfig, language).getOrElse {
+                return@withContext Result.failure(it)
             }
-            val model = AiSubtitleModels.byId(modelId)
-            // 在线识别不需要本地模型
-            if (onlineConfig == null && !modelManager.isDownloaded(model)) {
-                return@withContext Result.failure(IllegalStateException("Model not downloaded: ${model.displayName}"))
-            }
-            val extractor = LibavAudioExtractor(context)
-            try {
-                if (!extractor.open(videoUri, networkHeaders(videoUri))) {
-                    return@withContext Result.failure(IllegalStateException("Failed to open media for audio extraction"))
-                }
-                val tracks = extractor.tracks()
-                // 与原版一致：优先在音频轨中选择时长最长的一条
-                val audioTrack = tracks.filter { it.mediaType == 1 }
-                    .maxByOrNull { it.durationMs }
-                    ?: tracks.filter { it.sampleRate > 0 }.maxByOrNull { it.durationMs }
-                    ?: return@withContext Result.failure(IllegalStateException("No audio track found"))
-                if (!extractor.selectTrack(audioTrack.index)) {
-                    return@withContext Result.failure(IllegalStateException("Failed to select audio track"))
-                }
-                val durationMs = audioTrack.durationMs.takeIf { it > 0 } ?: queryDuration(videoUri)
-                if (durationMs <= 0) {
-                    return@withContext Result.failure(IllegalStateException("Cannot determine media duration"))
-                }
+            session.use { s ->
+                val plan = chunkPlan(s.durationMs)
+                val total = plan.size.coerceAtLeast(1)
+                val cues = mutableListOf<SubtitleCue>()
+                val channel = Channel<Chunk>(capacity = PREFETCH_CHUNKS)
 
-                val recognizer = if (onlineConfig == null) createRecognizer(model) else null
-                try {
-                    val chunkTotal = ((durationMs + CHUNK_MS - 1) / CHUNK_MS).toInt().coerceAtLeast(1)
-                    val cues = mutableListOf<SubtitleCue>()
-                    for (i in 0 until chunkTotal) {
-                        currentCoroutineContext().ensureActive()
-                        val fromMs = i * CHUNK_MS
-                        val toMs = minOf((i + 1) * CHUNK_MS, durationMs)
-                        onProgress(Progress("extract", i + 1, chunkTotal, i.toFloat() / chunkTotal * 0.4f))
-                        val samples = extractor.readWindow(fromMs, toMs)
-                            ?: return@withContext Result.failure(IllegalStateException("Audio extraction failed at chunk ${i + 1}"))
-                        onProgress(Progress("transcribe", i + 1, chunkTotal, 0.4f + i.toFloat() / chunkTotal * 0.55f))
-                        if (onlineConfig != null) {
-                            // 在线识别按整块请求，避免逐句上传
-                            val text = onlineAsr.transcribe(samples, onlineConfig).getOrNull().orEmpty()
-                            if (text.isNotBlank()) {
-                                cues.addAll(buildCuesForText(text, fromMs, toMs))
-                            }
-                            continue
-                        }
-                        // 30 秒窗口内再按静音切分为短句，避免整段只生成一条长字幕
-                        val segments = splitSpeechSegments(samples)
-                        for (segment in segments) {
+                // 生产者：顺序抽取音频并预取，与识别并行，隐藏抽音轨/解码的等待时间。
+                val producer = launch(Dispatchers.IO) {
+                    try {
+                        plan.forEachIndexed { index, range ->
                             currentCoroutineContext().ensureActive()
-                            val segStartMs = fromMs + segment.first * 1000L / SAMPLE_RATE
-                            val segEndMs = fromMs + segment.last * 1000L / SAMPLE_RATE
-                            val text = recognizeSamples(recognizer!!, samples.copyOfRange(segment.first, segment.last))
-                            if (text.isNotBlank()) {
-                                cues.addAll(buildCuesForText(text, segStartMs, segEndMs))
-                            }
+                            val samples = s.readWindow(range.first, range.last)
+                                ?: throw IllegalStateException("Audio extraction failed at chunk ${index + 1}")
+                            channel.send(Chunk(index, range.first, range.last, samples))
+                            onProgress(
+                                Progress(
+                                    stage = "extract",
+                                    chunkIndex = index + 1,
+                                    chunkTotal = total,
+                                    fraction = 0.15f * (index + 1) / total,
+                                ),
+                            )
                         }
+                        channel.close()
+                    } catch (ce: CancellationException) {
+                        channel.close(ce)
+                        throw ce
+                    } catch (t: Throwable) {
+                        channel.close(t)
                     }
-                    // 少数容器时长略短于实际音频：最后一块可能仍有输出，保持顺序即可
-                    cues.sortBy { it.startMs }
-                    onProgress(Progress("write", chunkTotal, chunkTotal, 1f))
-
-                    val ext = format.lowercase().ifEmpty { "srt" }
-                    val text = when (ext) {
-                        "ass" -> buildAss(cues)
-                        "vtt" -> buildVtt(cues)
-                        else -> buildSrt(cues)
-                    }
-                    Result.success(TranscribeResult(text.toByteArray(Charsets.UTF_8), ext))
-                } finally {
-                    recognizer?.release()
                 }
-            } finally {
-                extractor.close()
+
+                try {
+                    for (chunk in channel) {
+                        currentCoroutineContext().ensureActive()
+                        onProgress(
+                            Progress(
+                                stage = "transcribe",
+                                chunkIndex = chunk.index + 1,
+                                chunkTotal = total,
+                                fraction = 0.15f + 0.8f * chunk.index / total,
+                            ),
+                        )
+                        val chunkCues = s.recognizeWindow(chunk.samples, chunk.fromMs, chunk.toMs)
+                        cues.addAll(chunkCues)
+                        onChunkCues?.invoke(chunkCues, (chunk.index + 1).toFloat() / total)
+                    }
+                    producer.join()
+                } finally {
+                    channel.cancel()
+                    producer.cancel()
+                }
+
+                // 少数容器时长略短于实际音频：最后一块可能仍有输出，保持顺序即可
+                cues.sortBy { it.startMs }
+                onProgress(Progress("write", total, total, 1f))
+
+                val ext = format.lowercase().ifEmpty { "srt" }
+                val text = when (ext) {
+                    "ass" -> buildAss(cues)
+                    "vtt" -> buildVtt(cues)
+                    else -> buildSrt(cues)
+                }
+                Result.success(TranscribeResult(text.toByteArray(Charsets.UTF_8), ext))
             }
         } catch (ce: CancellationException) {
             throw ce
@@ -156,6 +165,140 @@ class AiSubtitleTranscriber(
             Log.e(TAG, "transcribe failed: ${e.message}", e)
             Result.failure(e)
         }
+    }
+
+    /** 抽取/识别队列中的一块音频 */
+    private data class Chunk(
+        val index: Int,
+        val fromMs: Long,
+        val toMs: Long,
+        val samples: FloatArray,
+    )
+
+    /**
+     * 复用的转写会话：持有一个已打开的音频提取器与识别器。
+     *
+     * 实时字幕按窗口反复识别时复用同一会话，避免每次重新 open 媒体、重新加载模型。
+     */
+    inner class Session internal constructor(
+        private val extractor: LibavAudioExtractor,
+        private val recognizer: OfflineRecognizer?,
+        private val model: AiSubtitleModel,
+        private val onlineConfig: OnlineAsrClient.Config?,
+        val durationMs: Long,
+    ) : java.lang.AutoCloseable {
+
+        /** Whisper 自身按 30 秒窗口建模，不再用 VAD 短切，避免破坏上下文与标点。 */
+        private val splitWithVad: Boolean get() = model.type != AiSubtitleModelType.WHISPER
+
+        fun readWindow(fromMs: Long, toMs: Long): FloatArray? = extractor.readWindow(fromMs, toMs)
+
+        /** 识别一块已抽取的音频；在线模式按整块上传。 */
+        suspend fun recognizeWindow(samples: FloatArray, fromMs: Long, toMs: Long): List<SubtitleCue> {
+            if (samples.isEmpty() || toMs <= fromMs) return emptyList()
+            if (onlineConfig != null) {
+                val text = onlineAsr.transcribe(samples, onlineConfig).getOrNull().orEmpty()
+                return if (text.isBlank()) emptyList() else buildCuesForText(text, fromMs, toMs)
+            }
+            val rec = recognizer ?: return emptyList()
+            val cues = mutableListOf<SubtitleCue>()
+            if (splitWithVad) {
+                for (segment in splitSpeechSegments(samples)) {
+                    currentCoroutineContext().ensureActive()
+                    val segStartMs = fromMs + segment.first * 1000L / SAMPLE_RATE
+                    val segEndMs = fromMs + segment.last * 1000L / SAMPLE_RATE
+                    val text = recognizeSamples(rec, samples.copyOfRange(segment.first, segment.last))
+                    if (text.isNotBlank()) {
+                        cues.addAll(buildCuesForText(text, segStartMs, segEndMs))
+                    }
+                }
+            } else {
+                // 整块识别：Whisper / 在线接口都自行处理长音频，避免逐句切断
+                val text = recognizeSamples(rec, samples)
+                if (text.isNotBlank()) cues.addAll(buildCuesForText(text, fromMs, toMs))
+            }
+            return cues
+        }
+
+        override fun close() {
+            runCatching { recognizer?.release() }
+            runCatching { extractor.close() }
+        }
+    }
+
+    /**
+     * 打开一个可复用会话（打开媒体、选择音轨、创建识别器）。
+     * 调用方负责 [Session.close]。
+     */
+    suspend fun openSession(
+        videoUri: Uri,
+        modelId: String,
+        onlineConfig: OnlineAsrClient.Config? = null,
+        language: String = "",
+    ): Result<Session> = withContext(Dispatchers.IO) {
+        var extractor: LibavAudioExtractor? = null
+        try {
+            if (!LibavAudioExtractor.isAvailable()) {
+                return@withContext Result.failure(IllegalStateException("libavaudioext not available"))
+            }
+            val model = AiSubtitleModels.byId(modelId)
+            // 在线识别不需要本地模型
+            if (onlineConfig == null && !modelManager.isDownloaded(model)) {
+                return@withContext Result.failure(IllegalStateException("Model not downloaded: ${model.displayName}"))
+            }
+            val ex = LibavAudioExtractor(context)
+            extractor = ex
+            if (!ex.open(videoUri, networkHeaders(videoUri))) {
+                ex.close()
+                return@withContext Result.failure(IllegalStateException("Failed to open media for audio extraction"))
+            }
+            val tracks = ex.tracks()
+            // 与原版一致：优先在音频轨中选择时长最长的一条
+            val audioTrack = tracks.filter { it.mediaType == 1 }
+                .maxByOrNull { it.durationMs }
+                ?: tracks.filter { it.sampleRate > 0 }.maxByOrNull { it.durationMs }
+            if (audioTrack == null) {
+                ex.close()
+                return@withContext Result.failure(IllegalStateException("No audio track found"))
+            }
+            if (!ex.selectTrack(audioTrack.index)) {
+                ex.close()
+                return@withContext Result.failure(IllegalStateException("Failed to select audio track"))
+            }
+            val durationMs = audioTrack.durationMs.takeIf { it > 0 } ?: queryDuration(videoUri)
+            if (durationMs <= 0) {
+                ex.close()
+                return@withContext Result.failure(IllegalStateException("Cannot determine media duration"))
+            }
+            val recognizer = if (onlineConfig == null) createRecognizer(model, language) else null
+            Result.success(Session(ex, recognizer, model, onlineConfig, durationMs))
+        } catch (ce: CancellationException) {
+            runCatching { extractor?.close() }
+            throw ce
+        } catch (ce: KotlinCancellation) {
+            runCatching { extractor?.close() }
+            throw ce
+        } catch (e: Exception) {
+            runCatching { extractor?.close() }
+            Log.e(TAG, "openSession failed: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    /** 首块 15 秒、之后 30 秒的分块计划（时长确定，进度总数无需重算）。 */
+    private fun chunkPlan(durationMs: Long): List<LongRange> {
+        if (durationMs <= 0) return emptyList()
+        val plan = mutableListOf<LongRange>()
+        var start = 0L
+        var first = true
+        while (start < durationMs) {
+            val length = if (first) FIRST_CHUNK_MS else CHUNK_MS
+            val end = (start + length).coerceAtMost(durationMs)
+            plan.add(start until end)
+            start = end
+            first = false
+        }
+        return plan
     }
 
     /**
@@ -170,64 +313,14 @@ class AiSubtitleTranscriber(
         fromMs: Long,
         toMs: Long,
         onlineConfig: OnlineAsrClient.Config? = null,
+        language: String = "",
     ): Result<List<SubtitleCue>> = withContext(Dispatchers.IO) {
-        try {
-            if (toMs <= fromMs) return@withContext Result.success(emptyList())
-            if (!LibavAudioExtractor.isAvailable()) {
-                return@withContext Result.failure(IllegalStateException("libavaudioext not available"))
+        if (toMs <= fromMs) return@withContext Result.success(emptyList())
+        openSession(videoUri, modelId, onlineConfig, language).mapCatching { session ->
+            session.use { s ->
+                val samples = s.readWindow(fromMs, toMs) ?: error("Audio extraction failed")
+                s.recognizeWindow(samples, fromMs, toMs)
             }
-            val model = AiSubtitleModels.byId(modelId)
-            if (onlineConfig == null && !modelManager.isDownloaded(model)) {
-                return@withContext Result.failure(IllegalStateException("Model not downloaded: ${model.displayName}"))
-            }
-            val extractor = LibavAudioExtractor(context)
-            try {
-                if (!extractor.open(videoUri, networkHeaders(videoUri))) {
-                    return@withContext Result.failure(IllegalStateException("Failed to open media"))
-                }
-                val audioTrack = extractor.tracks().filter { it.mediaType == 1 }
-                    .maxByOrNull { it.durationMs }
-                    ?: extractor.tracks().filter { it.sampleRate > 0 }.maxByOrNull { it.durationMs }
-                    ?: return@withContext Result.failure(IllegalStateException("No audio track"))
-                if (!extractor.selectTrack(audioTrack.index)) {
-                    return@withContext Result.failure(IllegalStateException("Failed to select audio track"))
-                }
-                val samples = extractor.readWindow(fromMs, toMs)
-                    ?: return@withContext Result.failure(IllegalStateException("Audio extraction failed"))
-
-                if (onlineConfig != null) {
-                    val text = onlineAsr.transcribe(samples, onlineConfig).getOrNull().orEmpty()
-                    return@withContext Result.success(
-                        if (text.isBlank()) emptyList() else buildCuesForText(text, fromMs, toMs),
-                    )
-                }
-
-                val recognizer = createRecognizer(model)
-                try {
-                    val cues = mutableListOf<SubtitleCue>()
-                    for (segment in splitSpeechSegments(samples)) {
-                        currentCoroutineContext().ensureActive()
-                        val segStart = fromMs + segment.first * 1000L / SAMPLE_RATE
-                        val segEnd = fromMs + segment.last * 1000L / SAMPLE_RATE
-                        val text = recognizeSamples(recognizer, samples.copyOfRange(segment.first, segment.last))
-                        if (text.isNotBlank()) {
-                            cues.addAll(buildCuesForText(text, segStart, segEnd))
-                        }
-                    }
-                    Result.success(cues)
-                } finally {
-                    recognizer.release()
-                }
-            } finally {
-                extractor.close()
-            }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (ce: KotlinCancellation) {
-            throw ce
-        } catch (e: Exception) {
-            Log.e(TAG, "transcribeWindow failed: ${e.message}", e)
-            Result.failure(e)
         }
     }
 
@@ -244,13 +337,37 @@ class AiSubtitleTranscriber(
         )
     }
 
-    private fun createRecognizer(model: AiSubtitleModel): OfflineRecognizer {
+    private fun createRecognizer(model: AiSubtitleModel, language: String): OfflineRecognizer {
         val dir = AiSubtitleModels.modelDir(context, model)
-        val tokensPath = File(dir, "tokens.txt").absolutePath
+        val tokensPath = if (model.type == AiSubtitleModelType.WHISPER) {
+            // Whisper 的 tokens 文件名带模型前缀
+            File(dir, "${model.id.substringAfter("whisper-")}-tokens.txt").absolutePath
+        } else {
+            File(dir, "tokens.txt").absolutePath
+        }
         val numThreads = if (Runtime.getRuntime().availableProcessors() >= 6) 2 else 1
         // OfflineModelConfig 共 25 参：17 个模型配置位 + [teleSpeech, numThreads, debug, provider, modelType, tokens, modelingUnit, bpeVocab]
         // 未启用的配置位传 null 时，Java 构造器会自动归一化为空配置（JNI 要求对象非空）。
         val modelConfigObj = when (model.type) {
+            AiSubtitleModelType.WHISPER -> {
+                val prefix = model.id.substringAfter("whisper-")
+                OfflineModelConfig(
+                    null, null,
+                    // Java 构造器：encoder, decoder, language, task, tailPaddings,
+                    // enableTokenTimestamps, enableSegmentTimestamps
+                    OfflineWhisperModelConfig(
+                        File(dir, "$prefix-encoder.int8.onnx").absolutePath,
+                        File(dir, "$prefix-decoder.int8.onnx").absolutePath,
+                        language.ifBlank { "auto" },
+                        "transcribe",
+                        -1,
+                        false,
+                        false,
+                    ),
+                    null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                    "", numThreads, false, "cpu", "whisper", tokensPath, "", ""
+                )
+            }
             AiSubtitleModelType.SENSE_VOICE -> OfflineModelConfig(
                 null, null, null, null, null, null,
                 OfflineSenseVoiceModelConfig(File(dir, "model.int8.onnx").absolutePath, "auto", true, null),
@@ -338,10 +455,76 @@ class AiSubtitleTranscriber(
     }
 
     /**
-     * 简化版语音活动分段：100ms 帧、RMS 阈值 0.006，静音约 450ms 处切开，
-     * 每段最长约 15s，前后各留 160ms 余量。无有效语音时返回空列表。
+     * Silero VAD 语音活动分段（优先），失败时回退到能量 VAD。
+     * 每 512 采样送入 VAD，取回已完成的语音段，前后各留 160ms 余量。
      */
     private fun splitSpeechSegments(samples: FloatArray): List<IntRange> {
+        if (samples.isEmpty()) return emptyList()
+        val detector = ensureVad()
+        if (detector == null) return splitByEnergy(samples)
+        return runCatching {
+            synchronized(vadLock) {
+                val segments = mutableListOf<IntRange>()
+                val padded = 2560 // 160ms
+                val minSamples = 180 * SAMPLE_RATE / 1000
+                detector.reset()
+                var pos = 0
+                while (pos < samples.size) {
+                    val end = minOf(pos + VAD_WINDOW, samples.size)
+                    detector.acceptWaveform(samples.copyOfRange(pos, end))
+                    drainVadSegments(detector, segments, samples.size, padded, minSamples)
+                    pos = end
+                }
+                detector.flush()
+                drainVadSegments(detector, segments, samples.size, padded, minSamples)
+                segments
+            }
+        }.getOrElse {
+            android.util.Log.w("AiSubtitleTranscriber", "Silero VAD failed, fallback to energy: ${it.message}")
+            splitByEnergy(samples)
+        }
+    }
+
+    private fun drainVadSegments(
+        detector: Vad,
+        out: MutableList<IntRange>,
+        totalSamples: Int,
+        padded: Int,
+        minSamples: Int,
+    ) {
+        while (!detector.empty()) {
+            val segment = detector.front()
+            val start = (segment.start - padded).coerceAtLeast(0)
+            val stop = (segment.start + segment.samples.size + padded).coerceAtMost(totalSamples)
+            if (stop - start >= minSamples) out.add(start until stop)
+            detector.pop()
+        }
+    }
+
+    private fun ensureVad(): Vad? = synchronized(vadLock) {
+        vad ?: runCatching {
+            val config = VadModelConfig(
+                sileroVadModelConfig = SileroVadModelConfig(
+                    model = VAD_ASSET,
+                    threshold = 0.5f,
+                    minSilenceDuration = 0.35f,
+                    minSpeechDuration = 0.2f,
+                    windowSize = VAD_WINDOW,
+                    maxSpeechDuration = 10.0f,
+                ),
+                sampleRate = SAMPLE_RATE,
+                numThreads = 1,
+                provider = "cpu",
+                debug = false,
+            )
+            Vad(context.assets, config)
+        }.onFailure {
+            android.util.Log.w("AiSubtitleTranscriber", "Silero VAD init failed: ${it.message}")
+        }.getOrNull().also { vad = it }
+    }
+
+    /** 能量阈值分段（Silero 不可用时的回退方案）。 */
+    private fun splitByEnergy(samples: FloatArray): List<IntRange> {
         if (samples.isEmpty()) return emptyList()
         val frame = SAMPLE_RATE / 10 // 100ms
         val threshold = 0.006f

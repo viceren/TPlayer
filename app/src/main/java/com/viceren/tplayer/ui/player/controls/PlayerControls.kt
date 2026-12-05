@@ -104,6 +104,7 @@ import com.viceren.tplayer.ui.player.PlayerUpdates
 import com.viceren.tplayer.ui.player.PlayerViewModel
 import com.viceren.tplayer.ui.player.Sheets
 import com.viceren.tplayer.ui.player.VideoAspect
+import com.viceren.tplayer.ui.player.controls.components.AiSubtitleLivePanel
 import com.viceren.tplayer.ui.player.controls.components.BrightnessSlider
 import com.viceren.tplayer.ui.player.controls.components.CompactSpeedIndicator
 import com.viceren.tplayer.ui.player.controls.components.ControlsButton
@@ -1276,6 +1277,16 @@ fun PlayerControls(
       contentAlignment = androidx.compose.ui.Alignment.TopStart,
     ) {
       DebugOverlay()
+    }
+
+    // AI 字幕生成进度与原文/译文/双语切换
+    androidx.compose.foundation.layout.Box(
+      modifier = modifier.fillMaxSize(),
+      contentAlignment = androidx.compose.ui.Alignment.TopEnd,
+    ) {
+      AiSubtitleLivePanel(
+        Modifier.padding(top = 72.dp, end = 12.dp),
+      )
     }
   }
 }

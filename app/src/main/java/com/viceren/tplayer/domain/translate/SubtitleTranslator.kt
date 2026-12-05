@@ -25,6 +25,7 @@ import kotlin.coroutines.resume
     texts: List<String>,
     sourceLang: String,
     targetLang: String,
+    context: List<String> = emptyList(),
   ): List<String>
 
   /** 可能抛出异常前的准备（如 ML Kit 下载语言包） */
@@ -76,6 +77,7 @@ class MlKitTranslator(
     texts: List<String>,
     sourceLang: String,
     targetLang: String,
+    context: List<String>,
   ): List<String> {
     if (texts.isEmpty()) return emptyList()
     val translator = getOrCreate(sourceLang, targetLang)
@@ -123,15 +125,22 @@ class GoogleTranslator(
     texts: List<String>,
     sourceLang: String,
     targetLang: String,
+    context: List<String>,
   ): List<String> = withContext(Dispatchers.IO) {
     if (texts.isEmpty()) return@withContext emptyList()
     // 用换行符把多行合并成一次请求，减少网络往返
-    val joined = texts.joinToString("\n")
+    val contextLines = context.filter { it.isNotBlank() }.takeLast(3)
+    val all = contextLines + texts
+    val joined = all.joinToString("\n")
     val translated = translateBlock(joined, sourceLang, targetLang)
       ?: return@withContext texts
     val parts = translated.split("\n")
     // 行数不一致时（接口合并/丢弃空行）回退原文，避免错位
-    if (parts.size != texts.size) texts else parts
+    if (parts.size != all.size) {
+      texts
+    } else {
+      parts.takeLast(texts.size)
+    }
   }
 
   private fun translateBlock(text: String, sourceLang: String, targetLang: String): String? {
@@ -221,6 +230,7 @@ class BingTranslator(
     texts: List<String>,
     sourceLang: String,
     targetLang: String,
+    context: List<String>,
   ): List<String> = withContext(Dispatchers.IO) {
     if (texts.isEmpty()) return@withContext emptyList()
     val a = ensureAuth()

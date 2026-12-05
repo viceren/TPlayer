@@ -149,7 +149,6 @@ fun PlayerSheets(
       if (showAiSubtitleDialog) {
         AiSubtitleDialog(
           onDismissRequest = { showAiSubtitleDialog = false },
-          onSubtitleReady = { uri -> onAddSubtitle(uri) }
         )
       }
 

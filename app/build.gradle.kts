@@ -184,6 +184,7 @@ dependencies {
 
   // 字幕翻译：ML Kit 离线翻译（59 种语言，需按需下载语言包）
   implementation("com.google.mlkit:translate:17.0.3")
+  // 本地大模型翻译（GGUF / llama.cpp）使用自编译 NDK 库，见 app/src/main/jniLibs/arm64-v8a
 
   implementation(libs.room.runtime)
   ksp(libs.room.compiler)

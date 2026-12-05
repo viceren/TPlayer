@@ -52,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.viceren.tplayer.R
+import com.viceren.tplayer.domain.translate.LlmModelStore
 import com.viceren.tplayer.preferences.SubtitlesPreferences
 import com.viceren.tplayer.preferences.preference.collectAsState
 import com.viceren.tplayer.presentation.Screen
@@ -69,6 +70,8 @@ import me.zhanghai.compose.preference.ListPreference
 import me.zhanghai.compose.preference.Preference
 import me.zhanghai.compose.preference.SliderPreference
 import me.zhanghai.compose.preference.SwitchPreference
+import org.koin.compose.koinInject
+import java.io.File
 import me.zhanghai.compose.preference.TextFieldPreference
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
@@ -806,6 +809,182 @@ object SubtitlesPreferencesScreen : Screen {
                 onSliderValueChange = { preferences.translationBatchSize.set(it.toInt()) },
                 sliderValue = batchSize.toFloat(),
               )
+            }
+          }
+
+          // 本地 GGUF 大模型（仅在选择本地大模型引擎时显示）
+          item {
+            val engine by preferences.translationEngine.collectAsState()
+            if (engine == SubtitlesPreferences.TranslationEngine.Llm) {
+              val context = LocalContext.current
+              val scope = rememberCoroutineScope()
+              val modelStore = koinInject<LlmModelStore>()
+              val modelPath by preferences.llmModelPath.collectAsState()
+              val contextLines by preferences.llmContextLines.collectAsState()
+              val threads by preferences.llmThreads.collectAsState()
+              var downloading by remember { mutableStateOf(false) }
+              var downloadingPreset by remember { mutableStateOf<String?>(null) }
+              var confirmPreset by remember { mutableStateOf<LlmModelStore.Preset?>(null) }
+              var progress by remember { mutableFloatStateOf(0f) }
+              var error by remember { mutableStateOf<String?>(null) }
+
+              fun startDownload(preset: LlmModelStore.Preset) {
+                scope.launch {
+                  downloading = true
+                  downloadingPreset = preset.id
+                  error = null
+                  progress = 0f
+                  modelStore.download(preset) { progress = it }
+                    .onSuccess { file ->
+                      preferences.llmModelPath.set(file.absolutePath)
+                      preferences.llmModelName.set(file.name)
+                    }
+                    .onFailure { error = it.message }
+                  downloading = false
+                  downloadingPreset = null
+                }
+              }
+
+              val importer = rememberLauncherForActivityResult(
+                ActivityResultContracts.OpenDocument()
+              ) { uri ->
+                if (uri != null) {
+                  scope.launch {
+                    error = null
+                    modelStore.import(uri)
+                      .onSuccess { file ->
+                        preferences.llmModelPath.set(file.absolutePath)
+                        preferences.llmModelName.set(file.name)
+                      }
+                      .onFailure { error = it.message }
+                  }
+                }
+              }
+
+              PreferenceCard {
+                Preference(
+                  title = { Text(stringResource(R.string.pref_translation_llm_model)) },
+                  summary = {
+                    Text(
+                      if (modelPath.isBlank()) {
+                        stringResource(R.string.pref_translation_llm_model_empty)
+                      } else {
+                        stringResource(R.string.pref_translation_llm_model_ready, File(modelPath).name)
+                      },
+                      color = MaterialTheme.colorScheme.outline,
+                    )
+                  },
+                  onClick = { importer.launch(arrayOf("*/*")) },
+                )
+
+                PreferenceDivider()
+
+                LlmModelStore.PRESETS.forEachIndexed { index, preset ->
+                  if (index > 0) PreferenceDivider()
+                  val file = modelStore.fileFor(preset)
+                  val installed = modelPath == file.absolutePath && file.isFile
+                  Preference(
+                    title = { Text(preset.displayName) },
+                    summary = {
+                      when {
+                        downloadingPreset == preset.id -> Text(
+                          "${(progress * 100).toInt()}%",
+                          color = MaterialTheme.colorScheme.primary,
+                        )
+                        error != null && downloadingPreset == preset.id ->
+                          Text(error!!, color = MaterialTheme.colorScheme.error)
+                        installed -> Text(
+                          "已下载 · ${file.length() / (1024 * 1024)}MB · 点击删除",
+                          color = MaterialTheme.colorScheme.outline,
+                        )
+                        else -> Text(
+                          "约 ${preset.approxBytes / (1024 * 1024 * 1024)}GB · 点击下载",
+                          color = MaterialTheme.colorScheme.outline,
+                        )
+                      }
+                    },
+                    enabled = !downloading,
+                    onClick = {
+                      if (installed) {
+                        modelStore.delete(preset.fileName)
+                        if (modelPath == file.absolutePath) preferences.llmModelPath.set("")
+                      } else if (preset.id == "hy-mt2-7b") {
+                        // 7B 体积大、内存占用高，下载前确认
+                        confirmPreset = preset
+                      } else {
+                        startDownload(preset)
+                      }
+                    },
+                  )
+                }
+
+                PreferenceDivider()
+
+                val forceCpu by preferences.llmForceCpu.collectAsState()
+                SwitchPreference(
+                  value = forceCpu,
+                  onValueChange = { preferences.llmForceCpu.set(it) },
+                  title = { Text(stringResource(R.string.pref_translation_llm_force_cpu)) },
+                  summary = {
+                    Text(
+                      stringResource(R.string.pref_translation_llm_force_cpu_summary),
+                      color = MaterialTheme.colorScheme.outline,
+                    )
+                  },
+                )
+
+                PreferenceDivider()
+
+                SliderPreference(
+                  value = contextLines.toFloat(),
+                  onValueChange = { preferences.llmContextLines.set(it.toInt()) },
+                  title = { Text(stringResource(R.string.pref_translation_llm_context)) },
+                  summary = {
+                    Text(
+                      "$contextLines · ${stringResource(R.string.pref_translation_llm_context_summary)}",
+                      color = MaterialTheme.colorScheme.outline,
+                    )
+                  },
+                  valueRange = 0f..8f,
+                  onSliderValueChange = { preferences.llmContextLines.set(it.toInt()) },
+                  sliderValue = contextLines.toFloat(),
+                )
+
+                PreferenceDivider()
+
+                SliderPreference(
+                  value = threads.toFloat(),
+                  onValueChange = { preferences.llmThreads.set(it.toInt()) },
+                  title = { Text(stringResource(R.string.pref_translation_llm_threads)) },
+                  summary = {
+                    Text("$threads", color = MaterialTheme.colorScheme.outline)
+                  },
+                  valueRange = 2f..8f,
+                  onSliderValueChange = { preferences.llmThreads.set(it.toInt()) },
+                  sliderValue = threads.toFloat(),
+                )
+              }
+
+              confirmPreset?.let { preset ->
+                AlertDialog(
+                  onDismissRequest = { confirmPreset = null },
+                  title = { Text(preset.displayName) },
+                  text = {
+                    Text("7B 模型约 4.4GB，内存占用更高，建议在 Wi-Fi 下下载。确定继续？")
+                  },
+                  confirmButton = {
+                    TextButton(onClick = {
+                      confirmPreset = null
+                      startDownload(preset)
+                    }) { Text(stringResource(android.R.string.ok)) }
+                  },
+                  dismissButton = {
+                    TextButton(onClick = { confirmPreset = null }) {
+                      Text(stringResource(R.string.generic_cancel))
+                    }
+                  },
+                )
+              }
             }
           }
 
