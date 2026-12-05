@@ -143,6 +143,8 @@ fun PlayerSheets(
         onToggleRealtime = {
           (sheetContext as? com.viceren.tplayer.ui.player.PlayerActivity)?.toggleRealtimeSubtitles()
         },
+        isRealtimeRunning = (sheetContext as? com.viceren.tplayer.ui.player.PlayerActivity)
+          ?.isRealtimeSubtitlesRunning ?: false,
         onDismissRequest = onDismissRequest
       )
 

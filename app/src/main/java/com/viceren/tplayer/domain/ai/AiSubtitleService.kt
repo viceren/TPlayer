@@ -69,7 +69,16 @@ class AiSubtitleService : Service() {
             val etaMs: Long = -1L,
             val translationEnabled: Boolean = false,
             val videoUri: String = "",
+            // 当前显示的 AI 实时轨在下拉框中的 sid，用于双语模式恢复
+            val liveSid: Int = -1,
         )
+
+        /** 实时面板添加字幕轨后记录 sid，供双语模式切换主/次轨 */
+        fun updateLiveSid(sid: Int) {
+            if (_state.value.liveSid != sid) {
+                _state.value = _state.value.copy(liveSid = sid)
+            }
+        }
 
         private val _state = MutableStateFlow(State())
         val state: StateFlow<State> = _state.asStateFlow()

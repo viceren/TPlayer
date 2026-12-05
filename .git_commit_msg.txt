@@ -1,0 +1,7 @@
+feat: expose translate-while-generating and bilingual toggles in player panel
+
+- AI 转字幕对话框新增同步翻译开关与目标语言选择，开始前可确认是否出译文
+- 实时面板增加翻译开关状态显示，未开启翻译时隐藏双语选项
+- 双语显示改为 AI 实时轨 + 独立译文次轨叠加，顺序遵循偏好；结束/关闭后清理次轨
+- 字幕面板的双语字幕、实时字幕胶囊增加选中高亮
+- AiSubtitleService.State 增加 liveSid 记录实时轨，供双语选轨

@@ -21,7 +21,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.viceren.tplayer.R
+import com.viceren.tplayer.preferences.SubtitlesPreferences
+import com.viceren.tplayer.preferences.preference.collectAsState
 import com.viceren.tplayer.ui.player.TrackNode
+import org.koin.compose.koinInject
 import com.viceren.tplayer.ui.theme.spacing
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -46,6 +49,8 @@ fun SubtitlesSheet(
   onOpenTranslation: () -> Unit = {},
   onToggleBilingual: () -> Unit = {},
   onToggleRealtime: () -> Unit = {},
+  // 实时字幕当前是否在运行（用于胶囊高亮）
+  isRealtimeRunning: Boolean = false,
   onDismissRequest: () -> Unit,
   modifier: Modifier = Modifier
 ) {
@@ -80,6 +85,7 @@ fun SubtitlesSheet(
         onOpenTranslation = onOpenTranslation,
         onToggleBilingual = onToggleBilingual,
         onToggleRealtime = onToggleRealtime,
+        isRealtimeRunning = isRealtimeRunning,
         onOpenSubtitleSettings = onOpenSubtitleSettings,
         onOpenSubtitleDelay = onOpenSubtitleDelay,
         onDismissRequest = onDismissRequest,
@@ -144,6 +150,7 @@ private fun SubtitleSheetHeader(
   onOpenTranslation: () -> Unit,
   onToggleBilingual: () -> Unit,
   onToggleRealtime: () -> Unit,
+  isRealtimeRunning: Boolean = false,
   onOpenSubtitleSettings: () -> Unit,
   onOpenSubtitleDelay: () -> Unit,
   onDismissRequest: () -> Unit,
@@ -214,8 +221,25 @@ private fun SubtitleSheetHeader(
       SubtitleChip(Icons.Default.Search, stringResource(R.string.player_sheets_online_subtitles), onOpenOnlineSearch)
       SubtitleChip(Icons.Default.AutoAwesome, stringResource(R.string.player_sheets_ai_subtitles), onOpenAiSubtitle)
       SubtitleChip(Icons.Default.GTranslate, stringResource(R.string.player_sheets_translate_subtitles), onOpenTranslation)
-      SubtitleChip(Icons.Default.Translate, stringResource(R.string.bilingual_toggle), onToggleBilingual)
-      SubtitleChip(Icons.Default.RecordVoiceOver, stringResource(R.string.realtime_toggle), onToggleRealtime)
+      val preferences = koinInject<SubtitlesPreferences>()
+      val bilingualEnabled by preferences.bilingualSubtitlesEnabled.collectAsState()
+      // 面板打开期间重组的次数有限，实时状态在每次重组时读一次即可
+      var realtimeRunning by remember { mutableStateOf(false) }
+      LaunchedEffect(isRealtimeRunning) {
+        realtimeRunning = isRealtimeRunning
+      }
+      SubtitleChip(
+        Icons.Default.Translate,
+        stringResource(R.string.bilingual_toggle),
+        onToggleBilingual,
+        selected = bilingualEnabled,
+      )
+      SubtitleChip(
+        Icons.Default.RecordVoiceOver,
+        stringResource(R.string.realtime_toggle),
+        onToggleRealtime,
+        selected = realtimeRunning,
+      )
       Spacer(Modifier.width(MaterialTheme.spacing.extraSmall))
     }
 
@@ -228,12 +252,15 @@ private fun SubtitleChip(
   icon: ImageVector,
   label: String,
   onClick: () -> Unit,
+  selected: Boolean = false,
 ) {
   Surface(
     onClick = onClick,
     shape = RoundedCornerShape(50),
-    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    contentColor = MaterialTheme.colorScheme.onSurface,
+    color = if (selected) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceContainerHigh,
+    contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                   else MaterialTheme.colorScheme.onSurface,
   ) {
     Row(
       modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),

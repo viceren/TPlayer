@@ -36,6 +36,7 @@ import `is`.xyz.mpv.MPVLib
 import com.viceren.tplayer.domain.ai.AiSubtitleService
 import com.viceren.tplayer.preferences.SubtitlesPreferences
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import java.io.File
@@ -86,6 +87,32 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
     }
   }
 
+  /** 记录 AI 实时轨在下拉框中的 sid */
+  fun rememberLiveSid() {
+    val count = MPVLib.getPropertyString("track-list/count")?.toIntOrNull() ?: return
+    for (i in 0 until count) {
+      val filename = MPVLib.getPropertyString("track-list/$i/external-filename") ?: continue
+      if (!filename.contains("ai_live_display")) continue
+      val id = MPVLib.getPropertyString("track-list/$i/id")?.toIntOrNull() ?: return
+      AiSubtitleService.updateLiveSid(id)
+      return
+    }
+  }
+
+  /** 按字幕轨名称查找 sid；找不到返回 -1 */
+  fun findSubtitleIdByName(name: String): Int {
+    val count = MPVLib.getPropertyString("track-list/count")?.toIntOrNull() ?: return -1
+    for (i in 0 until count) {
+      val type = MPVLib.getPropertyString("track-list/$i/type") ?: continue
+      if (type != "sub") continue
+      val title = MPVLib.getPropertyString("track-list/$i/title")
+      if (title == name) {
+        return MPVLib.getPropertyString("track-list/$i/id")?.toIntOrNull() ?: -1
+      }
+    }
+    return -1
+  }
+
   LaunchedEffect(state.videoUri, state.running) {
     if (state.running) {
       mode = when {
@@ -115,9 +142,49 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
       }
     }
     if (!target.isFile) return@LaunchedEffect
-    if (!added) {
+    val justAdded = !added
+    if (justAdded) {
       runCatching { MPVLib.command("sub-add", target.absolutePath, "select", "AI") }
       added = true
+    } else {
+      runCatching { MPVLib.command("sub-reload") }
+    }
+    // 新增轨道后需要等 MPV 更新 track-list，再记录 sid 供双语模式选轨
+    withContext(Dispatchers.IO) {
+      if (justAdded) delay(300)
+      rememberLiveSid()
+    }
+  }
+
+  // 双语显示：AI 实时轨为主，译文轨为次；关闭后恢复单轨
+  // 顺序跟随偏好：译文在上时次字幕贴顶显示
+  val translationFirst = preferences.bilingualOrder.get() ==
+    SubtitlesPreferences.BilingualOrder.TranslationFirst
+  LaunchedEffect(mode, state.liveSid, state.originalProgress, state.translationProgress, translationFirst) {
+    if (mode != 2) {
+      runCatching { MPVLib.setPropertyString("secondary-sid", "no") }
+      return@LaunchedEffect
+    }
+    val liveSid = state.liveSid
+    val transSid = findSubtitleIdByName("AI-Trans")
+    if (liveSid < 0 || transSid < 0) return@LaunchedEffect
+    // 主字幕固定为 AI 实时轨（当前模式的内容），译文轨作为次字幕叠加
+    runCatching {
+      MPVLib.setPropertyInt("sid", liveSid)
+      MPVLib.setPropertyInt("secondary-sid", transSid)
+      MPVLib.setPropertyString("secondary-sub-visibility", "yes")
+      MPVLib.setPropertyInt("secondary-sub-pos", if (translationFirst) 0 else 100)
+    }
+  }
+
+  // 译文轨内容变化时刷新次字幕
+  LaunchedEffect(state.translatedFile, state.translationProgress) {
+    val transFile = state.translatedFile ?: return@LaunchedEffect
+    if (!transFile.isFile || transFile.length() == 0L) return@LaunchedEffect
+    if (findSubtitleIdByName("AI-Trans") < 0) {
+      withContext(Dispatchers.IO) {
+        runCatching { MPVLib.command("sub-add", transFile.absolutePath, "auto", "AI-Trans") }
+      }
     } else {
       runCatching { MPVLib.command("sub-reload") }
     }
@@ -149,8 +216,20 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         ModeChip("原文", mode == 0) { mode = 0 }
         ModeChip("译文", mode == 1) { mode = 1 }
-        ModeChip("双语", mode == 2) { mode = 2 }
+        if (state.translationEnabled) {
+          ModeChip("双语", mode == 2) { mode = 2 }
+        }
         Spacer(Modifier.weight(1f))
+        // 生成中临时切换同步翻译：改偏好后下次生成生效，此处提示当前状态
+        TextButton(
+          onClick = { preferences.translateDuringGeneration.set(!preferences.translateDuringGeneration.get()) },
+        ) {
+          Text(
+            if (state.translationEnabled) "翻译：开" else "翻译：关",
+            color = if (state.translationEnabled) Color(0xFF8AF5A8) else Color.White.copy(alpha = 0.6f),
+            style = MaterialTheme.typography.labelMedium,
+          )
+        }
         TextButton(
           onClick = {
             runCatching {

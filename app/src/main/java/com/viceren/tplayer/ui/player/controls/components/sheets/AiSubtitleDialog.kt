@@ -29,6 +29,7 @@ import com.viceren.tplayer.preferences.preference.collectAsState
 import com.viceren.tplayer.ui.theme.spacing
 import org.koin.compose.koinInject
 
+
 /**
  * AI 语音转字幕对话框：模型选择（含下载进度）、输出格式、开始转写。
  */
@@ -44,6 +45,11 @@ fun AiSubtitleDialog(
     val selectedModelId by prefs.aiSubtitleModel.collectAsState()
     var format by remember { mutableStateOf(prefs.aiSubtitleFormat.get()) }
     val serviceState by AiSubtitleService.state.collectAsState()
+    // 同步翻译开关：与大模型/在线翻译共用同一个偏好，转写时边出原文边出译文
+    val translateDuring by prefs.translateDuringGeneration.collectAsState()
+    val targetLang by prefs.translationTargetLanguage.collectAsState()
+    var langMenuExpanded by remember { mutableStateOf(false) }
+    val editEnabled = !serviceState.running
 
     var downloadingModelId by remember { mutableStateOf<String?>(null) }
     var downloadProgress by remember { mutableStateOf(0f) }
@@ -215,6 +221,64 @@ fun AiSubtitleDialog(
                             },
                             label = { Text(f.uppercase()) }
                         )
+                    }
+                }
+
+                // 同步翻译：转写同时产出译文轨（Muum 式的转写+翻译一体开关）
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.small),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.pref_translate_during_generation),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = stringResource(R.string.pref_translate_during_generation_summary),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = translateDuring,
+                        enabled = editEnabled,
+                        onCheckedChange = { prefs.translateDuringGeneration.set(it) }
+                    )
+                }
+
+                if (translateDuring) {
+                    // 译文目标语言
+                    ExposedDropdownMenuBox(
+                        expanded = langMenuExpanded && editEnabled,
+                        onExpandedChange = { if (editEnabled) langMenuExpanded = it }
+                    ) {
+                        OutlinedTextField(
+                            value = translationLabel(targetLang),
+                            onValueChange = {},
+                            readOnly = true,
+                            enabled = editEnabled,
+                            label = { Text(stringResource(R.string.pref_translation_target_language_title)) },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = langMenuExpanded)
+                            },
+                            modifier = Modifier.fillMaxWidth().menuAnchor()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = langMenuExpanded && editEnabled,
+                            onDismissRequest = { langMenuExpanded = false }
+                        ) {
+                            TRANSLATION_LANGUAGES.forEach { (code, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        prefs.translationTargetLanguage.set(code)
+                                        langMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
 

@@ -2795,6 +2795,10 @@ class PlayerActivity :
    * Releases MediaSession resources.
    * Called during activity cleanup.
    */
+  /** 实时字幕是否正在运行（面板胶囊高亮用） */
+  val isRealtimeSubtitlesRunning: Boolean
+    get() = liveSubtitleController.isRunning
+
   /**
    * 切换实时字幕：播放中按固定窗口抽取音频并识别，增量写入字幕文件。
    */
@@ -2863,6 +2867,9 @@ class PlayerActivity :
 
   /** 移除实时面板添加的临时字幕轨（ai_live_display.srt）。 */
   private fun removeLiveAiSubtitleTrack() {
+    // 先关掉可能指向该轨的次字幕，避免悬空引用
+    runCatching { MPVLib.setPropertyString("secondary-sid", "no") }
+
     val count = MPVLib.getPropertyString("track-list/count")?.toIntOrNull() ?: return
     for (i in 0 until count) {
       val filename = MPVLib.getPropertyString("track-list/$i/external-filename") ?: continue

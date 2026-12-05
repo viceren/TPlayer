@@ -187,7 +187,7 @@ fun SubtitleTranslationDialog(
 }
 
 /** ML Kit 支持语言的一小部分常用子集（完整覆盖可后续扩展）。 */
-private val TRANSLATION_LANGUAGES: List<Pair<String, String>> = listOf(
+internal val TRANSLATION_LANGUAGES: List<Pair<String, String>> = listOf(
   "zh" to "Chinese (Simplified)",
   "zh-TW" to "Chinese (Traditional)",
   "en" to "English",
@@ -208,5 +208,5 @@ private val TRANSLATION_LANGUAGES: List<Pair<String, String>> = listOf(
   "ms" to "Malay",
 )
 
-private fun translationLabel(code: String): String =
+internal fun translationLabel(code: String): String =
   TRANSLATION_LANGUAGES.firstOrNull { it.first == code }?.second ?: code
