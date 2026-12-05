@@ -1,49 +1,42 @@
 package com.viceren.tplayer.ui.preferences
 
-import android.app.Application
-import androidx.compose.foundation.ExperimentalFoundationApi
+import android.media.MediaScannerConnection
+import android.os.storage.StorageVolume
+import android.widget.Toast
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.FolderOff
-import androidx.compose.material.icons.filled.RemoveCircle
-import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,621 +44,462 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.viceren.tplayer.R
-import com.viceren.tplayer.domain.media.model.VideoFolder
-import com.viceren.tplayer.preferences.AppearancePreferences
 import com.viceren.tplayer.preferences.BrowserPreferences
 import com.viceren.tplayer.preferences.FoldersPreferences
 import com.viceren.tplayer.preferences.preference.collectAsState
 import com.viceren.tplayer.presentation.Screen
+import com.viceren.tplayer.repository.MediaFileRepository
 import com.viceren.tplayer.ui.browser.components.BrowserTopBar
-import com.viceren.tplayer.ui.browser.selection.SelectionState
-import com.viceren.tplayer.ui.browser.states.EmptyState
 import com.viceren.tplayer.ui.utils.LocalBackStack
+import com.viceren.tplayer.utils.media.MediaLibraryEvents
+import com.viceren.tplayer.utils.storage.FolderViewScanner
+import com.viceren.tplayer.utils.storage.StorageVolumeUtils
+import com.viceren.tplayer.utils.storage.TreeViewScanner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
 
+private const val MB = 1024L * 1024L
+
+private val DURATION_OPTIONS = listOf(0, 3, 5, 10, 30, 60, 300)
+private val SIZE_OPTIONS = listOf(0L, 1L * MB, 5L * MB, 10L * MB, 50L * MB, 100L * MB, 500L * MB)
+
 @Serializable
 object FoldersPreferencesScreen : Screen {
-  @OptIn(ExperimentalMaterial3Api::class)
   @Composable
   override fun Content() {
-    val preferences = koinInject<FoldersPreferences>()
     val browserPreferences = koinInject<BrowserPreferences>()
+    val foldersPreferences = koinInject<FoldersPreferences>()
     val backstack = LocalBackStack.current
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
-    val blacklistedFolders by preferences.blacklistedFolders.collectAsState()
-    var availableFolders by remember { mutableStateOf<List<VideoFolder>>(emptyList()) }
-    var showAddDialog by remember { mutableStateOf(false) }
-    var isLoading by remember { mutableStateOf(false) }
-    var selectionState by remember { mutableStateOf(SelectionState<String>()) }
-    var showClearAllDialog by remember { mutableStateOf(false) }
+    val includeHiddenFolders by browserPreferences.includeHiddenFolders.collectAsState()
+    val includeNoMediaFolders by browserPreferences.includeNoMediaFolders.collectAsState()
+    val scanMinDurationSeconds by browserPreferences.scanMinDurationSeconds.collectAsState()
+    val scanMinSizeBytes by browserPreferences.scanMinSizeBytes.collectAsState()
+    val useWhitelist by browserPreferences.useWhitelist.collectAsState()
+    val blacklistedFolders by foldersPreferences.blacklistedFolders.collectAsState()
+    val whitelistedFolders by foldersPreferences.whitelistedFolders.collectAsState()
 
-    val blacklistedFoldersList = remember(blacklistedFolders) { blacklistedFolders.toList() }
+    val storageVolumes = remember {
+      StorageVolumeUtils.getAllStorageVolumes(context.applicationContext)
+    }
+
+    var showDurationDialog by remember { mutableStateOf(false) }
+    var showSizeDialog by remember { mutableStateOf(false) }
+    var showScanPathsDialog by remember { mutableStateOf(false) }
 
     Scaffold(
       topBar = {
         BrowserTopBar(
           title = stringResource(R.string.pref_folders_title),
-          isInSelectionMode = selectionState.isInSelectionMode,
-          selectedCount = selectionState.selectedCount,
-          totalCount = blacklistedFoldersList.size,
-          onCancelSelection = { selectionState = selectionState.clear() },
+          isInSelectionMode = false,
+          selectedCount = 0,
+          totalCount = 0,
+          onCancelSelection = { },
           onBackClick = backstack::removeLastOrNull,
-          onDeleteClick = {
-            val updated = blacklistedFolders.toMutableSet().apply {
-              removeAll(selectionState.selectedIds)
-            }
-            preferences.blacklistedFolders.set(updated)
-            selectionState = selectionState.clear()
-          },
-          onSelectAll = {
-            selectionState = selectionState.selectAll(blacklistedFoldersList)
-          },
-          onInvertSelection = {
-            selectionState = selectionState.invertSelection(blacklistedFoldersList)
-          },
-          onDeselectAll = {
-            selectionState = selectionState.clear()
-          },
-          additionalActions = {
-            if (!selectionState.isInSelectionMode && blacklistedFolders.isNotEmpty()) {
-              IconButton(
-                onClick = { showClearAllDialog = true },
-                modifier = Modifier.padding(horizontal = 2.dp),
-              ) {
-                Icon(
-                  Icons.Outlined.Restore,
-                  contentDescription = stringResource(R.string.pref_folders_clear_all),
-                  modifier = Modifier.size(28.dp),
-                  tint = MaterialTheme.colorScheme.error,
-                )
-              }
-            }
-          },
-          useRemoveIcon = true,
         )
       },
     ) { padding ->
-      Column(
+      LazyColumn(
         modifier = Modifier
           .fillMaxSize()
-          .padding(padding)
-          .padding(16.dp),
+          .padding(padding),
+        contentPadding = PaddingValues(bottom = 32.dp),
       ) {
-        if (!selectionState.isInSelectionMode) {
-          Text(
-            text = stringResource(R.string.pref_folders_summary),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
+        item { NeoSectionHeader(stringResource(R.string.pref_folders_section_content)) }
 
-          Spacer(modifier = Modifier.height(16.dp))
-        }
-
-        // Folder Filtering Section
-        if (!selectionState.isInSelectionMode) {
-          FolderFilteringSection(browserPreferences = browserPreferences)
-          Spacer(modifier = Modifier.height(24.dp))
-        }
-
-        // Blacklist Section
-        Text(
-          text = stringResource(R.string.pref_folders_blacklist),
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.Bold,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        if (blacklistedFolders.isEmpty()) {
-          Box(
-            modifier = Modifier
-              .fillMaxWidth()
-              .weight(1f),
-          ) {
-            EmptyState(
-              icon = Icons.Filled.FolderOff,
-              title = stringResource(R.string.pref_folders_empty_title),
-              message = stringResource(R.string.pref_folders_empty_message),
-            )
-          }
-        } else {
-          LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            items(blacklistedFoldersList) { folderPath ->
-              BlacklistedFolderItem(
-                folderPath = folderPath,
-                isSelected = selectionState.isSelected(folderPath),
-                isInSelectionMode = selectionState.isInSelectionMode,
-                onRemove = {
-                  val updated = blacklistedFolders.toMutableSet().apply { remove(folderPath) }
-                  preferences.blacklistedFolders.set(updated)
-                },
-                onLongClick = {
-                  selectionState = selectionState.toggle(folderPath)
-                },
-                onClick = {
-                  if (selectionState.isInSelectionMode) {
-                    selectionState = selectionState.toggle(folderPath)
-                  }
-                },
-              )
-            }
-          }
-        }
-
-        if (!selectionState.isInSelectionMode) {
-          Spacer(modifier = Modifier.height(16.dp))
-
-          Card(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clickable {
-                showAddDialog = true
-                isLoading = true
-                coroutineScope.launch(Dispatchers.IO) {
-                  try {
-                    availableFolders = scanAllVideoFolders(context.applicationContext as Application)
-                  } finally {
-                    isLoading = false
-                  }
-                }
-              },
-            colors = CardDefaults.cardColors(
-              containerColor = MaterialTheme.colorScheme.primaryContainer,
-            ),
-          ) {
-            Row(
-              modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-              horizontalArrangement = Arrangement.Center,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Icon(
-                imageVector = Icons.Default.Folder,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-              )
-              Spacer(modifier = Modifier.padding(8.dp))
-              Text(
-                text = stringResource(R.string.pref_folders_add_folder),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-              )
-            }
-          }
-        }
-      }
-    }
-
-    if (showAddDialog) {
-      AddFolderDialog(
-        folders = availableFolders,
-        blacklistedFolders = blacklistedFolders,
-        isLoading = isLoading,
-        onDismiss = { showAddDialog = false },
-        onAddFolders = { folderPaths ->
-          val updated = blacklistedFolders.toMutableSet().apply { addAll(folderPaths) }
-          preferences.blacklistedFolders.set(updated)
-        },
-      )
-    }
-
-    if (showClearAllDialog) {
-      AlertDialog(
-        onDismissRequest = { showClearAllDialog = false },
-        title = { Text(stringResource(R.string.pref_folders_clear_all_confirm_title)) },
-        text = { Text(stringResource(R.string.pref_folders_clear_all_confirm_message)) },
-        confirmButton = {
-          TextButton(
+        item {
+          NeoSettingRow(
+            icon = Icons.Outlined.Folder,
+            title = stringResource(R.string.pref_folders_include_nomedia_title),
+            summary = stringResource(R.string.pref_folders_include_nomedia_summary),
             onClick = {
-              preferences.blacklistedFolders.set(emptySet())
-              showClearAllDialog = false
+              browserPreferences.includeNoMediaFolders.set(!includeNoMediaFolders)
+              MediaLibraryEvents.notifyChanged()
             },
-          ) {
-            Text(stringResource(R.string.generic_confirm))
-          }
+            trailing = {
+              Switch(
+                checked = includeNoMediaFolders,
+                onCheckedChange = {
+                  browserPreferences.includeNoMediaFolders.set(it)
+                  MediaLibraryEvents.notifyChanged()
+                },
+              )
+            },
+          )
+        }
+
+        item { NeoSettingDivider() }
+
+        item {
+          NeoSettingRow(
+            icon = Icons.Outlined.Visibility,
+            title = stringResource(R.string.pref_folders_include_hidden_title),
+            summary = stringResource(R.string.pref_folders_include_hidden_summary),
+            onClick = {
+              browserPreferences.includeHiddenFolders.set(!includeHiddenFolders)
+              MediaLibraryEvents.notifyChanged()
+            },
+            trailing = {
+              Switch(
+                checked = includeHiddenFolders,
+                onCheckedChange = {
+                  browserPreferences.includeHiddenFolders.set(it)
+                  MediaLibraryEvents.notifyChanged()
+                },
+              )
+            },
+          )
+        }
+
+        item { NeoSettingDivider() }
+
+        item {
+          NeoSettingRow(
+            icon = Icons.Outlined.Timer,
+            title = stringResource(R.string.pref_folders_filter_duration_title),
+            summary = stringResource(R.string.pref_folders_filter_duration_summary) +
+              " · " + durationLabel(context, scanMinDurationSeconds),
+            onClick = { showDurationDialog = true },
+          )
+        }
+
+        item { NeoSettingDivider() }
+
+        item {
+          NeoSettingRow(
+            icon = Icons.Outlined.FilterList,
+            title = stringResource(R.string.pref_folders_filter_size_title),
+            summary = stringResource(R.string.pref_folders_filter_size_summary) +
+              " · " + sizeLabel(context, scanMinSizeBytes),
+            onClick = { showSizeDialog = true },
+          )
+        }
+
+        item { NeoSectionHeader(stringResource(R.string.pref_folders_section_rules)) }
+
+        item {
+          NeoSettingRow(
+            icon = Icons.Outlined.VisibilityOff,
+            title = stringResource(R.string.pref_folders_blacklist),
+            summary = if (blacklistedFolders.isEmpty()) {
+              stringResource(R.string.pref_folders_blacklist_empty)
+            } else {
+              stringResource(R.string.pref_folders_blacklist_count, blacklistedFolders.size)
+            },
+            onClick = { backstack.add(FoldersBlacklistScreen) },
+            showChevron = true,
+          )
+        }
+
+        item { NeoSettingDivider() }
+
+        item {
+          NeoSettingRow(
+            icon = Icons.Outlined.Folder,
+            title = stringResource(R.string.pref_folders_whitelist),
+            summary = if (!useWhitelist) {
+              stringResource(R.string.pref_folders_whitelist_disabled)
+            } else {
+              stringResource(R.string.pref_folders_whitelist_enabled, whitelistedFolders.size)
+            },
+            onClick = { backstack.add(FoldersWhitelistScreen) },
+            showChevron = true,
+          )
+        }
+
+        item { NeoSettingDivider() }
+
+        item {
+          NeoSettingRow(
+            icon = Icons.Outlined.CreateNewFolder,
+            title = stringResource(R.string.pref_folders_scan_paths_title),
+            summary = stringResource(R.string.pref_folders_scan_paths_summary, storageVolumes.size),
+            onClick = { showScanPathsDialog = true },
+            showChevron = true,
+          )
+        }
+
+        item { NeoSectionHeader(stringResource(R.string.pref_folders_section_maintenance)) }
+
+        item {
+          NeoSettingRow(
+            icon = Icons.Outlined.Refresh,
+            title = stringResource(R.string.pref_folders_rescan_title),
+            summary = null,
+            onClick = {
+              MediaFileRepository.clearCache()
+              FolderViewScanner.clearCache()
+              TreeViewScanner.clearCache()
+              coroutineScope.launch(Dispatchers.IO) {
+                val paths = StorageVolumeUtils.getAllStorageVolumes(context.applicationContext)
+                  .mapNotNull { StorageVolumeUtils.getVolumePath(it) }
+                  .toTypedArray()
+                MediaScannerConnection.scanFile(context, paths, null, null)
+                MediaLibraryEvents.notifyChanged()
+              }
+              Toast.makeText(
+                context,
+                context.getString(R.string.pref_folders_rescan_started),
+                Toast.LENGTH_SHORT,
+              ).show()
+            },
+            showChevron = true,
+          )
+        }
+      }
+    }
+
+    if (showDurationDialog) {
+      NeoChoiceDialog(
+        title = stringResource(R.string.pref_folders_filter_duration_title),
+        options = durationOptions(context, scanMinDurationSeconds),
+        selectedValue = scanMinDurationSeconds.toLong(),
+        onSelect = {
+          browserPreferences.scanMinDurationSeconds.set(it.toInt())
+          MediaLibraryEvents.notifyChanged()
+          showDurationDialog = false
         },
-        dismissButton = {
-          TextButton(onClick = { showClearAllDialog = false }) {
-            Text(stringResource(R.string.generic_cancel))
-          }
+        onDismiss = { showDurationDialog = false },
+      )
+    }
+
+    if (showSizeDialog) {
+      NeoChoiceDialog(
+        title = stringResource(R.string.pref_folders_filter_size_title),
+        options = sizeOptions(context, scanMinSizeBytes),
+        selectedValue = scanMinSizeBytes,
+        onSelect = {
+          browserPreferences.scanMinSizeBytes.set(it)
+          MediaLibraryEvents.notifyChanged()
+          showSizeDialog = false
         },
+        onDismiss = { showSizeDialog = false },
+      )
+    }
+
+    if (showScanPathsDialog) {
+      ScanPathsDialog(
+        volumes = storageVolumes,
+        onDismiss = { showScanPathsDialog = false },
       )
     }
   }
 }
 
+private fun durationLabel(context: android.content.Context, seconds: Int): String = when {
+  seconds <= 0 -> context.getString(R.string.pref_folders_unlimited)
+  seconds >= 60 && seconds % 60 == 0 ->
+    context.getString(R.string.pref_folders_minutes, seconds / 60)
+  else -> context.getString(R.string.pref_folders_seconds, seconds)
+}
+
+private fun sizeLabel(context: android.content.Context, bytes: Long): String = when {
+  bytes <= 0L -> context.getString(R.string.pref_folders_unlimited)
+  bytes >= MB && bytes % MB == 0L -> "${bytes / MB} MB"
+  bytes >= 1024L -> "${bytes / 1024L} KB"
+  else -> "$bytes B"
+}
+
+private fun durationOptions(context: android.content.Context, current: Int): List<Pair<String, Long>> {
+  val values = DURATION_OPTIONS.toMutableList().apply {
+    if (current !in this) add(current)
+  }
+  return values.sorted().map { seconds -> durationLabel(context, seconds) to seconds.toLong() }
+}
+
+private fun sizeOptions(context: android.content.Context, current: Long): List<Pair<String, Long>> {
+  val values = SIZE_OPTIONS.toMutableList().apply {
+    if (current !in this) add(current)
+  }
+  return values.sorted().map { bytes -> sizeLabel(context, bytes) to bytes }
+}
+
 @Composable
-private fun FolderFilteringSection(browserPreferences: BrowserPreferences) {
-  val includeHiddenFolders by browserPreferences.includeHiddenFolders.collectAsState()
-  val includeNoMediaFolders by browserPreferences.includeNoMediaFolders.collectAsState()
-  val useWhitelist by browserPreferences.useWhitelist.collectAsState()
-  val scanMinDurationSeconds by browserPreferences.scanMinDurationSeconds.collectAsState()
-  val scanMinSizeBytes by browserPreferences.scanMinSizeBytes.collectAsState()
+internal fun NeoSectionHeader(title: String) {
+  Text(
+    text = title,
+    style = MaterialTheme.typography.titleMedium,
+    fontWeight = FontWeight.Bold,
+    color = MaterialTheme.colorScheme.onSurface,
+    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 8.dp),
+  )
+}
 
-  var minDurationText by remember { mutableStateOf(scanMinDurationSeconds.toString()) }
-  var minSizeText by remember { mutableStateOf(formatSize(scanMinSizeBytes)) }
+@Composable
+internal fun NeoSettingDivider() {
+  HorizontalDivider(
+    modifier = Modifier.padding(start = 68.dp, end = 20.dp),
+    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+  )
+}
 
-  Card(
-    modifier = Modifier.fillMaxWidth(),
-    colors = CardDefaults.cardColors(
-      containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-    ),
+@Composable
+internal fun NeoSettingRow(
+  icon: ImageVector,
+  title: String,
+  summary: String?,
+  modifier: Modifier = Modifier,
+  onClick: (() -> Unit)? = null,
+  trailing: (@Composable () -> Unit)? = null,
+  showChevron: Boolean = false,
+) {
+  val clickModifier = onClick?.let { Modifier.clickable(onClick = it) } ?: Modifier
+
+  Row(
+    modifier = modifier
+      .fillMaxWidth()
+      .then(clickModifier)
+      .padding(horizontal = 20.dp, vertical = 14.dp),
+    verticalAlignment = Alignment.CenterVertically,
   ) {
-    Column(modifier = Modifier.padding(16.dp)) {
+    Icon(
+      imageVector = icon,
+      contentDescription = null,
+      modifier = Modifier.size(24.dp),
+      tint = MaterialTheme.colorScheme.secondary,
+    )
+    Spacer(modifier = Modifier.width(24.dp))
+    Column(modifier = Modifier.weight(1f)) {
       Text(
-        text = stringResource(R.string.pref_folders_filter_category),
+        text = title,
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
       )
-      Spacer(modifier = Modifier.height(16.dp))
-
-      // Include hidden folders
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Column {
-          Text(
-            text = stringResource(R.string.pref_folders_include_hidden_title),
-            style = MaterialTheme.typography.bodyLarge,
-          )
-          Text(
-            text = stringResource(R.string.pref_folders_include_hidden_summary),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-        Switch(
-          checked = includeHiddenFolders,
-          onCheckedChange = { browserPreferences.includeHiddenFolders.set(it) },
-        )
-      }
-
-      Spacer(modifier = Modifier.height(12.dp))
-
-      // Include .nomedia folders
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Column {
-          Text(
-            text = stringResource(R.string.pref_folders_include_nomedia_title),
-            style = MaterialTheme.typography.bodyLarge,
-          )
-          Text(
-            text = stringResource(R.string.pref_folders_include_nomedia_summary),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-        Switch(
-          checked = includeNoMediaFolders,
-          onCheckedChange = { browserPreferences.includeNoMediaFolders.set(it) },
-        )
-      }
-
-      Spacer(modifier = Modifier.height(12.dp))
-
-      // Use whitelist mode
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Column {
-          Text(
-            text = stringResource(R.string.pref_folders_use_whitelist_title),
-            style = MaterialTheme.typography.bodyLarge,
-          )
-          Text(
-            text = stringResource(R.string.pref_folders_use_whitelist_summary),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-        Switch(
-          checked = useWhitelist,
-          onCheckedChange = { browserPreferences.useWhitelist.set(it) },
-        )
-      }
-
-      Spacer(modifier = Modifier.height(12.dp))
-
-      // Minimum video duration
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Column {
-          Text(
-            text = stringResource(R.string.pref_folders_min_duration_title),
-            style = MaterialTheme.typography.bodyLarge,
-          )
-          Text(
-            text = stringResource(R.string.pref_folders_min_duration_summary),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-        TextField(
-          value = minDurationText,
-          onValueChange = { text ->
-            minDurationText = text
-            text.toIntOrNull()?.let { browserPreferences.scanMinDurationSeconds.set(it) }
-          },
-          modifier = Modifier.width(120.dp),
-          singleLine = true,
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-          textStyle = MaterialTheme.typography.bodyMedium,
-        )
-      }
-
-      Spacer(modifier = Modifier.height(12.dp))
-
-      // Minimum video file size
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Column {
-          Text(
-            text = stringResource(R.string.pref_folders_min_size_title),
-            style = MaterialTheme.typography.bodyLarge,
-          )
-          Text(
-            text = stringResource(R.string.pref_folders_min_size_summary),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-        TextField(
-          value = minSizeText,
-          onValueChange = { text ->
-            minSizeText = text
-            parseSize(text)?.let { browserPreferences.scanMinSizeBytes.set(it) }
-          },
-          modifier = Modifier.width(120.dp),
-          singleLine = true,
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-          textStyle = MaterialTheme.typography.bodyMedium,
-        )
-      }
-    }
-  }
-}
-
-private fun formatSize(bytes: Long): String {
-  return when {
-    bytes >= 1024 * 1024 -> "${bytes / (1024 * 1024)} MB"
-    bytes >= 1024 -> "${bytes / 1024} KB"
-    else -> "$bytes B"
-  }
-}
-
-private fun parseSize(text: String): Long? {
-  val trimmed = text.trim().uppercase()
-  return try {
-    if (trimmed.endsWith("MB")) {
-      trimmed.removeSuffix("MB").trim().toLong() * 1024 * 1024
-    } else if (trimmed.endsWith("KB")) {
-      trimmed.removeSuffix("KB").trim().toLong() * 1024
-    } else if (trimmed.endsWith("B")) {
-      trimmed.removeSuffix("B").trim().toLong()
-    } else {
-      trimmed.toLong()
-    }
-  } catch (e: Exception) {
-    null
-  }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun BlacklistedFolderItem(
-  folderPath: String,
-  isSelected: Boolean,
-  isInSelectionMode: Boolean,
-  onRemove: () -> Unit,
-  onLongClick: () -> Unit,
-  onClick: () -> Unit,
-) {
-  Card(
-    modifier = Modifier.fillMaxWidth(),
-    colors = CardDefaults.cardColors(
-      containerColor = if (isSelected) {
-        MaterialTheme.colorScheme.primaryContainer
-      } else {
-        MaterialTheme.colorScheme.surfaceVariant
-      },
-    ),
-  ) {
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .combinedClickable(
-          onClick = onClick,
-          onLongClick = onLongClick,
-        )
-        .padding(16.dp),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Row(
-        modifier = Modifier.weight(1f),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        if (isInSelectionMode) {
-          Checkbox(
-            checked = isSelected,
-            onCheckedChange = null,
-            modifier = Modifier.padding(end = 8.dp),
-          )
-        }
-        Column {
-          Text(
-            text = folderPath.substringAfterLast('/'),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-          )
-          Text(
-            text = folderPath,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-      }
-      if (!isInSelectionMode) {
-        IconButton(onClick = onRemove) {
-          Icon(
-            imageVector = Icons.Default.RemoveCircle,
-            contentDescription = stringResource(R.string.delete),
-            tint = MaterialTheme.colorScheme.error,
-          )
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun AddFolderDialog(
-  folders: List<VideoFolder>,
-  blacklistedFolders: Set<String>,
-  isLoading: Boolean,
-  onDismiss: () -> Unit,
-  onAddFolders: (Set<String>) -> Unit,
-) {
-  var selectionState by remember { mutableStateOf(SelectionState<String>()) }
-  var showDropdown by remember { mutableStateOf(false) }
-
-  // Filter folders that are not already blacklisted
-  val availableFolders = remember(folders, blacklistedFolders) {
-    folders.filter { it.path !in blacklistedFolders }
-  }
-
-  // Get all available folder paths
-  val availableFolderPaths = remember(availableFolders) {
-    availableFolders.map { it.path }
-  }
-
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    title = {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.clickable(enabled = !isLoading && availableFolders.isNotEmpty()) {
-          showDropdown = true
-        },
-      ) {
+      if (summary != null) {
         Text(
-          text = if (selectionState.isInSelectionMode) {
-            stringResource(R.string.selected_items, selectionState.selectedCount, availableFolders.size)
-          } else {
-            stringResource(R.string.pref_folders_select_folders)
-          },
+          text = summary,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.padding(top = 2.dp),
         )
-        if (!isLoading && availableFolders.isNotEmpty()) {
-          Icon(
-            Icons.Filled.ArrowDropDown,
-            contentDescription = stringResource(R.string.selection_options),
-            modifier = Modifier.size(24.dp),
-          )
-        }
+      }
+    }
+    trailing?.let { content ->
+      Spacer(modifier = Modifier.width(12.dp))
+      content()
+    }
+    if (showChevron) {
+      Spacer(modifier = Modifier.width(4.dp))
+      Icon(
+        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+        contentDescription = null,
+        modifier = Modifier.size(24.dp),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+      )
+    }
+  }
+}
 
-        DropdownMenu(
-          expanded = showDropdown,
-          onDismissRequest = { showDropdown = false },
-        ) {
-          DropdownMenuItem(
-            text = { Text(stringResource(R.string.select_all)) },
-            onClick = {
-              selectionState = selectionState.selectAll(availableFolderPaths)
-              showDropdown = false
-            },
-          )
-          DropdownMenuItem(
-            text = { Text(stringResource(R.string.invert_selection)) },
-            onClick = {
-              selectionState = selectionState.invertSelection(availableFolderPaths)
-              showDropdown = false
-            },
-          )
-          DropdownMenuItem(
-            text = { Text(stringResource(R.string.deselect_all)) },
-            onClick = {
-              selectionState = selectionState.clear()
-              showDropdown = false
-            },
-          )
+@Composable
+private fun NeoChoiceDialog(
+  title: String,
+  options: List<Pair<String, Long>>,
+  selectedValue: Long,
+  onSelect: (Long) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(title) },
+    text = {
+      Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        options.forEach { (label, value) ->
+          val selected = value == selectedValue
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(8.dp))
+              .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                onClick = { onSelect(value) },
+              )
+              .padding(horizontal = 4.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            RadioButton(selected = selected, onClick = null)
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(text = label, style = MaterialTheme.typography.bodyLarge)
+          }
         }
       }
     },
+    confirmButton = {
+      TextButton(onClick = onDismiss) {
+        Text(stringResource(R.string.pref_folders_done))
+      }
+    },
+  )
+}
+
+@Composable
+private fun ScanPathsDialog(
+  volumes: List<StorageVolume>,
+  onDismiss: () -> Unit,
+) {
+  val context = LocalContext.current
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(R.string.pref_folders_scan_paths_dialog_title)) },
     text = {
-      if (isLoading) {
-        Box(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(32.dp),
-          contentAlignment = Alignment.Center,
-        ) {
-          Text(stringResource(R.string.pref_folders_loading))
-        }
-      } else if (availableFolders.isEmpty()) {
-        Text(stringResource(R.string.pref_folders_no_folders))
-      } else {
-        LazyColumn(
-          modifier = Modifier
-            .fillMaxWidth()
-            .height(400.dp),
-        ) {
-          items(availableFolders) { folder ->
+      Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        Text(
+          text = stringResource(R.string.pref_folders_scan_paths_note),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.size(12.dp))
+        if (volumes.isEmpty()) {
+          Text(
+            text = stringResource(R.string.pref_folders_no_folders),
+            style = MaterialTheme.typography.bodyMedium,
+          )
+        } else {
+          volumes.forEach { volume ->
+            val path = StorageVolumeUtils.getVolumePath(volume)
             Row(
               modifier = Modifier
                 .fillMaxWidth()
-                .clickable {
-                  selectionState = selectionState.toggle(folder.path)
-                }
                 .padding(vertical = 8.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
-              Checkbox(
-                checked = selectionState.isSelected(folder.path),
-                onCheckedChange = {
-                  selectionState = selectionState.toggle(folder.path)
-                },
+              Icon(
+                imageVector = Icons.Outlined.Folder,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.secondary,
               )
-              Column(modifier = Modifier.padding(start = 8.dp)) {
+              Spacer(modifier = Modifier.width(16.dp))
+              Column(modifier = Modifier.weight(1f)) {
                 Text(
-                  text = folder.name,
-                  style = MaterialTheme.typography.bodyLarge,
+                  text = volume.getDescription(context),
+                  style = MaterialTheme.typography.bodyMedium,
                 )
-                Text(
-                  text = folder.path,
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (path != null) {
+                  Text(
+                    text = path,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
               }
             }
           }
@@ -673,33 +507,9 @@ private fun AddFolderDialog(
       }
     },
     confirmButton = {
-      TextButton(
-        onClick = {
-          onAddFolders(selectionState.selectedIds)
-          onDismiss()
-        },
-        enabled = selectionState.isInSelectionMode && !isLoading,
-      ) {
-        Text(stringResource(R.string.generic_ok))
-      }
-    },
-    dismissButton = {
       TextButton(onClick = onDismiss) {
-        Text(stringResource(R.string.generic_cancel))
+        Text(stringResource(R.string.pref_folders_done))
       }
     },
   )
 }
-
-/**
- * Scans all storage volumes for folders containing videos
- * Uses optimized fast scanning for better performance
- */
-private suspend fun scanAllVideoFolders(context: Application): List<VideoFolder> {
-  // Use fast optimized scanning - 5-10x faster for large libraries
-  return com.viceren.tplayer.repository.MediaFileRepository
-    .getAllVideoFoldersFast(
-      context = context
-    )
-}
-

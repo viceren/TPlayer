@@ -254,7 +254,6 @@ fun FileSystemBrowserScreen(path: String? = null) {
   // Update bottom bar visibility with optimized animation sequencing
   LaunchedEffect(isInSelectionMode, videoSelectionManager.isInSelectionMode, isMixedSelection) {
     // Show floating bar and hide bottom navigation when appropriate.
-    // Play Store gating is intentionally bypassed here.
     val shouldShowFloatingBar = isInSelectionMode && videoSelectionManager.isInSelectionMode && !isMixedSelection
     
     if (shouldShowFloatingBar) {
@@ -332,7 +331,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
     }
   }
 
-  // Tree picker for Play Store-safe copy/move destinations
+  // Tree picker for copy/move destinations
   val treePickerLauncher = rememberLauncherForActivityResult(
     contract = OpenDocumentTreeContract(),
   ) { uri ->
@@ -568,7 +567,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
             onDeleteClick = if (videoSelectionManager.isInSelectionMode && !isMixedSelection) {
               null
             } else if (!BuildConfig.ENABLE_UPDATE_FEATURE && folderSelectionManager.isInSelectionMode) {
-              // Hide delete button for folders in Play Store build
+              // No delete action for folders when it is not supported
               null
             } else {
               { deleteDialogOpen.value = true }
@@ -877,7 +876,6 @@ fun FileSystemBrowserScreen(path: String? = null) {
     }
 
     // Independent Floating Bottom Bar - positioned at absolute bottom
-    // Play Store gating is intentionally bypassed here.
     AnimatedVisibility(
       visible = showFloatingBottomBar,
       enter = slideInVertically(

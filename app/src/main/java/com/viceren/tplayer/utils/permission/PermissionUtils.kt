@@ -170,7 +170,7 @@ object PermissionUtils {
     // Wrap permission state to consider MANAGE_EXTERNAL_STORAGE on Android 11+
     val effectivePermissionState =
       remember(permissionState.status, lifecycleTrigger) {
-        if (!BuildConfig.SCOPED_STORAGE_ONLY && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
           if (android.os.Environment.isExternalStorageManager()) {
             object : PermissionState {
               override val permission = permissionState.permission
@@ -234,7 +234,7 @@ object PermissionUtils {
       videos: List<Video>,
     ): Pair<Int, Int> =
       withContext(Dispatchers.IO) {
-        if (!BuildConfig.SCOPED_STORAGE_ONLY || hasManageStoragePermission()) {
+        if (hasManageStoragePermission()) {
           deleteVideosDirectly(videos)
         } else {
           deleteVideosScoped(context, videos)
@@ -276,7 +276,7 @@ object PermissionUtils {
       }
 
     /**
-     * Delete videos via scoped storage (Play Store flavor / no MANAGE_EXTERNAL_STORAGE)
+     * Delete videos via scoped storage (no MANAGE_EXTERNAL_STORAGE)
      */
     private suspend fun deleteVideosScoped(
       context: Context,
@@ -356,7 +356,7 @@ object PermissionUtils {
       newDisplayName: String,
     ): Result<Unit> =
       withContext(Dispatchers.IO) {
-        if (!BuildConfig.SCOPED_STORAGE_ONLY || hasManageStoragePermission()) {
+        if (hasManageStoragePermission()) {
           renameVideoDirectly(context, video, newDisplayName)
         } else {
           renameVideoScoped(context, video, newDisplayName)

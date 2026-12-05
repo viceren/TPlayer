@@ -70,9 +70,6 @@ fun PermissionDeniedState(
   val context = LocalContext.current
   var showExplanationDialog by remember { mutableStateOf(false) }
 
-  // Determine if we're using MANAGE_EXTERNAL_STORAGE or scoped storage permissions
-  val isPlayStoreBuild = remember { BuildConfig.SCOPED_STORAGE_ONLY }
-
   // Animated scale for the icon
   val infiniteTransition = rememberInfiniteTransition(label = "permission_icon")
   val scale by infiniteTransition.animateFloat(
@@ -154,15 +151,7 @@ fun PermissionDeniedState(
             verticalArrangement = Arrangement.spacedBy(12.dp),
           ) {
             Text(
-              text = if (isPlayStoreBuild) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                  "TPlayer 需要“照片和视频”权限才能访问并播放您设备上存储的视频文件。"
-                } else {
-                  "TPlayer 需要“存储”权限才能访问并播放您设备上存储的媒体文件。"
-                }
-              } else {
-                "由于 Android 11 及更高版本的安全策略变更，TPlayer 需要“所有文件访问”权限才能发现您设备上的媒体和字幕。"
-              },
+              text = "由于 Android 11 及更高版本的安全策略变更，TPlayer 需要“所有文件访问”权限才能发现您设备上的媒体和字幕。",
               style = MaterialTheme.typography.bodyLarge,
               color = MaterialTheme.colorScheme.onSurface,
               textAlign = TextAlign.Center,
@@ -175,25 +164,20 @@ fun PermissionDeniedState(
         // Allow Access Button
         FilledTonalButton(
           onClick = {
-            if (isPlayStoreBuild) {
-              // Play Store build: Use regular permission request
-              onRequestPermission()
-            } else {
-              // Standard build: Open All Files Access settings for Android 11+
-              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                try {
-                  val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
-                  intent.data = Uri.parse("package:${context.packageName}")
-                  context.startActivity(intent)
-                } catch (_: Exception) {
-                  // Fallback to general All Files Access settings
-                  val intent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
-                  context.startActivity(intent)
-                }
-              } else {
-                // For older Android versions, use the regular permission request
-                onRequestPermission()
+            // Open All Files Access settings for Android 11+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+              try {
+                val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
+                intent.data = Uri.parse("package:${context.packageName}")
+                context.startActivity(intent)
+              } catch (_: Exception) {
+                // Fallback to general All Files Access settings
+                val intent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                context.startActivity(intent)
               }
+            } else {
+              // For older Android versions, use the regular permission request
+              onRequestPermission()
             }
           },
           modifier =
@@ -262,56 +246,23 @@ fun PermissionDeniedState(
               .verticalScroll(rememberScrollState()),
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          if (isPlayStoreBuild) {
-            // Play Store build explanation
-            Text(
-              text = "TPlayer 需要访问您的视频文件，以提供其作为媒体播放器的核心功能。",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+          Text(
+            text = "TPlayer 一直需要存储访问权限，因为应用必须找到您设备上的所有媒体和字幕文件，包括系统不支持的文件。",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
 
-            Text(
-              text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                "在 Android 13 及更高版本上，此权限允许应用读取您设备存储中的视频文件，包括 Downloads、Movies 和 DCIM 文件夹。"
-              } else {
-                "此权限允许应用读取您设备存储中的媒体文件，以播放视频和音频。"
-              },
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+          Text(
+            text = "不过，由于安全策略变更，为 Android 11 及更高版本构建的应用现在需要额外权限才能继续访问这些文件。",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
 
-            Text(
-              text = "此权限仅用于：",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              fontWeight = FontWeight.Medium,
-            )
-
-            Text(
-              text = "• 发现并显示您的视频文件\n• 播放媒体内容\n• 加载字幕文件",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          } else {
-            // Standard build explanation
-            Text(
-              text = "TPlayer 一直需要存储访问权限，因为应用必须找到您设备上的所有媒体和字幕文件，包括系统不支持的文件。",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Text(
-              text = "不过，由于安全策略变更，为 Android 11 及更高版本构建的应用现在需要额外权限才能继续访问这些文件。",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Text(
-              text = "请知悉，此权限仅用于自动发现您设备上的媒体/字幕文件，绝不会以任何方式访问其他应用存储的私有数据文件。",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
+          Text(
+            text = "请知悉，此权限仅用于自动发现您设备上的媒体/字幕文件，绝不会以任何方式访问其他应用存储的私有数据文件。",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
 
           Text(
             text = "TPlayer 是一个开源项目。您可以访问我们的 GitHub 仓库查看源代码，并核实权限的使用方式：",

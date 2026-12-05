@@ -108,10 +108,22 @@ class FolderListViewModel(
       }
     }
 
-    // Filter folders based on blacklist
+    // Filter folders based on blacklist / whitelist
     viewModelScope.launch {
-      combine(_allVideoFolders, foldersPreferences.blacklistedFolders.changes()) { folders, blacklist ->
-        folders.filter { folder -> folder.path !in blacklist }
+      combine(
+        _allVideoFolders,
+        foldersPreferences.blacklistedFolders.changes(),
+        foldersPreferences.whitelistedFolders.changes(),
+        browserPreferences.useWhitelist.changes(),
+      ) { folders, blacklist, whitelist, useWhitelist ->
+        val scopedFolders = if (useWhitelist && whitelist.isNotEmpty()) {
+          folders.filter { folder ->
+            whitelist.any { root -> folder.path == root || folder.path.startsWith("$root/") }
+          }
+        } else {
+          folders
+        }
+        scopedFolders.filter { folder -> folder.path !in blacklist }
       }.collectLatest { filteredFolders ->
         // Check if folders became empty after having folders
         if (previousFolderCount > 0 && filteredFolders.isEmpty()) {

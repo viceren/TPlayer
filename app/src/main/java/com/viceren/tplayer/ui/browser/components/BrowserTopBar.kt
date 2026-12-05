@@ -3,10 +3,13 @@ package com.viceren.tplayer.ui.browser.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -173,15 +176,37 @@ private fun NormalTopBar(
     }
   }
 
-  TopAppBar(
-    colors = TopAppBarDefaults.topAppBarColors(
-      containerColor = if (MaterialTheme.colorScheme.background == Color.Black) {
-        Color.Black
-      } else {
-        MaterialTheme.colorScheme.surfaceContainer
-      },
-    ),
-    title = {
+  // NeoPlayer-style header: large title on the left, actions on the right,
+  // no filled app bar container so the content scrolls visually beneath it.
+  Column(
+    modifier = modifier
+      .fillMaxWidth()
+      .statusBarsPadding()
+      .padding(
+        start = if (onBackClick == null) 20.dp else 4.dp,
+        end = 8.dp,
+        top = 4.dp,
+        bottom = 4.dp,
+      ),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      if (onBackClick != null) {
+        IconButton(
+          onClick = onBackClick,
+          modifier = Modifier.padding(horizontal = 2.dp),
+        ) {
+          Icon(
+            Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            modifier = Modifier.size(24.dp),
+            tint = MaterialTheme.colorScheme.secondary,
+          )
+        }
+      }
+
       val titleModifier = Modifier
         .onGloballyPositioned { coordinates ->
           titleBounds.value = coordinates.boundsInWindow()
@@ -191,7 +216,7 @@ private fun NormalTopBar(
             onTap = { localOffset ->
               // Don't allow theme change if animation is in progress
               if (themeTransition?.isAnimating == true) return@detectTapGestures
-              
+
               // Calculate window position for circular reveal
               val windowOffset = Offset(
                 titleBounds.value.left + localOffset.x,
@@ -213,7 +238,7 @@ private fun NormalTopBar(
         title,
         style =
           if (onBackClick == null) {
-            MaterialTheme.typography.headlineMediumEmphasized
+            MaterialTheme.typography.headlineLarge
           } else {
             MaterialTheme.typography.headlineSmall
           },
@@ -221,33 +246,9 @@ private fun NormalTopBar(
         color = MaterialTheme.colorScheme.primary,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier =
-          titleModifier.then(
-            if (onBackClick == null) {
-              Modifier.padding(start = 8.dp)
-            } else {
-              Modifier
-            },
-          ),
+        modifier = titleModifier.weight(1f),
       )
-    },
-    navigationIcon = {
-      if (onBackClick != null) {
-        IconButton(
-          onClick = onBackClick,
-          modifier = Modifier.padding(horizontal = 2.dp),
-        ) {
-          Icon(
-            Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = stringResource(R.string.back),
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.secondary,
-          )
-        }
-      }
-    },
-    actions = {
-      additionalActions()
+
       if (onSearchClick != null) {
         IconButton(
           onClick = onSearchClick,
@@ -261,6 +262,7 @@ private fun NormalTopBar(
           )
         }
       }
+      additionalActions()
       if (onSortClick != null) {
         IconButton(
           onClick = onSortClick,
@@ -287,9 +289,8 @@ private fun NormalTopBar(
           )
         }
       }
-    },
-    modifier = modifier,
-  )
+    }
+  }
 }
 
 /**
@@ -407,7 +408,7 @@ private fun SelectionTopBar(
         }
       }
 
-      // Add to Playlist icon (for Play Store builds)
+      // Add to Playlist icon
       if (onAddToPlaylist != null) {
         IconButton(
           onClick = onAddToPlaylist,

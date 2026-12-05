@@ -352,6 +352,30 @@ object FolderListScreen : Screen {
             onCancelSelection = { selectionManager.clear() },
             onSortClick = { sortDialogOpen.value = true },
             onSearchClick = { isSearching = !isSearching },
+            additionalActions = {
+              IconButton(
+                onClick = {
+                  browserPreferences.mediaLayoutMode.set(
+                    if (mediaLayoutMode == MediaLayoutMode.GRID) {
+                      MediaLayoutMode.LIST
+                    } else {
+                      MediaLayoutMode.GRID
+                    }
+                  )
+                },
+              ) {
+                Icon(
+                  imageVector = if (mediaLayoutMode == MediaLayoutMode.GRID) {
+                    Icons.AutoMirrored.Filled.ViewList
+                  } else {
+                    Icons.Filled.GridView
+                  },
+                  contentDescription = "切换布局",
+                  modifier = Modifier.size(24.dp),
+                  tint = MaterialTheme.colorScheme.secondary,
+                )
+              }
+            },
             onSettingsClick = {
               backstack.add(com.viceren.tplayer.ui.preferences.PreferencesScreen)
             },
@@ -415,7 +439,7 @@ object FolderListScreen : Screen {
       },
       floatingActionButton = {
         FloatingActionButtonMenu(
-          modifier = Modifier.padding(bottom = 88.dp),
+          modifier = Modifier.padding(bottom = navigationBarHeight),
           expanded = isFabExpanded.value,
           button = {
             TooltipBox(

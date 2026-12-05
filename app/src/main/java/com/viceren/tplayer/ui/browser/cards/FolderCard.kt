@@ -193,15 +193,13 @@ fun FolderCard(
             .background(
               if (isSelected) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f) else Color.Transparent,
             )
-            .padding(12.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Box(
           modifier =
             Modifier
-              .size(64.dp)
-              .clip(RoundedCornerShape(12.dp))
-              .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+              .size(72.dp)
               .combinedClickable(
                 onClick = onThumbClick,
                 onLongClick = onLongClick,
@@ -211,7 +209,7 @@ fun FolderCard(
           Icon(
             customIcon ?: Icons.Filled.Folder,
             contentDescription = "文件夹",
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(56.dp),
             tint = MaterialTheme.colorScheme.secondary,
           )
 
@@ -220,9 +218,8 @@ fun FolderCard(
             Box(
               modifier =
                 Modifier
-                  .align(Alignment.TopEnd)
-                  .padding(4.dp)
-                  .clip(RoundedCornerShape(4.dp))
+                  .align(Alignment.TopStart)
+                  .clip(RoundedCornerShape(6.dp))
                   .background(Color(0xFFD32F2F)) // Warning red color
                   .padding(horizontal = 6.dp, vertical = 2.dp),
             ) {
@@ -245,19 +242,20 @@ fun FolderCard(
           Text(
             folder.name,
             style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
             color = if (isRecentlyPlayed) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
           )
           if (showFolderPath && parentPath.isNotEmpty()) {
             Text(
-              parentPath,
-              style = MaterialTheme.typography.bodySmall,
+              folder.path,
+              style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
-              maxLines = maxLines,
+              maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
           } else {
             Spacer(modifier = Modifier.height(4.dp))
           }

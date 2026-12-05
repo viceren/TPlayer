@@ -63,7 +63,7 @@ jobs:
           find "$PREVIEW_DIR" -name "app-standard-*-preview-unsigned.apk" -type f | while read -r apk; do
             signed_apk="${apk/-unsigned/}"
           
-            $ANDROID_HOME/build-tools/34.0.0/apksigner sign \
+            $ANDROID_HOME/build-tools/37.0.0/apksigner sign \
               --ks release.keystore \
               --ks-key-alias "${{ secrets.SIGNING_KEY_ALIAS }}" \
               --ks-pass "pass:${{ secrets.SIGNING_STORE_PASSWORD }}" \
@@ -71,7 +71,7 @@ jobs:
               --out "$signed_apk" \
               "$apk"
           
-            $ANDROID_HOME/build-tools/34.0.0/apksigner verify "$signed_apk"
+            $ANDROID_HOME/build-tools/37.0.0/apksigner verify "$signed_apk"
             rm "$apk"
           done
           

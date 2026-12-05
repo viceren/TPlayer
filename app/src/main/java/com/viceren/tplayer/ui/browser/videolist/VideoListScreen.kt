@@ -364,7 +364,6 @@ data class VideoListScreen(
         )
         
         // Floating Material 3 Button Group overlay with animation
-        // Play Store gating is intentionally bypassed here.
         AnimatedVisibility(
           visible = showFloatingBottomBar,
           enter = slideInVertically(

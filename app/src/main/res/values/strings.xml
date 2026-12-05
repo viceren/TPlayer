@@ -254,15 +254,6 @@
   <string name="pref_about_title">About</string>
   <string name="pref_about_summary">Acknowledgments, licenses</string>
   <string name="pref_about_oss_libraries">Libraries</string>
-  <string name="pref_about_donate_title">Donate</string>
-  <string name="pref_about_donate_kofi">Ko-fi</string>
-  <string name="pref_about_donate_kofi_summary">Support the developer on Ko-fi</string>
-  <string name="pref_about_donate_kofi_url" translatable="false">https://ko-fi.com/adityanarvekar</string>
-  <string name="pref_about_donate_paypal">PayPal</string>
-  <string name="pref_about_donate_paypal_summary">Support the developer on PayPal</string>
-  <string name="pref_about_donate_paypal_url" translatable="false">https://paypal.me/aadinarvekar</string>
-  <string name="pref_about_donate_upi">UPI</string>
-  <string name="pref_about_donate_upi_id" translatable="false">aadiinarvekar@upi</string>
   <string name="player_sheets_add_ext_sub">Add external subtitles</string>
   <!-- NeoPlayer style subtitle sheet -->
   <string name="player_sheets_subtitles_title">Subtitles</string>
@@ -428,12 +419,37 @@
 
   <!-- Folder Filtering Preferences -->
   <string name="pref_folders_filter_category">Folder Filtering</string>
+  <string name="pref_folders_section_content">Content discovery &amp; filtering</string>
+  <string name="pref_folders_section_rules">Directory rules &amp; access</string>
+  <string name="pref_folders_section_maintenance">Library maintenance</string>
   <string name="pref_folders_include_hidden_title">Include hidden folders</string>
-  <string name="pref_folders_include_hidden_summary">Show folders starting with a dot (.) in the folder list</string>
+  <string name="pref_folders_include_hidden_summary">Also scan hidden folders (starting with .) and their subfolders for videos</string>
   <string name="pref_folders_include_nomedia_title">Include .nomedia folders</string>
-  <string name="pref_folders_include_nomedia_summary">Show folders containing a .nomedia file (which normally hides them from media scanners)</string>
+  <string name="pref_folders_include_nomedia_summary">Also scan .nomedia hidden folders and their subfolders for videos</string>
+  <string name="pref_folders_filter_duration_title">Filter very short videos</string>
+  <string name="pref_folders_filter_duration_summary">Ignore short clips shorter than the selected duration (fully applied once duration metadata is built)</string>
+  <string name="pref_folders_filter_size_title">Filter small files</string>
+  <string name="pref_folders_filter_size_summary">Ignore file fragments smaller than the selected size</string>
+  <string name="pref_folders_unlimited">No limit</string>
+  <string name="pref_folders_seconds">%1$d s</string>
+  <string name="pref_folders_minutes">%1$d min</string>
+  <string name="pref_folders_done">Done</string>
+  <string name="pref_folders_whitelist">Whitelist</string>
+  <string name="pref_folders_whitelist_disabled">Not enabled</string>
+  <string name="pref_folders_whitelist_enabled">Enabled · %1$d folders</string>
+  <string name="pref_folders_whitelist_empty_title">No whitelisted folders</string>
+  <string name="pref_folders_whitelist_empty_message">Tap the button below to add folders that should be shown in the folder list</string>
+  <string name="pref_folders_blacklist_empty">No hidden folders</string>
+  <string name="pref_folders_blacklist_count">%1$d folders hidden</string>
+  <string name="pref_folders_scan_paths_title">Scan paths</string>
+  <string name="pref_folders_scan_paths_summary">Authorized scan directories: %1$d</string>
+  <string name="pref_folders_scan_paths_dialog_title">Authorized scan directories</string>
+  <string name="pref_folders_scan_paths_note">The app has full file access and scans videos in the following storage volumes.</string>
+  <string name="pref_folders_rescan_title">Force rescan media library</string>
+  <string name="pref_folders_rescan_started">Rescanning media library…</string>
+  <string name="pref_folders_add_to_whitelist">Add folder to whitelist</string>
   <string name="pref_folders_use_whitelist_title">Use whitelist mode</string>
-  <string name="pref_folders_use_whitelist_summary">Only show folders explicitly added to the whitelist (blacklist becomes whitelist)</string>
+  <string name="pref_folders_use_whitelist_summary">Only show whitelisted folders and their subfolders in the folder list</string>
   <string name="pref_folders_min_duration_title">Minimum video duration</string>
   <string name="pref_folders_min_duration_summary">Hide videos shorter than this duration (in seconds, 0 = no limit)</string>
   <string name="pref_folders_min_size_title">Minimum video file size</string>

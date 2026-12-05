@@ -82,8 +82,8 @@ object CopyPasteOps {
     }
 
   /**
-   * Check if we can use direct file operations
-   * Play Store flavor uses scoped/SAF path; other flavors keep classic direct file behavior.
+   * Check if we can use direct file operations.
+   * Without MANAGE_EXTERNAL_STORAGE, operations fall back to the SAF path.
    */
   fun canUseDirectFileOperations(): Boolean =
     hasManageStoragePermission()
@@ -267,7 +267,7 @@ object CopyPasteOps {
     }
 
   /**
-   * Copy files to a SAF tree Uri (Play Store-safe, supports arbitrary user-picked folders).
+   * Copy files to a SAF tree Uri (supports arbitrary user-picked folders).
    */
   suspend fun copyFilesToTreeUri(
     context: Context,
