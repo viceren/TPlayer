@@ -16,7 +16,7 @@ TPlayer 是在 **mpvEx** 基础上独立维护的 Android 视频播放器分支�
 
 项目当前**仅适配 Android 15 / 16 / 17（API 35 / 36 / 37）**，且仅提供 **arm64-v8a** 架构，不再兼容旧版 Android 或 32 位设备。
 
-> 源码包名为 `live.alist.mpv.gp`，应用 ID 为 `com.viceren.tplayer`，与上游保持命名空间兼容。
+> 源码包名与应用 ID 均为 `com.viceren.tplayer`。
 
 ---
 
@@ -128,7 +128,7 @@ app/build/outputs/apk/standard/release/app-standard-arm64-v8a-release-unsigned.a
 ## 项目结构
 
 ```text
-app/src/main/java/live/alist/mpv/gp/
+app/src/main/java/com/viceren/tplayer/
 ├── domain/          # 业务领域：AI 字幕、Anime4K、媒体、网络、播放状态、最近播放、缩略图、翻译
 ├── repository/      # 数据源：迅雷字幕、Wyzie、字幕聚合
 ├── ui/
@@ -189,7 +189,7 @@ app/schemas/                      # Room schema
 
 本项目建立在以下开源项目与生态之上：
 
-- [mpvEx](https://github.com/marlboro-advance/mpvEx) — 项目派生基础
+- mpvEx — 项目派生基础（上游项目）
 - [mpv-android](https://github.com/mpv-android/mpv-android) — libmpv Android JNI 封装
 - [mpvKt](https://github.com/abdallahmehiz/mpvKt) — Kotlin 封装与播放器组件参考
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) — 本地离线语音识别

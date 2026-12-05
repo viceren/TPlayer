@@ -1284,7 +1284,7 @@ download_smart_clipboard_detection
 - 中文资源表：`d:\tools\base_redump\zh-resources.txt`
 - 中英文字符串：`d:\tools\base_redump\strings_bilingual.tsv`
 - 已确认偏好索引：`d:\tools\base_redump\all_pref_keys.tsv`
-- 当前项目：`app/src/main/java/live/alist/mpv/gp/preferences`、`ui/preferences`、`ui/player`、`ui/browser`
+- 当前项目：`app/src/main/java/com/viceren/tplayer/preferences`、`ui/preferences`、`ui/player`、`ui/browser`
 
 ---
 

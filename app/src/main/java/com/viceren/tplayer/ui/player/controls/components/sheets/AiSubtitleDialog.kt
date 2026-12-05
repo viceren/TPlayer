@@ -1,0 +1,271 @@
+package com.viceren.tplayer.ui.player.controls.components.sheets
+
+import android.content.Intent
+import android.os.Build
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import `is`.xyz.mpv.MPVLib
+import kotlinx.coroutines.launch
+import com.viceren.tplayer.R
+import com.viceren.tplayer.domain.ai.AiSubtitleModelManager
+import com.viceren.tplayer.domain.ai.AiSubtitleModels
+import com.viceren.tplayer.domain.ai.AiSubtitleService
+import com.viceren.tplayer.preferences.SubtitlesPreferences
+import com.viceren.tplayer.preferences.preference.collectAsState
+import com.viceren.tplayer.ui.theme.spacing
+import org.koin.compose.koinInject
+
+/**
+ * AI 语音转字幕对话框：模型选择（含下载进度）、输出格式、开始转写。
+ */
+@Composable
+fun AiSubtitleDialog(
+    onDismissRequest: () -> Unit,
+    onSubtitleReady: (android.net.Uri) -> Unit
+) {
+    val context = LocalContext.current
+    val prefs = koinInject<SubtitlesPreferences>()
+    val manager = koinInject<AiSubtitleModelManager>()
+    val scope = rememberCoroutineScope()
+
+    val selectedModelId by prefs.aiSubtitleModel.collectAsState()
+    var format by remember { mutableStateOf(prefs.aiSubtitleFormat.get()) }
+    val serviceState by AiSubtitleService.state.collectAsState()
+
+    var downloadingModelId by remember { mutableStateOf<String?>(null) }
+    var downloadProgress by remember { mutableStateOf(0f) }
+    var downloadError by remember { mutableStateOf<String?>(null) }
+    var downloadedFlags by remember { mutableStateOf(mapOf<String, Boolean>()) }
+
+    fun refreshFlags() {
+        downloadedFlags = AiSubtitleModels.ALL.associate { it.id to manager.isDownloaded(it) }
+    }
+    LaunchedEffect(Unit) { refreshFlags() }
+
+    // 服务完成 → 回调加载字幕；消费一次性事件，避免重复加载
+    LaunchedEffect(serviceState.resultUri) {
+        serviceState.resultUri?.let { uri ->
+            onSubtitleReady(uri)
+            AiSubtitleService.consumeResult()
+            onDismissRequest()
+        }
+    }
+
+    val rawMediaPath = remember { MPVLib.getPropertyString("path") ?: "" }
+    val mediaPath = remember(rawMediaPath) {
+        when {
+            rawMediaPath.isBlank() -> ""
+            rawMediaPath.startsWith("content://") ||
+                rawMediaPath.startsWith("file://") ||
+                rawMediaPath.startsWith("http://") ||
+                rawMediaPath.startsWith("https://") ||
+                rawMediaPath.startsWith("rtsp://") ||
+                rawMediaPath.startsWith("rtmp://") ||
+                rawMediaPath.startsWith("smb://") ||
+                rawMediaPath.startsWith("ftp://") -> rawMediaPath
+            rawMediaPath.startsWith("fd://") -> {
+                // content:// 无法解析为真实路径时，播放器会使用 detach 后的 fd；
+                // 同一进程内可通过 /proc/self/fd/<fd> 再次读取。
+                val fd = rawMediaPath.removePrefix("fd://").substringBefore('/').toIntOrNull()
+                if (fd != null) android.net.Uri.fromFile(java.io.File("/proc/self/fd/$fd")).toString() else ""
+            }
+            rawMediaPath.startsWith("/") -> android.net.Uri.fromFile(java.io.File(rawMediaPath)).toString()
+            else -> rawMediaPath
+        }
+    }
+    val mediaTitle = remember { MPVLib.getPropertyString("filename") ?: rawMediaPath }
+
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.95f).fillMaxHeight(0.85f),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(modifier = Modifier.padding(MaterialTheme.spacing.medium)) {
+                Text(
+                    text = stringResource(R.string.ai_sub_dialog_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(MaterialTheme.spacing.small))
+
+                // 模型列表
+                LazyColumn(modifier = Modifier.weight(1f)) {
+                    items(AiSubtitleModels.ALL) { model ->
+                        val isSelected = model.id == selectedModelId
+                        val isDownloaded = downloadedFlags[model.id] == true
+                        val isDownloading = downloadingModelId == model.id
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .clickable { prefs.aiSubtitleModel.set(model.id) },
+                            shape = MaterialTheme.shapes.medium,
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                        ) {
+                            Column(Modifier.padding(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = model.displayName,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (isDownloaded) {
+                                        Text(
+                                            text = stringResource(R.string.ai_sub_downloaded),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    } else {
+                                        Text(
+                                            text = "~${model.approxSizeMB}MB",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.outline
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = model.hint,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (!isDownloaded) {
+                                    if (isDownloading) {
+                                        LinearProgressIndicator(
+                                            progress = { downloadProgress },
+                                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                R.string.ai_sub_downloading,
+                                                model.displayName,
+                                                (downloadProgress * 100).toInt()
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    } else {
+                                        TextButton(
+                                            enabled = downloadingModelId == null,
+                                            onClick = {
+                                                downloadError = null
+                                                downloadingModelId = model.id
+                                                downloadProgress = 0f
+                                                scope.launch {
+                                                    val result = manager.download(
+                                                        model,
+                                                        onProgress = { p -> downloadProgress = p },
+                                                        onFileStart = { }
+                                                    )
+                                                    result.exceptionOrNull()?.let { e ->
+                                                        downloadError = e.message ?: e.javaClass.simpleName
+                                                    }
+                                                    refreshFlags()
+                                                    downloadingModelId = null
+                                                }
+                                            },
+                                            modifier = Modifier.padding(top = 4.dp)
+                                        ) {
+                                            Icon(Icons.Default.Download, null)
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(stringResource(R.string.ai_sub_download))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                (downloadError ?: serviceState.error)?.let { message ->
+                    Text(
+                        text = message,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+
+                // 格式选择
+                Text(
+                    text = stringResource(R.string.ai_sub_format),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(top = MaterialTheme.spacing.small)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("srt", "ass", "vtt").forEach { f ->
+                        FilterChip(
+                            selected = format == f,
+                            onClick = {
+                                format = f
+                                prefs.aiSubtitleFormat.set(f)
+                            },
+                            label = { Text(f.uppercase()) }
+                        )
+                    }
+                }
+
+                // 服务状态 / 开始按钮
+                if (serviceState.running) {
+                    Text(
+                        text = "${stringResource(R.string.ai_sub_running)} (${(serviceState.progress * 100).toInt()}%)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.small),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismissRequest) {
+                        Text(stringResource(R.string.generic_cancel))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        enabled = !serviceState.running && mediaPath.isNotBlank() &&
+                            downloadedFlags[selectedModelId] == true,
+                        onClick = {
+                            val mediaUri = runCatching { android.net.Uri.parse(mediaPath) }.getOrNull()
+                            val intent = Intent(context, AiSubtitleService::class.java).apply {
+                                action = AiSubtitleService.ACTION_GENERATE
+                                putExtra(AiSubtitleService.EXTRA_VIDEO_URI, mediaPath)
+                                putExtra(AiSubtitleService.EXTRA_MEDIA_TITLE, mediaTitle)
+                                putExtra(AiSubtitleService.EXTRA_MODEL_ID, selectedModelId)
+                                putExtra(AiSubtitleService.EXTRA_FORMAT, format)
+                                if (mediaUri?.scheme == "content") {
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    data = mediaUri
+                                }
+                            }
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                context.startForegroundService(intent)
+                            } else {
+                                context.startService(intent)
+                            }
+                        }
+                    ) {
+                        Text(stringResource(R.string.ai_sub_start))
+                    }
+                }
+            }
+        }
+    }
+}

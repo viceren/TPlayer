@@ -1,11 +1,11 @@
 <div align="center">
-  <img src="public/featureGraphic.png" width="100%" alt="mpvExtended Banner" />
+  <img src="public/featureGraphic.png" width="100%" alt="TPlayer Banner" />
 
 **The Most Powerful, Material3-Powered Video Experience for Android**
 
-[![GitHub release](https://img.shields.io/github/v/release/marlboro-advance/mpvEx?style=for-the-badge&logo=github&color=7C3AED)](https://github.com/marlboro-advance/mpvEx/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/marlboro-advance/mpvEx/total?style=for-the-badge&logo=github&color=3B82F6)](https://github.com/marlboro-advance/mpvEx/releases/latest)
-[![Stars](https://img.shields.io/github/stars/marlboro-advance/mpvEx?style=for-the-badge&logo=github&color=F59E0B)](https://github.com/marlboro-advance/mpvEx/stargazers)
+[![GitHub release](https://img.shields.io/github/v/release/viceren/TPlayer?style=for-the-badge&logo=github&color=7C3AED)](https://github.com/viceren/TPlayer/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/viceren/TPlayer/total?style=for-the-badge&logo=github&color=3B82F6)](https://github.com/viceren/TPlayer/releases/latest)
+[![Stars](https://img.shields.io/github/stars/viceren/TPlayer?style=for-the-badge&logo=github&color=F59E0B)](https://github.com/viceren/TPlayer/stargazers)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green?style=for-the-badge)](LICENSE)
 
 </div>
@@ -16,23 +16,22 @@
 
 ### Stable Builds
 
-Get the latest stable release directly from GitHub or the IzzyOnDroid repository.
+Get the latest stable release directly from GitHub.
 
 | Source              | Link                                                                                                                                                              |
 | :------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **GitHub Releases** | [![Download](https://img.shields.io/badge/Download-Latest%20APK-7C3AED?style=flat-square&logo=github)](https://github.com/marlboro-advance/mpvEx/releases/latest) |
-| **IzzyOnDroid**     | [![IzzyOnDroid](https://img.shields.io/badge/Get%20it%20on-IzzyOnDroid-blue?style=flat-square)](https://apt.izzysoft.de/packages/app.marlboroadvance.mpvex)       |
+| **GitHub Releases** | [![Download](https://img.shields.io/badge/Download-Latest%20APK-7C3AED?style=flat-square&logo=github)](https://github.com/viceren/TPlayer/releases/latest) |
 
 ### Preview Builds
 
 Want to try the cutting-edge features? Download the preview builds (Testing only).
-[![Preview](https://img.shields.io/badge/Download-Preview%20Builds-red?style=for-the-badge)](https://marlboro-advance.github.io/mpvEx/)
+[![Preview](https://img.shields.io/badge/Download-Preview%20Builds-red?style=for-the-badge)](https://viceren.github.io/TPlayer/)
 
 ---
 
-## 🌐 mpvEx Web
+## 🌐 TPlayer Web
 
-This is the official Next.js website for **mpvExtended** - a powerful Android video player built on mpv. The website showcases features, provides downloads, and serves as the project's online presence.
+This is the official Next.js website for **TPlayer** - a powerful Android video player built on mpv. The website showcases features, provides downloads, and serves as the project's online presence.
 
 ### 🚀 Quick Start
 
@@ -92,6 +91,6 @@ We stand on the shoulders of giants:
 
 ## ❤️ Support & Community
 
-If you love mpvExtended, consider supporting the development and starring the repo!
+If you love TPlayer, consider supporting the development and starring the repo!
 
 **Website Created with ❤️ by [Riteshp2001](https://github.com/Riteshp2001)**

@@ -26,6 +26,8 @@
 # sherpa-onnx JNI 直接按字段名读取配置对象，并通过构造器创建识别结果；
 # R8 即使不混淆也可能裁剪“仅被 native 访问”的字段，必须完整保留。
 -keep class com.k2fsa.sherpa.onnx.** { *; }
+# libavaudioext JNI 类包名固定为 live.alist.mpv.repository.ai，
+# 其字段/方法会被 native 代码直接访问，必须完整保留。
 -keep class live.alist.mpv.repository.ai.** { *; }
 -keepclasseswithmembernames class * {
     native <methods>;

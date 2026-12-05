@@ -108,35 +108,21 @@ export const downloadOptions = [
     icon: "zap",
     cta: "View Pre-releases",
   },
-  {
-    id: 3,
-    title: "IzzyOnAndroid",
-    description:
-      "Install and update automatically on the IzzyOnAndroid client.",
-    link: siteConfig.links.izzyOnAndroid,
-    icon: "download",
-    cta: "View Repository",
-  },
 ];
 
 export const stats = [
   {
-    label: "Stars",
-    value: "21.7K",
-    icon: "⭐",
+    label: "Platform",
+    value: "Android 15+",
+    icon: "🤖",
   },
   {
-    label: "Downloads",
-    value: "5.1K",
-    icon: "📥",
+    label: "Engine",
+    value: "libmpv",
+    icon: "🎬",
   },
   {
-    label: "Contributors",
-    value: "25+",
-    icon: "👥",
-  },
-  {
-    label: "Open Source",
+    label: "License",
     value: "Apache 2.0",
     icon: "📄",
   },

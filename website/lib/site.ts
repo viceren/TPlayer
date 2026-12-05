@@ -9,26 +9,26 @@
  * Contains metadata, external links, and author information used throughout the application.
  */
 export const siteConfig = {
-  name: "mpvExtended",
-  version: "v1.2.7",
+  name: "TPlayer",
+  version: "v1.8.4",
   description:
     "Advanced mpv-based video player for Android with powerful features, seamless playback, and open-source freedom.",
-  url: "https://mpvex.vercel.app",
-  ogImage: "https://mpvex.vercel.app/og.jpg",
+  url: "https://github.com/viceren/TPlayer",
+  ogImage:
+    "https://raw.githubusercontent.com/viceren/TPlayer/main/website/public/featureGraphic.png",
   icons: {
     icon: "/icon.svg",
     apple: "/apple-icon.png",
   },
   links: {
-    github: "https://github.com/marlboro-advance/mpvEx",
-    releases: "https://github.com/marlboro-advance/mpvEx/releases",
-    latestRelease: "https://github.com/marlboro-advance/mpvEx/releases/latest",
-    izzyOnAndroid: "https://apt.izzysoft.de/packages/app.marlboroadvance.mpvex",
-    contributors: "https://github.com/marlboro-advance/mpvEx/graphs/contributors",
+    github: "https://github.com/viceren/TPlayer",
+    releases: "https://github.com/viceren/TPlayer/releases",
+    latestRelease: "https://github.com/viceren/TPlayer/releases/latest",
+    contributors: "https://github.com/viceren/TPlayer/graphs/contributors",
   },
   author: {
-    name: "marlboro-advance",
-    url: "https://github.com/marlboro-advance",
+    name: "viceren",
+    url: "https://github.com/viceren",
   },
 } as const;
 

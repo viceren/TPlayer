@@ -10,7 +10,7 @@ plugins {
 }
 
 android {
-  namespace = "live.alist.mpv.gp"
+  namespace = "com.viceren.tplayer"
   compileSdk = 37
 
   defaultConfig {

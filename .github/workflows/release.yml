@@ -167,7 +167,7 @@ jobs:
           standard_apks=("arm64-v8a")
           for abi in "${standard_apks[@]}"; do
             src="app/build/outputs/apk/standard/release/app-standard-${abi}-release.apk"
-            dst="mpvEx-${abi}-${VERSION_TAG}.apk"
+            dst="TPlayer-${abi}-${VERSION_TAG}.apk"
             if [ ! -f "$src" ]; then
               echo "::error file=$src::Signed standard APK for $abi was not found"
               exit 1
@@ -180,7 +180,7 @@ jobs:
           
           # Play Store flavor APK (arm64-v8a only)
           playstore_src="app/build/outputs/apk/playstore/release/app-playstore-arm64-v8a-release.apk"
-          playstore_dst="mpvEx-playstore-${VERSION_TAG}.apk"
+          playstore_dst="TPlayer-playstore-${VERSION_TAG}.apk"
           if [ ! -f "$playstore_src" ]; then
             echo "::error file=$playstore_src::Signed Play Store APK was not found"
             exit 1
@@ -191,7 +191,7 @@ jobs:
           
           # F-Droid flavor APK (only arm64-v8a, same package name)
           fdroid_src="app/build/outputs/apk/fdroid/release/app-fdroid-arm64-v8a-release.apk"
-          fdroid_dst="mpvEx-fdroid-${VERSION_TAG}.apk"
+          fdroid_dst="TPlayer-fdroid-${VERSION_TAG}.apk"
           if [ ! -f "$fdroid_src" ]; then
             echo "::error file=$fdroid_src::Signed F-Droid APK was not found"
             exit 1
@@ -200,13 +200,13 @@ jobs:
           fdroid_checksum=$(sha256sum "$fdroid_dst" | awk '{ print $1 }')
           echo "apk_fdroid_sha256=$fdroid_checksum" >> "$GITHUB_ENV"
           
-          ls -lah mpvEx-*.apk
+          ls -lah TPlayer-*.apk
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.VERSION_TAG }}
-          name: mpvEx ${{ env.VERSION_TAG }}
+          name: TPlayer ${{ env.VERSION_TAG }}
           body: |
             ---
             ### Checksums
@@ -220,7 +220,7 @@ jobs:
             ---
             ### Play Store Version
 
-            The Play Store variant (`mpvEx-playstore-${{ env.VERSION_TAG }}.apk`) is specifically built for Google Play Store:
+            The Play Store variant (`TPlayer-playstore-${{ env.VERSION_TAG }}.apk`) is specifically built for Google Play Store:
             - arm64-v8a architecture only
             - Removed automatic update feature (handled by Play Store)
             - Minimal permissions for maximum compatibility
@@ -228,14 +228,14 @@ jobs:
             ---
             ### F-Droid Version
             
-            The F-Droid variant (`mpvEx-fdroid-${{ env.VERSION_TAG }}.apk`) is specifically built for F-Droid compatibility:
+            The F-Droid variant (`TPlayer-fdroid-${{ env.VERSION_TAG }}.apk`) is specifically built for F-Droid compatibility:
             - Removed automatic update feature
             - Removed install packages permission
             - ARM64-v8a architecture only
           files: |
-            mpvEx-arm64-v8a-${{ env.VERSION_TAG }}.apk
-            mpvEx-playstore-${{ env.VERSION_TAG }}.apk
-            mpvEx-fdroid-${{ env.VERSION_TAG }}.apk
+            TPlayer-arm64-v8a-${{ env.VERSION_TAG }}.apk
+            TPlayer-playstore-${{ env.VERSION_TAG }}.apk
+            TPlayer-fdroid-${{ env.VERSION_TAG }}.apk
           draft: true
           prerelease: false
         env:

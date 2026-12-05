@@ -1,0 +1,199 @@
+// 注意：本类的 package 必须保持 live.alist.mpv.repository.ai。
+// 预编译的 libavaudioext.so 导出的 JNI 符号固定为
+// Java_live_alist_mpv_repository_ai_LibavAudioExtractor_native*，
+// 修改包名会导致 JNI 找不到符号。文件已迁移到新目录，但包名不能改，
+// 除非重新编译 native 库。
+package live.alist.mpv.repository.ai
+
+import android.content.Context
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.util.Log
+
+/**
+ * libav 音频提取器（JNI）。
+ *
+ * 移植自 NeoPlayer live.alist.mpv.repository.ai.LibavAudioExtractor，
+ * 包名/类名/方法名必须与 libavaudioext.so 导出的 JNI 符号一致：
+ * Java_live_alist_mpv_repository_ai_LibavAudioExtractor_native*。
+ *
+ * 通过 content:// URI 打开媒体，按时间窗读取 16kHz 单声道 float PCM，
+ * 供 sherpa-onnx 离线语音识别使用。
+ */
+class LibavAudioExtractor(private val context: Context?) {
+
+    companion object {
+        private const val TAG = "LibavAudioExtractor"
+
+        @Volatile
+        private var available: Boolean? = null
+
+        /** 原生库是否可用（加载失败或 probe 失败返回 false） */
+        fun isAvailable(): Boolean {
+            available?.let { return it }
+            val result = try {
+                System.loadLibrary("avaudioext")
+                LibavAudioExtractor(null).nativeProbe() == 1
+            } catch (t: Throwable) {
+                Log.w(TAG, "libavaudioext unavailable: ${t.message}")
+                false
+            }
+            available = result
+            return result
+        }
+    }
+
+    /** 轨道信息（字段顺序与原生 d28/Track 保持一致） */
+    data class TrackInfo(
+        val index: Int,
+        val codecId: Int,
+        val sampleRate: Int,
+        val channels: Int,
+        val durationMs: Long,
+        val mediaType: Int // 原生媒体类型：1=audio
+    )
+
+    @Volatile
+    private var handle: Long = 0L
+
+    private var closeCount: Long = 0L
+    private var cachedTracks: List<TrackInfo>? = null
+    private var pfd: ParcelFileDescriptor? = null
+
+    private external fun nativeClose(handle: Long)
+    private external fun nativeIsPoisoned(handle: Long): Boolean
+    private external fun nativeOpen(uri: String, headers: Array<String>?): Long
+    private external fun nativeProbe(): Int
+    private external fun nativeReadWindow(handle: Long, fromMs: Long, toMs: Long): FloatArray?
+    private external fun nativeSelectTrack(handle: Long, streamIndex: Int): Int
+    private external fun nativeTrackCount(handle: Long): Int
+    private external fun nativeTrackInfo(handle: Long, index: Int): IntArray?
+
+    /** 选择音轨（streamIndex 来自 [tracks]） */
+    fun selectTrack(streamIndex: Int): Boolean {
+        if (handle == 0L) return false
+        return try {
+            nativeSelectTrack(handle, streamIndex) == 0
+        } catch (t: Throwable) {
+            Log.e(TAG, "selectTrack failed", t)
+            false
+        }
+    }
+
+    /** 句柄是否健康（未被毒化） */
+    fun isHealthy(): Boolean {
+        val h = handle
+        if (h == 0L) return false
+        return try {
+            !nativeIsPoisoned(h)
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
+    /** 读取 [fromMs, toMs) 时间窗的 PCM（float，-1..1），失败返回 null */
+    fun readWindow(fromMs: Long, toMs: Long): FloatArray? {
+        if (handle == 0L) return null
+        return try {
+            nativeReadWindow(handle, fromMs, toMs)
+        } catch (t: Throwable) {
+            Log.e(TAG, "readWindow failed", t)
+            null
+        }
+    }
+
+    /** 打开媒体。content:// 走 ParcelFileDescriptor 转发 fd 路径；file:// 直接用路径 */
+    fun open(uri: Uri, headers: Array<String>? = null): Boolean {
+        close()
+        // close() 会自增计数；必须记录关闭之后的代际，否则 closeCount != 0 恒成立
+        val openGeneration = closeCount
+        val path = if (uri.scheme == "content") {
+            val resolver = context?.contentResolver
+            val fd = try {
+                resolver?.openFileDescriptor(uri, "r")
+            } catch (t: Throwable) {
+                null
+            }
+            if (fd == null) {
+                Log.w(TAG, "open: cannot open content fd for $uri")
+                return false
+            }
+            pfd = fd
+            "/proc/self/fd/${fd.fd}"
+        } else {
+            uri.toString()
+        }
+
+        val h = try {
+            nativeOpen(path, headers)
+        } catch (t: Throwable) {
+            Log.e(TAG, "nativeOpen failed", t)
+            0L
+        }
+        if (h == 0L) {
+            Log.w(TAG, "libav open failed: $path")
+            try { pfd?.close() } catch (_: Throwable) {}
+            pfd = null
+            return false
+        }
+        // 防止 open 期间被 close 竞态覆盖
+        if (closeCount != openGeneration || h == 0L) {
+            try { nativeClose(h) } catch (_: Throwable) {}
+            try { pfd?.close() } catch (_: Throwable) {}
+            pfd = null
+            return false
+        }
+        handle = h
+        cachedTracks = null
+        return true
+    }
+
+    /** 列出全部轨道（首次查询后缓存） */
+    fun tracks(): List<TrackInfo> {
+        cachedTracks?.let { return it }
+        val h = handle
+        if (h == 0L) return emptyList()
+        val count = try {
+            nativeTrackCount(h)
+        } catch (t: Throwable) {
+            Log.e(TAG, "trackCount failed", t)
+            0
+        }
+        val list = ArrayList<TrackInfo>(count)
+        for (i in 0 until count) {
+            val info = try {
+                nativeTrackInfo(h, i)
+            } catch (t: Throwable) {
+                null
+            }
+            if (info != null && info.size >= 6) {
+                // 与原版一致：[streamIndex, codecId, sampleRate, channels, durationMs, mediaType]
+                list.add(
+                    TrackInfo(
+                        index = info[0],
+                        codecId = info[1],
+                        sampleRate = info[2],
+                        channels = info[3],
+                        durationMs = info[4].toLong(),
+                        mediaType = info[5]
+                    )
+                )
+            }
+        }
+        cachedTracks = list
+        return list
+    }
+
+    /** 关闭并释放资源（可重复调用） */
+    fun close() {
+        closeCount++
+        val h = handle
+        handle = 0L
+        if (h != 0L) {
+            try { nativeClose(h) } catch (_: Throwable) {}
+        }
+        cachedTracks = null
+        try { pfd?.close() } catch (_: Throwable) {}
+        pfd = null
+    }
+}
