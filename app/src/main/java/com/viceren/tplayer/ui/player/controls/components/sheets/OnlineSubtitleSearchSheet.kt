@@ -112,10 +112,17 @@ fun OnlineSubtitleSearchSheet(
         }
       }
 
-      // Auto-trigger search on open
-      LaunchedEffect(mediaInfo) {
+      // 打开面板自动搜索：有季集信息时带上 SxxExx，提升字幕匹配准确度
+      LaunchedEffect(mediaInfo, selectedSeason, selectedEpisode) {
         if (mediaInfo.title.isNotBlank()) {
-          onSearchMedia(mediaInfo.title)
+          val season = selectedSeason?.season_number ?: mediaInfo.season
+          val episode = selectedEpisode?.episode_number ?: mediaInfo.episode
+          val query = if (season != null && episode != null) {
+            "%s S%02dE%02d".format(mediaInfo.title, season, episode)
+          } else {
+            mediaInfo.title
+          }
+          onSearchMedia(query)
         }
       }
       

@@ -29,7 +29,7 @@ data class XunleiResult(
     val url: String? = null,
     val ext: String? = null,
     val name: String? = null,
-    val simpleName: String? = null,
+    @SerialName("simple_name") val simpleName: String? = null,
     val languages: List<String>? = null,
     @SerialName("extra_name") val author: String? = null
 ) {

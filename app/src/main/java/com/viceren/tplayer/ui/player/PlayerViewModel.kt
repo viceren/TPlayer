@@ -802,6 +802,26 @@ class PlayerViewModel(
   }
 
   // --- Subtitle Search ---
+
+  /**
+   * 在线字幕面板的搜索入口：同时发起 TMDB 候选匹配和字幕源检索。
+   *
+   * 面板里的搜索按钮/键盘回车只传查询词，季集信息优先取用户已选中的
+   * 季/集，其次从查询词或当前媒体文件名中解析。
+   */
+  fun searchOnline(query: String) {
+    val keyword = query.ifBlank { currentMediaTitle }
+    if (keyword.isBlank()) return
+    val queryInfo = MediaInfoParser.parse(keyword)
+    val fileInfo = MediaInfoParser.parse(currentMediaTitle)
+    val title = queryInfo.title.ifBlank { fileInfo.title.ifBlank { keyword } }
+    val season = _selectedSeason.value?.season_number ?: queryInfo.season ?: fileInfo.season
+    val episode = _selectedEpisode.value?.episode_number ?: queryInfo.episode ?: fileInfo.episode
+    val year = queryInfo.year ?: fileInfo.year
+    searchMedia(title)
+    searchSubtitles(title, season, episode, year)
+  }
+
   fun searchSubtitles(query: String, season: Int? = null, episode: Int? = null, year: String? = null) {
      lastSubtitleQuery = SubtitleQuery(query, season, episode, year)
      viewModelScope.launch {
