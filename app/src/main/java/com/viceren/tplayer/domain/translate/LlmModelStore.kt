@@ -32,10 +32,15 @@ class LlmModelStore(
 
         private const val REPO_18B = "tencent/Hy-MT2-1.8B-GGUF"
         private const val REPO_7B = "tencent/Hy-MT2-7B-GGUF"
+        // 魔塔社区上的 Hy-MT2 仓库属于 Tencent-Hunyuan 组织
+        private const val MS_REPO_18B = "Tencent-Hunyuan/Hy-MT2-1.8B-GGUF"
+        private const val MS_REPO_7B = "Tencent-Hunyuan/Hy-MT2-7B-GGUF"
 
-        private fun urls(repo: String, fileName: String): List<String> = listOf(
-            "https://huggingface.co/$repo/resolve/main/$fileName",
+        /** 候选下载地址：魔塔社区优先，其次 hf-mirror，最后 huggingface.co。 */
+        private fun urls(msRepo: String, repo: String, fileName: String): List<String> = listOf(
+            "https://www.modelscope.cn/models/$msRepo/resolve/master/$fileName",
             "https://hf-mirror.com/$repo/resolve/main/$fileName",
+            "https://huggingface.co/$repo/resolve/main/$fileName",
         )
 
         val PRESETS: List<Preset> = listOf(
@@ -45,7 +50,7 @@ class LlmModelStore(
                 displayName = "Hy-MT2-1.8B Q4_K_M",
                 approxBytes = 1_130_000_000L,
                 minValidBytes = 1_000_000_000L,
-                urls = urls(REPO_18B, DEFAULT_FILE_NAME),
+                urls = urls(MS_REPO_18B, REPO_18B, DEFAULT_FILE_NAME),
             ),
             Preset(
                 id = "hy-mt2-7b",
@@ -53,7 +58,7 @@ class LlmModelStore(
                 displayName = "Hy-MT2-7B Q4_K_M",
                 approxBytes = 4_400_000_000L,
                 minValidBytes = 3_800_000_000L,
-                urls = urls(REPO_7B, "Hy-MT2-7B-Q4_K_M.gguf"),
+                urls = urls(MS_REPO_7B, REPO_7B, "Hy-MT2-7B-Q4_K_M.gguf"),
             ),
         )
     }

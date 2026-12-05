@@ -1,13 +1,10 @@
 package com.viceren.tplayer.domain.ai
 
-import java.util.Locale
-import java.util.TimeZone
-
 /**
  * AI 语音转字幕 —— 模型目录与下载地址构造。
  *
  * 移植自 NeoPlayer live.alist.mpv.repository.p016ai 的模型目录（6 个本地 ASR 模型），
- * 下载源：中国大陆优先 ModelScope → hf-mirror → HuggingFace，海外优先 HuggingFace。
+ * 下载源：ModelScope（魔塔社区，优先）→ hf-mirror → HuggingFace；无魔塔仓库的模型仅走 HF。
  */
 enum class AiSubtitleModelType {
     SENSE_VOICE, DOLPHIN, PARAFORMER, TRANSDUCER, MOONSHINE, WHISPER
@@ -27,7 +24,9 @@ data class AiSubtitleModel(
         val name: String,
         val minSize: Long,
         val hfRepo: String,
-        val msRepo: String? = null
+        val msRepo: String? = null,
+        // 魔塔社区的组织/用户；仅当 msRepo 非空时生效
+        val msOwner: String = "pengzhendong"
     )
 }
 
@@ -43,9 +42,9 @@ object AiSubtitleModels {
             approxSizeMB = 103,
             languages = "约 99 种语言",
             files = listOf(
-                AiSubtitleModel.ModelFile("tiny-encoder.int8.onnx", 12_937_772, "csukuangfj/sherpa-onnx-whisper-tiny"),
-                AiSubtitleModel.ModelFile("tiny-decoder.int8.onnx", 89_855_401, "csukuangfj/sherpa-onnx-whisper-tiny"),
-                AiSubtitleModel.ModelFile("tiny-tokens.txt", 816_730, "csukuangfj/sherpa-onnx-whisper-tiny")
+                AiSubtitleModel.ModelFile("tiny-encoder.int8.onnx", 12_937_772, "csukuangfj/sherpa-onnx-whisper-tiny", "pengzhendong/sherpa-onnx-whisper-tiny"),
+                AiSubtitleModel.ModelFile("tiny-decoder.int8.onnx", 89_855_401, "csukuangfj/sherpa-onnx-whisper-tiny", "pengzhendong/sherpa-onnx-whisper-tiny"),
+                AiSubtitleModel.ModelFile("tiny-tokens.txt", 816_730, "csukuangfj/sherpa-onnx-whisper-tiny", "pengzhendong/sherpa-onnx-whisper-tiny")
             )
         ),
         AiSubtitleModel(
@@ -57,9 +56,9 @@ object AiSubtitleModels {
             approxSizeMB = 160,
             languages = "约 99 种语言",
             files = listOf(
-                AiSubtitleModel.ModelFile("base-encoder.int8.onnx", 29_120_534, "csukuangfj/sherpa-onnx-whisper-base"),
-                AiSubtitleModel.ModelFile("base-decoder.int8.onnx", 130_672_026, "csukuangfj/sherpa-onnx-whisper-base"),
-                AiSubtitleModel.ModelFile("base-tokens.txt", 816_730, "csukuangfj/sherpa-onnx-whisper-base")
+                AiSubtitleModel.ModelFile("base-encoder.int8.onnx", 29_120_534, "csukuangfj/sherpa-onnx-whisper-base", "pengzhendong/sherpa-onnx-whisper-base"),
+                AiSubtitleModel.ModelFile("base-decoder.int8.onnx", 130_672_026, "csukuangfj/sherpa-onnx-whisper-base", "pengzhendong/sherpa-onnx-whisper-base"),
+                AiSubtitleModel.ModelFile("base-tokens.txt", 816_730, "csukuangfj/sherpa-onnx-whisper-base", "pengzhendong/sherpa-onnx-whisper-base")
             )
         ),
         AiSubtitleModel(
@@ -71,9 +70,9 @@ object AiSubtitleModels {
             approxSizeMB = 375,
             languages = "约 99 种语言",
             files = listOf(
-                AiSubtitleModel.ModelFile("small-encoder.int8.onnx", 112_442_483, "csukuangfj/sherpa-onnx-whisper-small"),
-                AiSubtitleModel.ModelFile("small-decoder.int8.onnx", 262_226_114, "csukuangfj/sherpa-onnx-whisper-small"),
-                AiSubtitleModel.ModelFile("small-tokens.txt", 816_730, "csukuangfj/sherpa-onnx-whisper-small")
+                AiSubtitleModel.ModelFile("small-encoder.int8.onnx", 112_442_483, "csukuangfj/sherpa-onnx-whisper-small", "pengzhendong/sherpa-onnx-whisper-small"),
+                AiSubtitleModel.ModelFile("small-decoder.int8.onnx", 262_226_114, "csukuangfj/sherpa-onnx-whisper-small", "pengzhendong/sherpa-onnx-whisper-small"),
+                AiSubtitleModel.ModelFile("small-tokens.txt", 816_730, "csukuangfj/sherpa-onnx-whisper-small", "pengzhendong/sherpa-onnx-whisper-small")
             )
         ),
         AiSubtitleModel(
@@ -85,9 +84,9 @@ object AiSubtitleModels {
             approxSizeMB = 1036,
             languages = "约 99 种语言",
             files = listOf(
-                AiSubtitleModel.ModelFile("turbo-encoder.int8.onnx", 674_716_297, "csukuangfj/sherpa-onnx-whisper-turbo"),
-                AiSubtitleModel.ModelFile("turbo-decoder.int8.onnx", 361_080_764, "csukuangfj/sherpa-onnx-whisper-turbo"),
-                AiSubtitleModel.ModelFile("turbo-tokens.txt", 816_730, "csukuangfj/sherpa-onnx-whisper-turbo")
+                AiSubtitleModel.ModelFile("turbo-encoder.int8.onnx", 674_716_297, "csukuangfj/sherpa-onnx-whisper-turbo", "pengzhendong/sherpa-onnx-whisper-turbo"),
+                AiSubtitleModel.ModelFile("turbo-decoder.int8.onnx", 361_080_764, "csukuangfj/sherpa-onnx-whisper-turbo", "pengzhendong/sherpa-onnx-whisper-turbo"),
+                AiSubtitleModel.ModelFile("turbo-tokens.txt", 816_730, "csukuangfj/sherpa-onnx-whisper-turbo", "pengzhendong/sherpa-onnx-whisper-turbo")
             )
         ),
         AiSubtitleModel(
@@ -122,9 +121,16 @@ object AiSubtitleModels {
             files = listOf(
                 AiSubtitleModel.ModelFile(
                     "model.int8.onnx", 94371840,
-                    "csukuangfj/sherpa-onnx-dolphin-base-ctc-multi-lang-int8-2025-04-02"
+                    "csukuangfj/sherpa-onnx-dolphin-base-ctc-multi-lang-int8-2025-04-02",
+                    "csukuangfj/sherpa-onnx-dolphin-base-ctc-multi-lang-int8-2025-04-02",
+                    "csukuangfj"
                 ),
-                AiSubtitleModel.ModelFile("tokens.txt", 409600, "csukuangfj/sherpa-onnx-dolphin-base-ctc-multi-lang-int8-2025-04-02")
+                AiSubtitleModel.ModelFile(
+                    "tokens.txt", 409600,
+                    "csukuangfj/sherpa-onnx-dolphin-base-ctc-multi-lang-int8-2025-04-02",
+                    "csukuangfj/sherpa-onnx-dolphin-base-ctc-multi-lang-int8-2025-04-02",
+                    "csukuangfj"
+                )
             )
         ),
         AiSubtitleModel(
@@ -136,8 +142,16 @@ object AiSubtitleModels {
             approxSizeMB = 228,
             languages = "中文普通话/英语",
             files = listOf(
-                AiSubtitleModel.ModelFile("model.int8.onnx", 209715200, "csukuangfj/sherpa-onnx-paraformer-zh-2024-03-09", "pengzhendong/sherpa-onnx-paraformer-zh"),
-                AiSubtitleModel.ModelFile("tokens.txt", 51200, "csukuangfj/sherpa-onnx-paraformer-zh-2024-03-09", "pengzhendong/sherpa-onnx-paraformer-zh")
+                AiSubtitleModel.ModelFile(
+                    "model.int8.onnx", 209715200,
+                    "csukuangfj/sherpa-onnx-paraformer-zh-2024-03-09",
+                    "pengzhendong/sherpa-onnx-paraformer-zh"
+                ),
+                AiSubtitleModel.ModelFile(
+                    "tokens.txt", 51200,
+                    "csukuangfj/sherpa-onnx-paraformer-zh-2024-03-09",
+                    "pengzhendong/sherpa-onnx-paraformer-zh"
+                )
             )
         ),
         AiSubtitleModel(
@@ -199,13 +213,17 @@ object AiSubtitleModels {
         return dir
     }
 
-    /** 单文件候选下载地址（按区域排序） */
+    /**
+     * 单文件候选下载地址。
+     *
+     * 有魔塔仓库时始终优先走 modelscope.cn（国内直连最快），其次 HuggingFace 镜像，最后 huggingface.co。
+     */
     fun downloadUrls(file: AiSubtitleModel.ModelFile): List<String> {
-        val ms = file.msRepo?.let { "https://www.modelscope.cn/models/$it/resolve/master/${file.name}" }
+        val ms = file.msRepo?.let {
+            "https://www.modelscope.cn/models/${file.msOwner}/$it/resolve/master/${file.name}"
+        }
         val hf = "https://huggingface.co/${file.hfRepo}/resolve/main/${file.name}"
         val mirror = "https://hf-mirror.com/${file.hfRepo}/resolve/main/${file.name}"
-        val cn = Locale.getDefault().country.equals("CN", true) ||
-            TimeZone.getDefault().id in setOf("Asia/Shanghai", "Asia/Chongqing", "Asia/Harbin", "Asia/Urumqi")
-        return if (cn) listOfNotNull(ms, mirror, hf) else listOfNotNull(hf, mirror, ms)
+        return listOfNotNull(ms, mirror, hf)
     }
 }
