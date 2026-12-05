@@ -941,4 +941,15 @@
   <string name="playlist_refresh_success">Playlist refreshed successfully</string>
   <string name="playlist_refresh_error">Failed to refresh playlist: %s</string>
   <string name="playlist_m3u_badge">M3U</string>
+  <!-- Language selection -->
+  <string name="pref_language_auto">Auto (use video default)</string>
+  <string name="pref_language_auto_short">Auto</string>
+  <string name="pref_ui_language_system">Follow system</string>
+  <string name="pref_ui_language_chinese">简体中文</string>
+  <string name="pref_ui_language_english">English</string>
+  <!-- Wyzie API key -->
+  <string name="pref_wyzie_api_key_title">Wyzie API Key</string>
+  <string name="pref_wyzie_api_key_summary_empty">Not set — Wyzie subtitle search is disabled</string>
+  <string name="pref_wyzie_api_key_summary_set">Key configured — Wyzie subtitle search enabled</string>
+  <string name="pref_wyzie_api_key_placeholder">wyzie-xxxxxxxx</string>
 </resources>

@@ -120,13 +120,13 @@ class PlayerViewModel(
   private val _isXunleiSectionExpanded = MutableStateFlow(true)
   val isXunleiSectionExpanded: StateFlow<Boolean> = _isXunleiSectionExpanded.asStateFlow()
 
-  // 在线字幕提供商筛选，默认按用户偏好的首选源（默认 Wyzie）+ 迅雷双源
+  // 在线字幕提供商筛选：默认迅雷优先（中文/番号覆盖好），Wyzie 作为补充
   private val _selectedSubtitleProviders = MutableStateFlow<Set<SubtitleProvider>>(
     run {
       val preferred = runCatching {
         SubtitleProvider.valueOf(subtitlesPreferences.preferredSubtitleProvider.get())
-      }.getOrDefault(SubtitleProvider.WYZIE)
-      setOf(preferred, SubtitleProvider.XUNLEI)
+      }.getOrDefault(SubtitleProvider.XUNLEI)
+      setOf(preferred, SubtitleProvider.XUNLEI, SubtitleProvider.WYZIE)
     }
   )
   val selectedSubtitleProviders: StateFlow<Set<SubtitleProvider>> = _selectedSubtitleProviders.asStateFlow()
@@ -492,16 +492,16 @@ class PlayerViewModel(
         val path =
           uri.resolveUri(host.context)
             ?: return@launch withContext(Dispatchers.Main) {
-              showToast("Failed to load audio file: Invalid URI")
+              showToast("加载音频文件失败：无效的 URI")
             }
 
         MPVLib.command("audio-add", path, "cached")
         withContext(Dispatchers.Main) {
-          showToast("Audio track added")
+          showToast("已添加音轨")
         }
       }.onFailure { e ->
         withContext(Dispatchers.Main) {
-          showToast("Failed to load audio: ${e.message}")
+          showToast("加载音频失败：${e.message}")
         }
         android.util.Log.e("PlayerViewModel", "Error adding audio", e)
       }
@@ -526,7 +526,7 @@ class PlayerViewModel(
 
         if (!isValidSubtitleFile(fileName)) {
           return@launch withContext(Dispatchers.Main) {
-            showToast("Invalid subtitle file format")
+            showToast("字幕文件格式无效")
           }
         }
 
@@ -560,7 +560,7 @@ class PlayerViewModel(
         val displayName = fileName.take(30).let { if (fileName.length > 30) "$it..." else it }
         if (!silent) {
           withContext(Dispatchers.Main) {
-            showToast("$displayName added")
+            showToast("$displayName 已添加")
           }
         }
 
@@ -575,7 +575,7 @@ class PlayerViewModel(
       }.onFailure {
         if (!silent) {
           withContext(Dispatchers.Main) {
-            showToast("Failed to load subtitle")
+            showToast("加载字幕失败")
           }
         }
       }
@@ -704,7 +704,7 @@ class PlayerViewModel(
           _externalSubtitles.remove(originalUriString)
           mpvPathToUriMap.remove(mpvPath)
           withContext(Dispatchers.Main) {
-            showToast("Subtitle deleted")
+            showToast("字幕已删除")
           }
         }
       }
@@ -762,7 +762,7 @@ class PlayerViewModel(
           _seasonEpisodes.value = emptyList()
         }
         .onFailure {
-          showToast("Failed to load series details: ${it.message}")
+          showToast("加载剧集详情失败：${it.message}")
         }
       _isFetchingTvDetails.value = false
     }
@@ -781,7 +781,7 @@ class PlayerViewModel(
           _selectedEpisode.value = null
         }
         .onFailure {
-          showToast("Failed to load episodes: ${it.message}")
+          showToast("加载剧集列表失败：${it.message}")
         }
       _isFetchingEpisodes.value = false
     }
@@ -814,32 +814,31 @@ class PlayerViewModel(
          if (SubtitleProvider.WYZIE !in providers) _wyzieSearchResults.value = emptyList()
          if (SubtitleProvider.XUNLEI !in providers) _xunleiSearchResults.value = emptyList()
 
-         val wyzieJob = if (SubtitleProvider.WYZIE in providers) {
-             launch {
-                 wyzieRepository.search(query, season, episode, year)
-                     .onSuccess { results ->
-                         _wyzieSearchResults.value = results.take(maxResults)
-                     }
-                     .onFailure {
-                         showToast("Search failed: ${it.message}")
-                     }
-             }
-         } else null
+         // 优先迅雷（中文/番号覆盖好），无结果时才回退 Wyzie
+         val xunleiResults = if (SubtitleProvider.XUNLEI in providers) {
+             xunleiRepository.search(buildXunleiQuery(query, season, episode)).getOrNull().orEmpty()
+         } else {
+             emptyList()
+         }
+         _xunleiSearchResults.value = xunleiResults.take(maxResults)
 
-         val xunleiJob = if (SubtitleProvider.XUNLEI in providers) {
-             launch {
-                 xunleiRepository.search(buildXunleiQuery(query, season, episode))
-                     .onSuccess { results ->
-                         _xunleiSearchResults.value = results.take(maxResults)
-                     }
-                     .onFailure {
-                         // 迅雷搜索失败静默处理，避免与 Wyzie 的提示重复打扰
-                     }
-             }
-         } else null
+         // Wyzie 未配置 API Key 时不启用该搜索源
+         val wyzieEnabled = subtitlesPreferences.wyzieApiKey.get().isNotBlank()
+         val shouldQueryWyzie = wyzieEnabled && SubtitleProvider.WYZIE in providers &&
+             (xunleiResults.isEmpty() || SubtitleProvider.XUNLEI !in providers)
+         if (shouldQueryWyzie) {
+             wyzieRepository.search(query, season, episode, year)
+                 .onSuccess { results ->
+                     _wyzieSearchResults.value = results.take(maxResults)
+                 }
+                 .onFailure {
+                     // Wyzie 仅在迅雷无结果时作为兜底，失败不打扰用户
+                     _wyzieSearchResults.value = emptyList()
+                 }
+         } else {
+             _wyzieSearchResults.value = emptyList()
+         }
 
-         wyzieJob?.join()
-         xunleiJob?.join()
          _isSearchingSub.value = false
      }
   }
@@ -852,7 +851,7 @@ class PlayerViewModel(
                   addSubtitle(uri)
               }
               .onFailure {
-                  showToast("Download failed: ${it.message}")
+                  showToast("下载失败：${it.message}")
               }
           _isDownloadingSub.value = false
       }
@@ -866,7 +865,7 @@ class PlayerViewModel(
                   addSubtitle(uri)
               }
               .onFailure {
-                  showToast("Download failed: ${it.message}")
+                  showToast("下载失败：${it.message}")
               }
           _isDownloadingSub.value = false
       }
@@ -883,7 +882,7 @@ class PlayerViewModel(
     subtitlesPreferences.bilingualSubtitlesEnabled.set(enabled)
     if (!enabled) {
       MPVLib.setPropertyString("secondary-sid", "no")
-      showToast("Bilingual subtitles off")
+      showToast("双语字幕已关闭")
       return
     }
     applyBilingualSubtitles()
@@ -899,7 +898,7 @@ class PlayerViewModel(
     val external = all.filter { it.external == true }
     val pool = if (external.size >= 2) external else all
     if (pool.size < 2) {
-      showToast("Need at least two subtitle tracks")
+      showToast("至少需要两条字幕轨道")
       return
     }
 
@@ -918,7 +917,7 @@ class PlayerViewModel(
     MPVLib.setPropertyString("secondary-sub-visibility", "yes")
     // 译文在上时把次字幕放到顶部，否则保持默认底部
     MPVLib.setPropertyInt("secondary-sub-pos", if (translationFirst) 0 else 100)
-    showToast("Bilingual subtitles on")
+    showToast("双语字幕已开启")
   }
 
   /** 文件名包含 .语言. 或 translated 的视为译文轨 */
@@ -1584,7 +1583,7 @@ class PlayerViewModel(
         // Check if file was created
         if (!tempFile.exists() || tempFile.length() == 0L) {
           withContext(Dispatchers.Main) {
-            Toast.makeText(context, "Failed to create screenshot", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "截图创建失败", Toast.LENGTH_SHORT).show()
           }
           return@launch
         }
@@ -1677,7 +1676,7 @@ class PlayerViewModel(
         }
       } catch (e: Exception) {
         withContext(Dispatchers.Main) {
-          Toast.makeText(context, "Failed to save snapshot: ${e.message}", Toast.LENGTH_LONG).show()
+          Toast.makeText(context, "保存截图失败：${e.message}", Toast.LENGTH_LONG).show()
         }
       } finally {
         _isSnapshotLoading.value = false
@@ -2133,7 +2132,7 @@ class PlayerViewModel(
     } else {
       MPVLib.command("vf", "remove", "@mpvex_hflip")
     }
-    playerUpdate.value = PlayerUpdates.ShowText(if (newMirrorState) "H-Flip On" else "H-Flip Off")
+    playerUpdate.value = PlayerUpdates.ShowText(if (newMirrorState) "水平翻转已开启" else "水平翻转已关闭")
   }
 
   fun toggleVerticalFlip() {
@@ -2147,7 +2146,7 @@ class PlayerViewModel(
       MPVLib.command("vf", "remove", "@mpvex_vflip")
     }
 
-    playerUpdate.value = PlayerUpdates.ShowText(if (newState) "V-Flip On" else "V-Flip Off")
+    playerUpdate.value = PlayerUpdates.ShowText(if (newState) "垂直翻转已开启" else "垂直翻转已关闭")
   }
 
   // ==================== Utility ====================

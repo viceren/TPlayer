@@ -97,7 +97,7 @@ data class WyzieSeasonDetails(
 
 object WyzieSources {
     val ALL = mapOf(
-        "all" to "All",
+        "all" to "全部",
         "subdl" to "SubDL",
         "subf2m" to "Subf2m",
         "opensubtitles" to "OpenSubtitles",
@@ -119,45 +119,45 @@ object WyzieFormats {
 
 object WyzieEncodings {
     val ALL = mapOf(
-        "iso-8859-6" to "Arabic (ISO-8859-6)",
-        "cp1256" to "Arabic (Cp1256)",
-        "cp1257" to "Baltic (Cp1257)",
-        "iso-8859-13" to "Baltic (ISO-8859-13)",
-        "iso-8859-4" to "Baltic, Scandinavia (ISO-8859-4)",
-        "iso-8859-14" to "Celtic (ISO-8859-14)",
-        "iso-8859-2" to "Central European, Slavic (ISO-8859-2)",
-        "ms936" to "Chinese, Simplified (MS936)",
-        "gb18030" to "Chinese, Simplified (GB18030)",
-        "euc_cn" to "Chinese, Simplified (EUC_CN)",
-        "gbk" to "Chinese, Simplified (GBK)",
-        "iso-2022-cn" to "Chinese, Simplified (ISO-2022-CN)",
-        "ms950" to "Chinese, Traditional (MS950)",
-        "ms950_hkscs" to "Chinese, Traditional (Hong Kong) (MS950_HKSCS)",
-        "big5" to "Chinese, Traditional (Big5)",
-        "big5-hkscs" to "Chinese, Traditional (Hong Kong) (Big5-HKSCS)",
-        "cp1251" to "Cyrillic (Cp1251)",
-        "iso-8859-5" to "Cyrillic (ISO-8859-5)",
-        "cp1250" to "Eastern European (Cp1250)",
-        "cp1253" to "Greek (Cp1253)",
-        "iso-8859-7" to "Greek (ISO-8859-7)",
-        "iso-8859-8" to "Hebrew (ISO-8859-8)",
-        "cp1255" to "Hebrew (Cp1255)",
-        "iscii91" to "Indic scripts (ISCII91)",
-        "ms932" to "Japanese (MS932)",
-        "euc_jp" to "Japanese (EUC_JP)",
-        "shift_jis" to "Japanese (Shift_JIS)",
-        "iso-2022-jp" to "Japanese (ISO-2022-JP)",
-        "ms949" to "Korean (MS949)",
-        "euc_kr" to "Korean (EUC_KR)",
-        "iso-2022-kr" to "Korean (ISO-2022-KR)",
-        "iso-8859-10" to "Nordic (ISO-8859-10)",
-        "iso-8859-16" to "Romanian (ISO-8859-16)",
-        "koi8_r" to "Russian (KOI8_R)",
-        "iso-8859-3" to "South European (ISO-8859-3)",
-        "tis-620" to "Thai (TIS-620)",
-        "iso-8859-11" to "Thai (ISO-8859-11)",
-        "cp1254" to "Turkish (Cp1254)",
-        "iso-8859-9" to "Turkish (ISO-8859-9)",
+        "iso-8859-6" to "阿拉伯语 (ISO-8859-6)",
+        "cp1256" to "阿拉伯语 (Cp1256)",
+        "cp1257" to "波罗的语 (Cp1257)",
+        "iso-8859-13" to "波罗的语 (ISO-8859-13)",
+        "iso-8859-4" to "波罗的语、斯堪的纳维亚语 (ISO-8859-4)",
+        "iso-8859-14" to "凯尔特语 (ISO-8859-14)",
+        "iso-8859-2" to "中欧语、斯拉夫语 (ISO-8859-2)",
+        "ms936" to "简体中文 (MS936)",
+        "gb18030" to "简体中文 (GB18030)",
+        "euc_cn" to "简体中文 (EUC_CN)",
+        "gbk" to "简体中文 (GBK)",
+        "iso-2022-cn" to "简体中文 (ISO-2022-CN)",
+        "ms950" to "繁体中文 (MS950)",
+        "ms950_hkscs" to "繁体中文（香港） (MS950_HKSCS)",
+        "big5" to "繁体中文 (Big5)",
+        "big5-hkscs" to "繁体中文（香港） (Big5-HKSCS)",
+        "cp1251" to "西里尔字母 (Cp1251)",
+        "iso-8859-5" to "西里尔字母 (ISO-8859-5)",
+        "cp1250" to "东欧语 (Cp1250)",
+        "cp1253" to "希腊语 (Cp1253)",
+        "iso-8859-7" to "希腊语 (ISO-8859-7)",
+        "iso-8859-8" to "希伯来语 (ISO-8859-8)",
+        "cp1255" to "希伯来语 (Cp1255)",
+        "iscii91" to "印度语系文字 (ISCII91)",
+        "ms932" to "日语 (MS932)",
+        "euc_jp" to "日语 (EUC_JP)",
+        "shift_jis" to "日语 (Shift_JIS)",
+        "iso-2022-jp" to "日语 (ISO-2022-JP)",
+        "ms949" to "韩语 (MS949)",
+        "euc_kr" to "韩语 (EUC_KR)",
+        "iso-2022-kr" to "韩语 (ISO-2022-KR)",
+        "iso-8859-10" to "北欧语 (ISO-8859-10)",
+        "iso-8859-16" to "罗马尼亚语 (ISO-8859-16)",
+        "koi8_r" to "俄语 (KOI8_R)",
+        "iso-8859-3" to "南欧语 (ISO-8859-3)",
+        "tis-620" to "泰语 (TIS-620)",
+        "iso-8859-11" to "泰语 (ISO-8859-11)",
+        "cp1254" to "土耳其语 (Cp1254)",
+        "iso-8859-9" to "土耳其语 (ISO-8859-9)",
         "utf-8" to "Unicode (UTF-8)",
         "utf-16" to "Unicode (UTF-16)",
         "utf-16be" to "Unicode (UTF-16BE)",
@@ -166,10 +166,10 @@ object WyzieEncodings {
         "utf-32be" to "Unicode (UTF-32BE)",
         "utf-32le" to "Unicode (UTF-32LE)",
         "us-ascii" to "(US-ASCII)",
-        "cp1258" to "Vietnamese (Cp1258)",
-        "iso-8859-1" to "Western European (ISO-8859-1)",
-        "iso-8859-15" to "Western European (ISO-8859-15)",
-        "cp1252" to "Western European (ANSI) (Cp1252)"
+        "cp1258" to "越南语 (Cp1258)",
+        "iso-8859-1" to "西欧语 (ISO-8859-1)",
+        "iso-8859-15" to "西欧语 (ISO-8859-15)",
+        "cp1252" to "西欧语（ANSI） (Cp1252)"
     )
 }
 
@@ -206,7 +206,8 @@ class WyzieSearchRepository(
     private val json: Json,
     private val preferences: SubtitlesPreferences
 ) {
-    private val baseUrl = "https://sub.wyzie.ru"
+    // Wyzie 已迁移到 sub.wyzie.io，/search 端点必须携带 key 且要用 TMDb/IMDb id 检索
+    private val baseUrl = "https://sub.wyzie.io"
 
     suspend fun search(
         query: String,
@@ -215,21 +216,32 @@ class WyzieSearchRepository(
         year: String? = null
     ): Result<List<WyzieSubtitle>> = withContext(Dispatchers.IO) {
         try {
+            if (preferences.wyzieApiKey.get().isBlank()) {
+                return@withContext Result.failure(
+                    IllegalStateException("Wyzie API key not configured"),
+                )
+            }
             var searchId = query
             if (!query.startsWith("tt", ignoreCase = true) && !query.all { it.isDigit() }) {
                 val tmdbResults = tmdbSearch(query)
-                if (tmdbResults.isNotEmpty()) {
-                    // If year is provided, prefer match with matching release year
-                    val result = if (year != null) {
-                        tmdbResults.firstOrNull { it.releaseYear == year }
-                            ?: tmdbResults.firstOrNull { it.releaseYear?.startsWith(year.take(3)) == true }
-                            ?: tmdbResults[0]
-                    } else {
-                        tmdbResults[0]
-                    }
+                // TMDb 搜索是模糊匹配：查询 "JUR-775" 会返回 Jurassic Park 等无关结果。
+                // 只有当候选标题与查询词足够相似时才采用其 ID，否则明确告知用户需手动选择片名。
+                val normalizedQuery = normalizeForMatch(query)
+                val result = if (year != null) {
+                    tmdbResults.firstOrNull { it.releaseYear == year && isRelevant(normalizedQuery, it) }
+                        ?: tmdbResults.firstOrNull {
+                            it.releaseYear?.startsWith(year.take(3)) == true && isRelevant(normalizedQuery, it)
+                        }
+                        ?: tmdbResults.firstOrNull { isRelevant(normalizedQuery, it) }
+                } else {
+                    tmdbResults.firstOrNull { isRelevant(normalizedQuery, it) }
+                }
+                if (result != null) {
                     searchId = result.id.toString()
                 } else {
-                    return@withContext Result.failure(Exception("Could not find media ID for '$query'"))
+                    return@withContext Result.failure(
+                        Exception("No matching title on TMDb for '$query'. Pick the correct title from the list first."),
+                    )
                 }
             }
 
@@ -308,6 +320,7 @@ class WyzieSearchRepository(
         
         val url = StringBuilder("$baseUrl/search?id=${encode(id)}")
             .apply {
+                preferences.wyzieApiKey.get().takeIf { it.isNotBlank() }?.let { append("&key=${encode(it)}") }
                 if (season != null && episode != null) {
                     append("&season=$season")
                     append("&episode=$episode")
@@ -394,6 +407,57 @@ class WyzieSearchRepository(
             Log.e("WyzieSearchRepository", "Download failed", e)
             Result.failure(e)
         }
+    }
+
+    /**
+     * 归一化用于相似度比较：转小写、去掉所有非字母数字字符。
+     *
+     * 这样 "JUR-775" → "jur775"、"Spider-Man" → "spiderman"，便于跨标点比较。
+     */
+    private fun normalizeForMatch(text: String): String =
+        text.lowercase().replace(Regex("[^a-z0-9\\u4e00-\\u9fff]"), "")
+
+    /** 同义词扩展：部分常见缩写与实际片名差异较大 */
+    private fun expandAliases(text: String): List<String> {
+        val lower = text.lowercase()
+        val aliases = mutableListOf(lower)
+        when {
+            lower.contains("one piece") -> aliases += "海贼王"
+            lower.contains("attack on titan") -> aliases += "进击的巨人"
+            lower.contains("demon slayer") -> aliases += "鬼灭之刃"
+        }
+        return aliases
+    }
+
+    /**
+     * 判断 TMDb 候选是否与查询词相关。
+     *
+     * 判定标准（满足其一）：
+     * 1. 归一化后完全相等；
+     * 2. 一方完整包含另一方（处理副标题差异，如 "Journey to the West" vs "Journey to the West 2"）；
+     * 3. 最长公共前缀长度占比 ≥ 0.75 且长度差不大（处理轻微拼写差异）。
+     *
+     * 目的：避免 "JUR-775" 被模糊匹配到 "Jurassic Park" 这类完全无关的结果。
+     */
+    private fun isRelevant(normalizedQuery: String, candidate: WyzieTmdbResult): Boolean {
+        if (normalizedQuery.length < 3) return false
+        for (alias in expandAliases(normalizedQuery)) {
+            val normalizedTitle = normalizeForMatch(candidate.title)
+            if (normalizedTitle.isBlank()) continue
+            if (normalizedTitle == alias) return true
+            if (normalizedTitle.contains(alias) || alias.contains(normalizedTitle)) return true
+            val prefixLength = commonPrefixLength(alias, normalizedTitle)
+            val ratio = prefixLength.toFloat() / minOf(alias.length, normalizedTitle.length)
+            val lengthGap = kotlin.math.abs(alias.length - normalizedTitle.length)
+            if (ratio >= 0.75f && lengthGap <= maxOf(3, alias.length / 3)) return true
+        }
+        return false
+    }
+
+    private fun commonPrefixLength(a: String, b: String): Int {
+        var i = 0
+        while (i < a.length && i < b.length && a[i] == b[i]) i++
+        return i
     }
 
     suspend fun searchMedia(query: String): Result<List<WyzieTmdbResult>> = withContext(Dispatchers.IO) {

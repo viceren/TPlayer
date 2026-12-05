@@ -472,7 +472,8 @@ object MediaInfoParser {
         }
 
         // Remove trailing group after dash (e.g., "-PSA", "-DEMAND")
-        title = title.replace(Regex("""\s*-\s*[A-Z0-9]{2,10}$"""), " ")
+        // 必须包含字母才视为发布组，避免误删番号中的纯数字（如 JUR-775 被截成 JUR）
+        title = title.replace(Regex("""\s*-\s*[A-Z]*[A-Z][A-Z0-9]*$"""), " ")
 
         // Remove year pattern
         title = title.replace(YEAR_REGEX, " ")

@@ -551,7 +551,7 @@ fun PlayerControls(
             is PlayerUpdates.VideoZoom -> {
               val zoomPercentage = (videoZoom * 100).toInt()
               TextPlayerUpdate(
-                text = String.format("Zoom:%3d%%", zoomPercentage), 
+                text = String.format("缩放:%3d%%", zoomPercentage), 
                 modifier = Modifier, // Let content size determine width
               )
             }
@@ -568,13 +568,13 @@ fun PlayerControls(
             is PlayerUpdates.RepeatMode -> {
               val mode = (currentPlayerUpdate as PlayerUpdates.RepeatMode).mode
               val text = when (mode) {
-                live.alist.mpv.gp.ui.player.RepeatMode.OFF -> "Repeat: Off"
-                live.alist.mpv.gp.ui.player.RepeatMode.ONE -> "Repeat: Current file"
+                live.alist.mpv.gp.ui.player.RepeatMode.OFF -> "循环：关闭"
+                live.alist.mpv.gp.ui.player.RepeatMode.ONE -> "循环：当前文件"
                 live.alist.mpv.gp.ui.player.RepeatMode.ALL -> {
                   if (playlistMode && viewModel.hasPlaylistSupport()) {
-                    "Repeat: All playlist"
+                    "循环：整个播放列表"
                   } else {
-                    "Repeat: Current file"
+                    "循环：当前文件"
                   }
                 }
               }
@@ -585,12 +585,12 @@ fun PlayerControls(
               val enabled = (currentPlayerUpdate as PlayerUpdates.Shuffle).enabled
               val text = if (enabled) {
                 if (playlistMode && viewModel.hasPlaylistSupport()) {
-                  "Shuffle: On"
+                  "随机播放：开启"
                 } else {
-                  "Shuffle: Not available"
+                  "随机播放：不可用"
                 }
               } else {
-                "Shuffle: Off"
+                "随机播放：关闭"
               }
               TextPlayerUpdate(text)
             }
@@ -707,7 +707,7 @@ fun PlayerControls(
                   ) {
                     Icon(
                       imageVector = Icons.Default.SkipPrevious,
-                      contentDescription = "Previous",
+                      contentDescription = "上一个",
                       tint =
                         if (viewModel.hasPrevious()) {
                           if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface
@@ -805,7 +805,7 @@ fun PlayerControls(
                   ) {
                     Icon(
                       imageVector = Icons.Default.SkipNext,
-                      contentDescription = "Next",
+                      contentDescription = "下一个",
                       tint =
                         if (viewModel.hasNext()) {
                           if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface

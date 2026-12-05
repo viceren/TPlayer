@@ -501,16 +501,16 @@ fun FileSystemBrowserScreen(path: String? = null) {
                 placeholder = {
                   Text(
                     if (isAtRoot) {
-                      "Search in all storage volumes..."
+                      "在所有存储卷中搜索..."
                     } else {
-                      "Search in ${breadcrumbs.lastOrNull()?.name ?: "folder"}..."
+                      "在 ${breadcrumbs.lastOrNull()?.name ?: "文件夹"} 中搜索..."
                     }
                   )
                 },
                 leadingIcon = {
                   Icon(
                     imageVector = Icons.Filled.Search,
-                    contentDescription = "Search",
+                    contentDescription = "搜索",
                   )
                 },
                 trailingIcon = {
@@ -522,7 +522,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
                   ) {
                     Icon(
                       imageVector = Icons.Filled.Close,
-                      contentDescription = "Cancel",
+                      contentDescription = "取消",
                     )
                   }
                 },
@@ -544,7 +544,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
             title = if (isAtRoot) {
               stringResource(live.alist.mpv.gp.R.string.app_name)
             } else {
-              breadcrumbs.lastOrNull()?.name ?: "Tree View"
+              breadcrumbs.lastOrNull()?.name ?: "树形视图"
             },
             isInSelectionMode = isInSelectionMode,
             selectedCount = selectedCount,
@@ -708,7 +708,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
                     TooltipAnchorPosition.Above
                   }
                 ),
-                tooltip = { PlainTooltip { Text("Toggle menu") } },
+                tooltip = { PlainTooltip { Text("切换菜单") } },
                 state = rememberTooltipState(),
               ) {
                 ToggleFloatingActionButton(
@@ -740,7 +740,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
                 filePicker.launch(arrayOf("video/*"))
               },
               icon = { Icon(Icons.Filled.FileOpen, contentDescription = null) },
-              text = { Text(text = "Open File") },
+              text = { Text(text = "打开文件") },
             )
 
             FloatingActionButtonMenuItem(
@@ -755,7 +755,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
                 }
               },
               icon = { Icon(Icons.Filled.History, contentDescription = null) },
-              text = { Text(text = "Recently Played") },
+              text = { Text(text = "最近播放") },
             )
 
             FloatingActionButtonMenuItem(
@@ -764,7 +764,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
                 showLinkDialog.value = true
               },
               icon = { Icon(Icons.Filled.Link, contentDescription = null) },
-              text = { Text(text = "Open Link") },
+              text = { Text(text = "打开链接") },
             )
           }
         }
@@ -941,9 +941,9 @@ fun FileSystemBrowserScreen(path: String? = null) {
         }
       },
       itemType = when {
-        folderSelectionManager.isInSelectionMode && videoSelectionManager.isInSelectionMode -> "item"
-        folderSelectionManager.isInSelectionMode -> "folder"
-        else -> "video"
+        folderSelectionManager.isInSelectionMode && videoSelectionManager.isInSelectionMode -> "项目"
+        folderSelectionManager.isInSelectionMode -> "文件夹"
+        else -> "视频"
       },
       itemCount = selectedCount,
       itemNames = (folderSelectionManager.getSelectedItems().map { it.name } +
@@ -961,7 +961,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
           onDismiss = { renameDialogOpen.value = false },
           onConfirm = { newName -> videoSelectionManager.renameSelected(newName) },
           currentName = baseName,
-          itemType = "file",
+          itemType = "文件",
           extension = if (extension != ".") extension else null,
         )
       }
@@ -1223,7 +1223,7 @@ private fun FileSystemBrowserContent(
       ) {
         EmptyState(
           icon = Icons.Filled.Folder,
-          title = "Error loading directory",
+          title = "加载目录失败",
           message = error,
         )
       }
@@ -1236,8 +1236,8 @@ private fun FileSystemBrowserContent(
       ) {
         EmptyState(
           icon = Icons.Filled.FolderOpen,
-          title = "Empty folder",
-          message = "This folder contains no videos or subfolders",
+          title = "空文件夹",
+          message = "此文件夹中没有视频或子文件夹",
         )
       }
     }
@@ -1430,7 +1430,7 @@ private fun FileSystemSearchContent(
               color = MaterialTheme.colorScheme.primary,
             )
             Text(
-              text = if (isAtRoot) "Searching all storage volumes..." else "Searching...",
+              text = if (isAtRoot) "正在搜索所有存储卷..." else "正在搜索...",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1445,8 +1445,8 @@ private fun FileSystemSearchContent(
         ) {
           EmptyState(
             icon = Icons.Filled.Search,
-            title = "No results found",
-            message = "No files or folders match \"$searchQuery\"",
+            title = "未找到结果",
+            message = "没有文件或文件夹匹配“$searchQuery”",
           )
         }
       }
@@ -1565,7 +1565,7 @@ fun FileSystemSortDialog(
   SortDialog(
     isOpen = isOpen,
     onDismiss = onDismiss,
-    title = "Sort & View Options",
+    title = "排序与视图选项",
     sortType = folderSortType.displayName,
     onSortTypeChange = { typeName ->
       live.alist.mpv.gp.preferences.FolderSortType.entries.find { it.displayName == typeName }?.let {
@@ -1592,16 +1592,16 @@ fun FileSystemSortDialog(
     getLabelForType = { type, _ ->
       when (type) {
         live.alist.mpv.gp.preferences.FolderSortType.Title.displayName -> Pair("A-Z", "Z-A")
-        live.alist.mpv.gp.preferences.FolderSortType.Date.displayName -> Pair("Oldest", "Newest")
-        live.alist.mpv.gp.preferences.FolderSortType.Size.displayName -> Pair("Smallest", "Largest")
-        else -> Pair("Asc", "Desc")
+        live.alist.mpv.gp.preferences.FolderSortType.Date.displayName -> Pair("最早", "最新")
+        live.alist.mpv.gp.preferences.FolderSortType.Size.displayName -> Pair("最小", "最大")
+        else -> Pair("升序", "降序")
       }
     },
     showSortOptions = true,
     viewModeSelector = ViewModeSelector(
-      label = "View Mode",
-      firstOptionLabel = "Folder",
-      secondOptionLabel = "Tree",
+      label = "视图模式",
+      firstOptionLabel = "文件夹",
+      secondOptionLabel = "树形",
       firstOptionIcon = Icons.Filled.ViewModule,
       secondOptionIcon = Icons.Filled.AccountTree,
       isFirstOptionSelected = folderViewMode == live.alist.mpv.gp.preferences.FolderViewMode.AlbumView,
@@ -1616,9 +1616,9 @@ fun FileSystemSortDialog(
       },
     ),
     layoutModeSelector = ViewModeSelector(
-      label = "Layout",
-      firstOptionLabel = "List",
-      secondOptionLabel = "Grid",
+      label = "布局",
+      firstOptionLabel = "列表",
+      secondOptionLabel = "网格",
       firstOptionIcon = Icons.AutoMirrored.Filled.ViewList,
       secondOptionIcon = Icons.Filled.GridView,
       isFirstOptionSelected = true, // Always list mode
@@ -1630,52 +1630,52 @@ fun FileSystemSortDialog(
     enableLayoutModeOptions = false, // Disabled/grayed out
     visibilityToggles = listOf(
       VisibilityToggle(
-        label = "Video Thumbnails",
+        label = "视频缩略图",
         checked = showVideoThumbnails,
         onCheckedChange = { browserPreferences.showVideoThumbnails.set(it) },
       ),
       VisibilityToggle(
-        label = "Full Name",
+        label = "完整名称",
         checked = unlimitedNameLines,
         onCheckedChange = { appearancePreferences.unlimitedNameLines.set(it) },
       ),
       VisibilityToggle(
-        label = "Path",
+        label = "路径",
         checked = showFolderPath,
         onCheckedChange = { browserPreferences.showFolderPath.set(it) },
       ),
       VisibilityToggle(
-        label = "Total Videos",
+        label = "视频总数",
         checked = showTotalVideosChip,
         onCheckedChange = { browserPreferences.showTotalVideosChip.set(it) },
       ),
       VisibilityToggle(
-        label = "Folder Size",
+        label = "文件夹大小",
         checked = showTotalSizeChip,
         onCheckedChange = { browserPreferences.showTotalSizeChip.set(it) },
       ),
       VisibilityToggle(
-        label = "Size",
+        label = "大小",
         checked = showSizeChip,
         onCheckedChange = { browserPreferences.showSizeChip.set(it) },
       ),
       VisibilityToggle(
-        label = "Resolution",
+        label = "分辨率",
         checked = showResolutionChip,
         onCheckedChange = { browserPreferences.showResolutionChip.set(it) },
       ),
       VisibilityToggle(
-        label = "Framerate",
+        label = "帧率",
         checked = showFramerateInResolution,
         onCheckedChange = { browserPreferences.showFramerateInResolution.set(it) },
       ),
       VisibilityToggle(
-        label = "Subtitle",
+        label = "字幕",
         checked = showSubtitleIndicator,
         onCheckedChange = { browserPreferences.showSubtitleIndicator.set(it) },
       ),
       VisibilityToggle(
-        label = "Progress Bar",
+        label = "进度条",
         checked = showProgressBar,
         onCheckedChange = { browserPreferences.showProgressBar.set(it) },
       ),

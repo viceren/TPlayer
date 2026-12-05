@@ -4,6 +4,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.Uri
@@ -32,6 +33,10 @@ import java.io.File
  * 分块转写全程前台通知，支持取消；完成后写入文件并通知界面加载。
  */
 class AiSubtitleService : Service() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(live.alist.mpv.gp.utils.locale.AppLocale.wrap(newBase))
+    }
 
     companion object {
         const val ACTION_GENERATE = "live.alist.mpv.gp.action.AI_SUBTITLE_GENERATE"

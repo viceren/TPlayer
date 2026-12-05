@@ -3,6 +3,7 @@ package live.alist.mpv.gp.presentation.crash
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -78,6 +79,10 @@ class CrashActivity : ComponentActivity() {
   private val clipboardManager by lazy { getSystemService(CLIPBOARD_SERVICE) as ClipboardManager }
   private var logcat: String = ""
   private val appearancePreferences: AppearancePreferences by inject()
+
+  override fun attachBaseContext(newBase: Context) {
+    super.attachBaseContext(live.alist.mpv.gp.utils.locale.AppLocale.wrap(newBase))
+  }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)

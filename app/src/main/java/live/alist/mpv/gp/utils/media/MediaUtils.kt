@@ -203,7 +203,7 @@ object MediaUtils {
     context.startActivity(
       Intent.createChooser(
         intent,
-        if (uris.size == 1) "Share video" else "Share ${uris.size} videos",
+        if (uris.size == 1) "分享视频" else "分享 ${uris.size} 个视频",
       ),
     )
   }

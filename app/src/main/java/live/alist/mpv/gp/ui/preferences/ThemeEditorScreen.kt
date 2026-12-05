@@ -98,7 +98,7 @@ object ThemeEditorScreen : Screen {
               Toast.makeText(context, R.string.pref_theme_editor_exported, Toast.LENGTH_SHORT).show()
             },
             onFailure = {
-              Toast.makeText(context, "Export failed: ${it.message}", Toast.LENGTH_LONG).show()
+              Toast.makeText(context, "导出失败：${it.message}", Toast.LENGTH_LONG).show()
             },
           )
         }
@@ -115,7 +115,7 @@ object ThemeEditorScreen : Screen {
               Toast.makeText(context, R.string.pref_theme_editor_imported, Toast.LENGTH_SHORT).show()
             },
             onFailure = {
-              Toast.makeText(context, "Import failed: ${it.message}", Toast.LENGTH_LONG).show()
+              Toast.makeText(context, "导入失败：${it.message}", Toast.LENGTH_LONG).show()
             },
           )
         }

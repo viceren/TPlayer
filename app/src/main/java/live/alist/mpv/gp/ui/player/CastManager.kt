@@ -71,14 +71,14 @@ class CastManager : KoinComponent {
     val activity = activity
     if (activity == null) return
     if (!playerPreferences.castEnabled.get()) {
-      Toast.makeText(activity, "Cast is disabled in settings", Toast.LENGTH_SHORT).show()
+      Toast.makeText(activity, "投屏已在设置中禁用", Toast.LENGTH_SHORT).show()
       return
     }
     // Trigger route discovery so the system picker has fresh results.
     startDiscovery()
     Toast.makeText(
       activity,
-      "Use the system Cast / screen-mirroring picker to select a device",
+      "请使用系统的投屏 / 屏幕镜像选择器选择设备",
       Toast.LENGTH_SHORT,
     ).show()
   }
@@ -94,7 +94,7 @@ class CastManager : KoinComponent {
     if (path.isNullOrBlank()) return
     // Placeholder: real remote playback needs Google Cast SDK integration.
     Log.d("CastManager", "castCurrentVideo requested for: $path")
-    Toast.makeText(activity, "Casting requires Google Cast SDK integration", Toast.LENGTH_SHORT).show()
+    Toast.makeText(activity, "投屏需要集成 Google Cast SDK", Toast.LENGTH_SHORT).show()
   }
 
   fun stopCasting() {

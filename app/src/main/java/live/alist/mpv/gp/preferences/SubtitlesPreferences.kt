@@ -62,10 +62,12 @@ class SubtitlesPreferences(
   val opensubtitlesLanguages = preferenceStore.getStringSet("opensubtitles_languages", setOf("en", "zh"))
   val autoSearchOnlineSubtitles = preferenceStore.getBoolean("auto_search_online_subtitles", true)
   val maxOnlineSubtitleResults = preferenceStore.getInt("max_online_subtitle_results", 50)
-  val preferredSubtitleProvider = preferenceStore.getString("preferred_subtitle_provider", SubtitleProvider.WYZIE.name)
+  val preferredSubtitleProvider = preferenceStore.getString("preferred_subtitle_provider", SubtitleProvider.XUNLEI.name)
+  // Wyzie 官方 API Key（用于 sub.wyzie.io 的 /search 端点，需 TMDb/IMDb id 才能检索）
+  val wyzieApiKey = preferenceStore.getString("wyzie_api_key", "")
 
   // Language switching (P1-4)
-  val uiLanguage = preferenceStore.getString("ui_language", "") // empty = system default
+  val uiLanguage = preferenceStore.getString("ui_language", "zh-CN") // 默认为简体中文，留空跟随系统
 
   // AI 语音转字幕（本地离线识别）
   val aiSubtitleModel = preferenceStore.getString("ai_subtitle_model", "sense-voice")

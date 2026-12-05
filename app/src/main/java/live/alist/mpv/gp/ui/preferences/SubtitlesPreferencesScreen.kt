@@ -1,6 +1,7 @@
 package live.alist.mpv.gp.ui.preferences
 
 import android.content.Intent
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.documentfile.provider.DocumentFile
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,6 +59,7 @@ import live.alist.mpv.gp.ui.utils.LocalBackStack
 import live.alist.mpv.gp.utils.media.CustomFontEntry
 import live.alist.mpv.gp.utils.media.copyFontsFromDirectory
 import live.alist.mpv.gp.utils.media.loadCustomFontEntries
+import live.alist.mpv.gp.utils.locale.AppLocale
 import com.github.k1rakishou.fsaf.FileManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -193,34 +195,18 @@ object SubtitlesPreferencesScreen : Screen {
             PreferenceCard {
 
               val preferredLanguages by preferences.preferredLanguages.collectAsState()
-              TextFieldPreference(
-                value = preferredLanguages,
-                onValueChange = preferences.preferredLanguages::set,
-                textToValue = { it },
+              val preferredLanguageCode = LanguageOptions.sanitize(preferredLanguages)
+              ListPreference(
+                value = preferredLanguageCode,
+                onValueChange = { preferences.preferredLanguages.set(it) },
+                values = LanguageOptions.CODES,
+                valueToText = { AnnotatedString(LanguageOptions.label(it)) },
                 title = { Text(stringResource(R.string.pref_preferred_languages)) },
                 summary = {
-                  if (preferredLanguages.isNotBlank()) {
-                    Text(
-                      preferredLanguages,
-                      color = MaterialTheme.colorScheme.outline,
-                    )
-                  } else {
-                    Text(
-                      stringResource(R.string.not_set_video_default),
-                      color = MaterialTheme.colorScheme.outline,
-                    )
-                  }
-                },
-                textField = { value, onValueChange, _ ->
-                  Column {
-                    Text(stringResource(R.string.enter_language_codes))
-                    TextField(
-                      value,
-                      onValueChange,
-                      modifier = Modifier.fillMaxWidth(),
-                      placeholder = { Text(stringResource(R.string.language_codes_placeholder)) },
-                    )
-                  }
+                  Text(
+                    LanguageOptions.label(preferredLanguageCode),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
                 },
               )
               
@@ -382,7 +368,7 @@ object SubtitlesPreferencesScreen : Screen {
 
           // === ONLINE SUBTITLE SECTION ===
           item {
-            PreferenceSectionHeader(title = "Subtitle Search")
+            PreferenceSectionHeader(title = "字幕搜索")
           }
 
           item {
@@ -419,12 +405,41 @@ object SubtitlesPreferencesScreen : Screen {
 
               PreferenceDivider()
 
+              // Wyzie API Key（留空则关闭 Wyzie 搜索）
+              val wyzieApiKey by preferences.wyzieApiKey.collectAsState()
+              TextFieldPreference(
+                value = wyzieApiKey,
+                onValueChange = { preferences.wyzieApiKey.set(it.trim()) },
+                textToValue = { it },
+                title = { Text(stringResource(R.string.pref_wyzie_api_key_title)) },
+                summary = {
+                  Text(
+                    stringResource(
+                      if (wyzieApiKey.isBlank()) R.string.pref_wyzie_api_key_summary_empty
+                      else R.string.pref_wyzie_api_key_summary_set,
+                    ),
+                    color = if (wyzieApiKey.isBlank()) MaterialTheme.colorScheme.outline
+                    else MaterialTheme.colorScheme.primary,
+                  )
+                },
+                textField = { value, onValueChange, _ ->
+                  TextField(
+                    value,
+                    onValueChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text(stringResource(R.string.pref_wyzie_api_key_placeholder)) },
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
               // Wyzie Sources
               MultiChoicePreference(
-                title = { Text("Subtitle Sources") },
+                title = { Text("字幕来源") },
                 summary = {
                   val summaryText = if (wyzieSources.isEmpty() || wyzieSources.contains("all")) {
-                    "All"
+                    "全部"
                   } else {
                     wyzieSources.mapNotNull { WyzieSources.ALL[it] }.joinToString(", ")
                   }
@@ -470,7 +485,7 @@ object SubtitlesPreferencesScreen : Screen {
                   horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                   Text(
-                    text = "Advanced Search Filters",
+                    text = "高级搜索筛选",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
@@ -487,17 +502,17 @@ object SubtitlesPreferencesScreen : Screen {
                     SwitchPreference(
                       value = wyzieHearingImpaired,
                       onValueChange = { preferences.wyzieHearingImpaired.set(it) },
-                      title = { Text("Hearing-impaired friendly") },
-                      summary = { Text("Only show subtitles optimized for hearing impaired") }
+                      title = { Text("听障友好") },
+                      summary = { Text("仅显示为听障用户优化的字幕") }
                     )
 
                     PreferenceDivider()
 
                     MultiChoicePreference(
-                      title = { Text("Preferred Formats") },
+                      title = { Text("首选格式") },
                       summary = {
                         val summaryText = if (wyzieFormats.isEmpty() || wyzieFormats.contains("all")) {
-                          "All"
+                          "全部"
                         } else {
                           wyzieFormats.mapNotNull { WyzieFormats.ALL[it] }.joinToString(", ")
                         }
@@ -512,10 +527,10 @@ object SubtitlesPreferencesScreen : Screen {
                     PreferenceDivider()
 
                     MultiChoicePreference(
-                      title = { Text("Preferred Encodings") },
+                      title = { Text("首选编码") },
                       summary = {
                         val summaryText = if (wyzieEncodings.isEmpty() || wyzieEncodings.contains("all")) {
-                          "All"
+                          "全部"
                         } else {
                           wyzieEncodings.mapNotNull { WyzieEncodings.ALL[it] }.joinToString(", ")
                         }
@@ -560,7 +575,7 @@ object SubtitlesPreferencesScreen : Screen {
                             }
                           }.onFailure { e ->
                             withContext(Dispatchers.Main) {
-                              android.widget.Toast.makeText(context, "Error: ${e.message}", android.widget.Toast.LENGTH_SHORT).show()
+                              android.widget.Toast.makeText(context, "错误：${e.message}", android.widget.Toast.LENGTH_SHORT).show()
                             }
                           }
                         }
@@ -588,7 +603,7 @@ object SubtitlesPreferencesScreen : Screen {
                 verticalAlignment = Alignment.CenterVertically
               ) {
                 Text(
-                  text = "Subtitle Search provided by",
+                  text = "字幕搜索由以下服务提供",
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -801,24 +816,34 @@ object SubtitlesPreferencesScreen : Screen {
           }
           item {
             val uiLanguage by preferences.uiLanguage.collectAsState()
+            val activity = LocalActivity.current
 
             PreferenceCard {
-              TextFieldPreference(
+              ListPreference(
                 value = uiLanguage,
-                onValueChange = { preferences.uiLanguage.set(it) },
-                textToValue = { it },
+                onValueChange = { tag ->
+                  preferences.uiLanguage.set(tag)
+                  activity?.recreate()
+                },
+                values = listOf(
+                  AppLocale.SYSTEM,
+                  AppLocale.DEFAULT,
+                  "en",
+                ),
+                valueToText = {
+                  AnnotatedString(
+                    when (it) {
+                      AppLocale.SYSTEM -> stringResource(R.string.pref_ui_language_system)
+                      "en" -> stringResource(R.string.pref_ui_language_english)
+                      else -> stringResource(R.string.pref_ui_language_chinese)
+                    },
+                  )
+                },
                 title = { Text(stringResource(R.string.pref_ui_language_title)) },
                 summary = {
                   Text(
                     stringResource(R.string.pref_ui_language_summary),
                     color = MaterialTheme.colorScheme.outline,
-                  )
-                },
-                textField = { value, onValueChange, _ ->
-                  TextField(
-                    value,
-                    onValueChange,
-                    modifier = Modifier.fillMaxWidth(),
                   )
                 },
               )
@@ -884,24 +909,24 @@ object SubtitlesPreferencesScreen : Screen {
 
 /** 目标语言候选（与翻译对话框保持一致） */
 private val TRANSLATION_LANGUAGE_LABELS: Map<String, String> = linkedMapOf(
-    "zh" to "Chinese (Simplified)",
-    "zh-TW" to "Chinese (Traditional)",
-    "en" to "English",
-    "ja" to "Japanese",
-    "ko" to "Korean",
-    "fr" to "French",
-    "de" to "German",
-    "es" to "Spanish",
-    "ru" to "Russian",
-    "pt" to "Portuguese",
-    "it" to "Italian",
-    "ar" to "Arabic",
-    "hi" to "Hindi",
-    "th" to "Thai",
-    "vi" to "Vietnamese",
-    "tr" to "Turkish",
-    "id" to "Indonesian",
-    "ms" to "Malay",
+    "zh" to "中文（简体）",
+    "zh-TW" to "中文（繁体）",
+    "en" to "英语",
+    "ja" to "日语",
+    "ko" to "韩语",
+    "fr" to "法语",
+    "de" to "德语",
+    "es" to "西班牙语",
+    "ru" to "俄语",
+    "pt" to "葡萄牙语",
+    "it" to "意大利语",
+    "ar" to "阿拉伯语",
+    "hi" to "印地语",
+    "th" to "泰语",
+    "vi" to "越南语",
+    "tr" to "土耳其语",
+    "id" to "印度尼西亚语",
+    "ms" to "马来语",
 )
 
 private val TRANSLATION_LANGUAGE_CODES: List<String> = TRANSLATION_LANGUAGE_LABELS.keys.toList()
@@ -1051,20 +1076,19 @@ private fun AiSubtitlePreferencesCard(preferences: SubtitlesPreferences) {
                 },
             )
             PreferenceDivider()
-            TextFieldPreference(
-                value = asrLanguage,
-                onValueChange = { preferences.onlineAsrLanguage.set(it) },
-                textToValue = { it },
-                title = { Text(stringResource(R.string.pref_online_asr_language_title)) },
-                summary = {
-                    Text(
-                        stringResource(R.string.pref_online_asr_language_summary),
-                        color = MaterialTheme.colorScheme.outline,
-                    )
-                },
-                textField = { value, onValueChange, _ ->
-                    TextField(value, onValueChange, modifier = Modifier.fillMaxWidth())
-                },
+            val asrLanguageCode = LanguageOptions.sanitize(asrLanguage)
+            ListPreference(
+              value = asrLanguageCode,
+              onValueChange = { preferences.onlineAsrLanguage.set(it) },
+              values = LanguageOptions.CODES,
+              valueToText = { AnnotatedString(LanguageOptions.label(it)) },
+              title = { Text(stringResource(R.string.pref_online_asr_language_title)) },
+              summary = {
+                Text(
+                  LanguageOptions.label(asrLanguageCode),
+                  color = MaterialTheme.colorScheme.outline,
+                )
+              },
             )
         }
 

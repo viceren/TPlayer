@@ -483,7 +483,7 @@ object AppearancePreferencesScreen : Screen {
                                 },
                                 textField = { value, onValueChange, _ ->
                                   Column {
-                                    Text("Order: home,browser,search,settings")
+                                    Text("顺序：home,browser,search,settings")
                                     TextField(
                                       value,
                                       onValueChange,

@@ -413,7 +413,7 @@ class PlayerActivity :
     // Extract fileName early so it's available when video loads
     fileName = getFileName(intent)
     if (fileName.isBlank()) {
-      fileName = intent.data?.lastPathSegment ?: "Unknown Video"
+      fileName = intent.data?.lastPathSegment ?: "未知视频"
     }
     mediaIdentifier = getMediaIdentifier(intent, fileName)
 
@@ -441,13 +441,14 @@ class PlayerActivity :
       return
     }
 
-    val originalConfiguration = newBase.resources.configuration
+    val localizedContext = live.alist.mpv.gp.utils.locale.AppLocale.wrap(newBase)
+    val originalConfiguration = localizedContext.resources.configuration
     val contextToUse =
       if (originalConfiguration.fontScale == 1f) {
-        newBase
+        localizedContext
       } else {
         val updatedConfiguration = Configuration(originalConfiguration).apply { fontScale = 1f }
-        val configurationContext = newBase.createConfigurationContext(updatedConfiguration)
+        val configurationContext = localizedContext.createConfigurationContext(updatedConfiguration)
         val configurationDisplayMetrics = configurationContext.resources.displayMetrics
         configurationDisplayMetrics.scaledDensity = updatedConfiguration.fontScale * configurationDisplayMetrics.density
         configurationContext
@@ -1388,7 +1389,7 @@ class PlayerActivity :
     }
 
     // For file:// and content:// URIs - preserve # characters as they're part of the filename
-    val lastSegment = uri.lastPathSegment?.substringAfterLast("/") ?: uri.path ?: "Unknown Video"
+    val lastSegment = uri.lastPathSegment?.substringAfterLast("/") ?: uri.path ?: "未知视频"
     
     // For local files, only decode URL encoding but preserve # characters
     return try {
@@ -1747,7 +1748,7 @@ class PlayerActivity :
       fileName = getFileName(intent)
       // Ensure fileName is not blank - use a fallback if necessary
       if (fileName.isBlank()) {
-        fileName = intent.data?.lastPathSegment ?: "Unknown Video"
+        fileName = intent.data?.lastPathSegment ?: "未知视频"
       }
       mediaIdentifier = getMediaIdentifier(intent, fileName)
     } else if (mediaIdentifier.isBlank()) {
@@ -2446,7 +2447,7 @@ class PlayerActivity :
     // Extract the new fileName before loading the file
     fileName = getFileName(intent)
     if (fileName.isBlank()) {
-      fileName = intent.data?.lastPathSegment ?: "Unknown Video"
+      fileName = intent.data?.lastPathSegment ?: "未知视频"
     }
     mediaIdentifier = getMediaIdentifier(intent, fileName)
 
@@ -2797,12 +2798,12 @@ class PlayerActivity :
   fun toggleRealtimeSubtitles() {
     if (liveSubtitleController.isRunning) {
       liveSubtitleController.stop()
-      Toast.makeText(this, "Realtime subtitles stopped", Toast.LENGTH_SHORT).show()
+      Toast.makeText(this, "实时字幕已停止", Toast.LENGTH_SHORT).show()
       return
     }
     val uri = playlist.getOrNull(playlistIndex)
     if (uri == null) {
-      Toast.makeText(this, "No media playing", Toast.LENGTH_SHORT).show()
+      Toast.makeText(this, "没有正在播放的媒体", Toast.LENGTH_SHORT).show()
       return
     }
     val online = if (subtitlesPreferences.asrMode.get() == SubtitlesPreferences.AsrMode.Online) {
@@ -2816,7 +2817,7 @@ class PlayerActivity :
       null
     }
     if (subtitlesPreferences.asrMode.get() == SubtitlesPreferences.AsrMode.Online && online == null) {
-      Toast.makeText(this, "Configure online ASR first", Toast.LENGTH_SHORT).show()
+      Toast.makeText(this, "请先配置在线 ASR", Toast.LENGTH_SHORT).show()
       return
     }
 
@@ -2839,7 +2840,7 @@ class PlayerActivity :
       onlineConfig = online,
       windowSeconds = subtitlesPreferences.realtimeSubtitleWindowSeconds.get(),
     )
-    Toast.makeText(this, "Realtime subtitles started", Toast.LENGTH_SHORT).show()
+    Toast.makeText(this, "实时字幕已开始", Toast.LENGTH_SHORT).show()
   }
 
   private fun releaseMediaSession() {

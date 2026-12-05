@@ -1,5 +1,6 @@
 package live.alist.mpv.gp
 
+import android.content.Context
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -65,6 +66,10 @@ class MainActivity : ComponentActivity() {
     ActivityResultContracts.StartIntentSenderForResult()
   ) { result ->
     PermissionUtils.handleMediaAccessResult(result.resultCode)
+  }
+
+  override fun attachBaseContext(newBase: Context) {
+    super.attachBaseContext(live.alist.mpv.gp.utils.locale.AppLocale.wrap(newBase))
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {

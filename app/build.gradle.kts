@@ -11,17 +11,19 @@ plugins {
 
 android {
   namespace = "live.alist.mpv.gp"
-  compileSdk = 36
+  compileSdk = 37
 
   defaultConfig {
     applicationId = "com.viceren.tplayer"
-    minSdk = 26
-    targetSdk = 36
+    // 仅适配 Android 15/16/17（API 35/36/37）
+    minSdk = 35
+    targetSdk = 37
     versionCode = 129
     versionName = "1.2.9"
 
+    // Android 15+ 原生支持矢量图，无需 AppCompat 兼容方案
     vectorDrawables {
-      useSupportLibrary = true
+      useSupportLibrary = false
     }
 
     buildConfigField("String", "GIT_SHA", "\"${getCommitSha()}\"")
@@ -114,7 +116,8 @@ android {
       excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
     }
     jniLibs {
-      useLegacyPackaging = true
+      // 原生库不压缩、安装时不释放，直接 mmap 加载，降低安装体积并加快启动
+      useLegacyPackaging = false
     }
   }
 
@@ -192,8 +195,7 @@ dependencies {
 
   implementation(libs.accompanist.permissions)
   implementation("androidx.mediarouter:mediarouter:1.6.0")
-implementation("androidx.media:media:1.6.0")
-implementation("androidx.media2:media2-session:1.2.1")
+  // 媒体会话由 libs.mediasession 提供
 
   // 字幕翻译：ML Kit 离线翻译（59 种语言，需按需下载语言包）
   implementation("com.google.mlkit:translate:17.0.3")

@@ -74,7 +74,7 @@ fun OnlineSubtitleSearchSheet(
     
     // Online Search Results section
     if (searchResults.isNotEmpty() || isSearching) {
-        list.add(OnlineSubtitleItem.Header("Online Results (${searchResults.size})"))
+        list.add(OnlineSubtitleItem.Header("在线结果（${searchResults.size}）"))
         if (isOnlineSectionExpanded) {
             list.addAll(searchResults.map { OnlineSubtitleItem.OnlineTrack(it) })
         }
@@ -82,7 +82,7 @@ fun OnlineSubtitleSearchSheet(
 
     // Xunlei Search Results section
     if (xunleiResults.isNotEmpty()) {
-        list.add(OnlineSubtitleItem.Header("Xunlei Results (${xunleiResults.size})"))
+        list.add(OnlineSubtitleItem.Header("迅雷结果（${xunleiResults.size}）"))
         if (isXunleiSectionExpanded) {
             list.addAll(xunleiResults.map { OnlineSubtitleItem.XunleiTrack(it) })
         }
@@ -262,7 +262,7 @@ fun OnlineSubtitleSearchSheet(
         FilterChip(
           selected = allSelected,
           onClick = onSelectAllProviders,
-          label = { Text("All", style = MaterialTheme.typography.labelLarge) }
+          label = { Text("全部", style = MaterialTheme.typography.labelLarge) }
         )
         FilterChip(
           selected = selectedProviders.contains(SubtitleProvider.WYZIE),
@@ -300,8 +300,8 @@ fun OnlineSubtitleSearchSheet(
             )
         }
         is OnlineSubtitleItem.Header -> {
-            val isOnlineHeader = item.title.startsWith("Online Results")
-            val isXunleiHeader = item.title.startsWith("Xunlei Results")
+            val isOnlineHeader = item.title.startsWith("在线结果")
+            val isXunleiHeader = item.title.startsWith("迅雷结果")
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -507,7 +507,7 @@ fun SeriesDetailsSection(
                       shape = RoundedCornerShape(8.dp)
                   ) {
                       Text(
-                          text = selectedSeason?.let { "S${it.season_number}" } ?: "Season",
+                          text = selectedSeason?.let { "S${it.season_number}" } ?: "季",
                           style = MaterialTheme.typography.labelLarge,
                           fontWeight = FontWeight.Bold,
                           maxLines = 1
@@ -525,7 +525,7 @@ fun SeriesDetailsSection(
                           DropdownMenuItem(
                               text = { 
                                 Text(
-                                  "Season ${season.season_number}",
+                                  "第 ${season.season_number} 季",
                                   style = MaterialTheme.typography.bodyLarge
                                 ) 
                               },
@@ -557,7 +557,7 @@ fun SeriesDetailsSection(
                           Spacer(Modifier.width(6.dp))
                       }
                       Text(
-                          text = selectedEpisode?.let { "E${it.episode_number}" } ?: "Ep",
+                          text = selectedEpisode?.let { "E${it.episode_number}" } ?: "集",
                           style = MaterialTheme.typography.labelLarge,
                           fontWeight = FontWeight.Bold,
                           maxLines = 1
@@ -576,7 +576,7 @@ fun SeriesDetailsSection(
                               text = { 
                                 Column(modifier = Modifier.padding(vertical = 4.dp)) {
                                   Text(
-                                    "Ep ${episode.episode_number}", 
+                                    "第 ${episode.episode_number} 集", 
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Bold
                                   )

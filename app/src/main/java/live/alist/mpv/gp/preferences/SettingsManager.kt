@@ -52,6 +52,7 @@ class SettingsManager(
     private val SENSITIVE_KEYS = setOf(
       // API Keys
       "opensubtitles_api_key",
+      "wyzie_api_key",
       "opensubtitles_user_agent",
       "subdl_api_key",
       "ai_openai_api_key",

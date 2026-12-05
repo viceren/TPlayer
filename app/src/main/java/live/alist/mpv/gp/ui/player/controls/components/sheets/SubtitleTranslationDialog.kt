@@ -173,7 +173,7 @@ fun SubtitleTranslationDialog(
                     onSubtitleReady(uri)
                     onDismissRequest()
                   },
-                  onFailure = { errorMsg = it.message ?: "Translation failed" },
+                  onFailure = { errorMsg = it.message ?: "翻译失败" },
                 )
               }
             },

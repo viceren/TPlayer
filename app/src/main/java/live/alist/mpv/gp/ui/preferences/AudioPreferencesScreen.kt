@@ -82,33 +82,18 @@ object AudioPreferencesScreen : Screen {
           item {
             PreferenceCard {
               val preferredLanguages by preferences.preferredLanguages.collectAsState()
-              TextFieldPreference(
-                value = preferredLanguages,
+              val preferredLanguageCode = LanguageOptions.sanitize(preferredLanguages)
+              ListPreference(
+                value = preferredLanguageCode,
                 onValueChange = { preferences.preferredLanguages.set(it) },
-                textToValue = { it },
+                values = LanguageOptions.CODES,
+                valueToText = { AnnotatedString(LanguageOptions.label(it)) },
                 title = { Text(stringResource(R.string.pref_preferred_languages)) },
                 summary = {
-                    if (preferredLanguages.isNotBlank()) {
-                      Text(
-                        preferredLanguages,
-                        color = MaterialTheme.colorScheme.outline,
-                      )
-                    } else {
-                      Text(
-                        stringResource(R.string.not_set_video_default),
-                        color = MaterialTheme.colorScheme.outline,
-                      )
-                    }
-                  },
-                textField = { value, onValueChange, _ ->
-                  Column {
-                    Text(stringResource(R.string.pref_audio_preferred_language))
-                    TextField(
-                      value,
-                      onValueChange,
-                      modifier = Modifier.fillMaxWidth(),
-                    )
-                  }
+                  Text(
+                    LanguageOptions.label(preferredLanguageCode),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
                 },
               )
               
