@@ -173,6 +173,10 @@ class LibavAudioExtractor(private val context: Context?) {
             }
             pfd = fd
             "/proc/self/fd/${fd.fd}"
+        } else if (uri.scheme == "file") {
+            // ffmpeg 的 file 协议不会解码 %XX，必须传解码后的真实路径，
+            // 否则中文/韩文等文件名会变成 "%E6%82%9F..." 而找不到文件
+            uri.path ?: uri.toString()
         } else {
             uri.toString()
         }
