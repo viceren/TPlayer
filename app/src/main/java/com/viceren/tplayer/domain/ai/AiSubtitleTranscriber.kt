@@ -239,7 +239,9 @@ class AiSubtitleTranscriber(
         var extractor: LibavAudioExtractor? = null
         try {
             if (!LibavAudioExtractor.isAvailable()) {
-                return@withContext Result.failure(IllegalStateException("libavaudioext not available"))
+                return@withContext Result.failure(
+                    IllegalStateException(LibavAudioExtractor.unavailableMessage())
+                )
             }
             val model = AiSubtitleModels.byId(modelId)
             // 在线识别不需要本地模型

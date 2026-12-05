@@ -28,31 +28,54 @@ class LibavAudioExtractor(private val context: Context?) {
         @Volatile
         private var available: Boolean? = null
 
+        /** 最近一次不可用的具体原因（原生错误原文），供界面展示排查 */
+        @Volatile
+        private var unavailableReason: String? = null
+
+        /** 不可用时返回带原因的完整提示，便于用户/日志定位 */
+        fun unavailableMessage(): String =
+            "libavaudioext not available" + (unavailableReason?.let { ": $it" } ?: "")
+
         /**
          * 预加载 ffmpeg 依赖库。
          *
          * APK 使用 useLegacyPackaging = false，.so 只存在于 APK 内部、不释放到 lib 目录，
          * 而 libavaudioext.so 内部是用 dlopen("libavformat.so") 按裸名查找的，
          * 裸名不会搜索 APK，必须先 System.loadLibrary 载入，dlopen 才会复用已加载实例。
+         *
+         * @return 全部成功返回 null，否则返回失败摘要
          */
-        private fun preloadFfmpeg() {
+        private fun preloadFfmpeg(): String? {
+            val failures = mutableListOf<String>()
             listOf("avutil", "swresample", "swscale", "avcodec", "avformat").forEach { name ->
                 runCatching { System.loadLibrary(name) }
-                    .onFailure { Log.w(TAG, "preload lib$name failed: ${it.message}") }
+                    .onFailure {
+                        Log.w(TAG, "preload lib$name failed: ${it.message}")
+                        failures.add("lib$name: ${it.message}")
+                    }
             }
+            return failures.takeIf { it.isNotEmpty() }?.joinToString("; ")
         }
 
         /** 原生库是否可用（加载失败或 probe 失败返回 false） */
         fun isAvailable(): Boolean {
             available?.let { return it }
+            var reason: String? = null
             val result = try {
-                preloadFfmpeg()
+                reason = preloadFfmpeg()
                 System.loadLibrary("avaudioext")
-                LibavAudioExtractor(null).nativeProbe() == 1
+                if (LibavAudioExtractor(null).nativeProbe() == 1) {
+                    true
+                } else {
+                    reason = reason ?: "nativeProbe 返回 0（ffmpeg 库 dlopen 失败）"
+                    false
+                }
             } catch (t: Throwable) {
-                Log.w(TAG, "libavaudioext unavailable: ${t.message}")
+                reason = "${t.javaClass.simpleName}: ${t.message}"
+                Log.w(TAG, "libavaudioext unavailable: $reason")
                 false
             }
+            unavailableReason = if (result) null else reason
             available = result
             return result
         }
