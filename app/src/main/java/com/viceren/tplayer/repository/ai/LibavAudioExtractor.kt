@@ -159,24 +159,29 @@ class LibavAudioExtractor(private val context: Context?) {
         lastOpenError = null
         // close() 会自增计数；必须记录关闭之后的代际，否则 closeCount != 0 恒成立
         val openGeneration = closeCount
-        val path = if (uri.scheme == "content") {
-            val resolver = context?.contentResolver
+        // content:// 和 file:// 统一转成文件描述符路径：
+        // ffmpeg 的 file 协议不会解码 %XX，直接传中文/特殊字符路径也容易受编码影响，
+        // 而 /proc/self/fd/N 是纯 ASCII 且指向真实文件，与文件名、编码完全无关。
+        val path = if (uri.scheme == "content" || uri.scheme == "file") {
             val fd = try {
-                resolver?.openFileDescriptor(uri, "r")
+                if (uri.scheme == "content") {
+                    context?.contentResolver?.openFileDescriptor(uri, "r")
+                } else {
+                    uri.path?.let {
+                        ParcelFileDescriptor.open(File(it), ParcelFileDescriptor.MODE_READ_ONLY)
+                    }
+                }
             } catch (t: Throwable) {
+                Log.w(TAG, "open: cannot open fd for $uri: ${t.message}")
                 null
             }
             if (fd == null) {
-                lastOpenError = "无法打开 content fd: $uri"
-                Log.w(TAG, "open: cannot open content fd for $uri")
+                lastOpenError = "无法打开文件描述符: $uri"
+                Log.w(TAG, "open: cannot open fd for $uri")
                 return false
             }
             pfd = fd
             "/proc/self/fd/${fd.fd}"
-        } else if (uri.scheme == "file") {
-            // ffmpeg 的 file 协议不会解码 %XX，必须传解码后的真实路径，
-            // 否则中文/韩文等文件名会变成 "%E6%82%9F..." 而找不到文件
-            uri.path ?: uri.toString()
         } else {
             uri.toString()
         }
