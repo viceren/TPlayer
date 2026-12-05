@@ -55,6 +55,9 @@ class AiSubtitleService : Service() {
         private const val CHANNEL_ID = "ai_subtitles_channel"
         private const val NOTI_ID = 20261026
 
+        /** 单次翻译请求最多合并的字幕条数，用于摊薄大模型调用的固定开销 */
+        private const val MAX_TRANSLATE_CUES = 16
+
         /** 服务运行状态（供界面观察） */
         data class State(
             val running: Boolean = false,
@@ -257,19 +260,29 @@ class AiSubtitleService : Service() {
             val translationJob = translationChannel?.let { channel ->
                 launch(Dispatchers.Default) {
                     for (batch in channel) {
+                        // 短句单独翻译时，模型调用的固定开销（prompt 处理、KV 检查）占比过高，
+                        // 跟不上播放。译文队列有积压时合并多批一起翻译，翻译速度才能明显快于播放，
+                        // 做到“提前翻译完”。
+                        val merged = batch.cues.toMutableList()
+                        var lastFraction = batch.fraction
+                        while (merged.size < MAX_TRANSLATE_CUES) {
+                            val next = channel.tryReceive().getOrNull() ?: break
+                            merged += next.cues
+                            lastFraction = next.fraction
+                        }
                         val translated = translationManager.translateCues(
-                            cues = batch.cues,
+                            cues = merged,
                             targetLang = targetLang,
                             engine = engine,
                             sourceLang = sourceLang,
                             context = batch.context,
-                        ).getOrDefault(batch.cues)
+                        ).getOrDefault(merged)
                         allTranslated.addAll(translated)
                         runCatching {
                             appendSrt(partialTranslated, translated, writtenTranslated)
                             writtenTranslated += translated.size
                             // 双语轨：原文与译文合并成一条字幕，供播放器边生成边显示
-                            val combined = batch.cues.mapIndexed { index, cue ->
+                            val combined = merged.mapIndexed { index, cue ->
                                 val translatedText = translated.getOrNull(index)?.text.orEmpty()
                                 val text = when {
                                     translatedText.isBlank() -> cue.text
@@ -281,11 +294,11 @@ class AiSubtitleService : Service() {
                             appendSrt(partialCombined, combined, writtenCombined)
                             writtenCombined += combined.size
                         }
-                        val overall = 0.5f * _state.value.originalProgress + 0.5f * batch.fraction
+                        val overall = 0.5f * _state.value.originalProgress + 0.5f * lastFraction
                         _state.value = _state.value.copy(
                             translatedFile = partialTranslated,
                             combinedFile = partialCombined,
-                            translationProgress = batch.fraction,
+                            translationProgress = lastFraction,
                         )
                         updateEta(overall)
                     }
