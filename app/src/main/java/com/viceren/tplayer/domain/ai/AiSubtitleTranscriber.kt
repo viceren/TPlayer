@@ -10,6 +10,7 @@ import com.k2fsa.sherpa.onnx.HomophoneReplacerConfig
 import com.k2fsa.sherpa.onnx.OfflineDolphinModelConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
 import com.k2fsa.sherpa.onnx.OfflineParaformerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
@@ -407,6 +408,13 @@ class AiSubtitleTranscriber(
                 "", numThreads, false, "cpu",
                 if (model.id.startsWith("nemo-")) "nemo_transducer" else "transducer",
                 tokensPath, "", ""
+            )
+            // NeMo 编码器-解码器 CTC：单文件 model.onnx，对应离线 nemo_ctc 模型
+            AiSubtitleModelType.NEMO_CTC -> OfflineModelConfig(
+                null, null, null, null, null,
+                OfflineNemoEncDecCtcModelConfig(findModelFile(dir, "model")),
+                null, null, null, null, null, null, null, null, null, null, null,
+                "", numThreads, false, "cpu", "nemo_ctc", tokensPath, "", ""
             )
             AiSubtitleModelType.MOONSHINE -> OfflineModelConfig(
                 null, null, null, null,

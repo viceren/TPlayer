@@ -7,7 +7,9 @@ package com.viceren.tplayer.domain.ai
  * 下载源：ModelScope（魔塔社区，优先）→ hf-mirror → HuggingFace；无魔塔仓库的模型仅走 HF。
  */
 enum class AiSubtitleModelType {
-    SENSE_VOICE, DOLPHIN, PARAFORMER, TRANSDUCER, MOONSHINE, WHISPER
+    SENSE_VOICE, DOLPHIN, PARAFORMER, TRANSDUCER, MOONSHINE, WHISPER,
+    // NeMo 编码器-解码器 CTC（单文件 model.onnx），如 Parakeet TDT-CTC
+    NEMO_CTC
 }
 
 data class AiSubtitleModel(
@@ -198,6 +200,19 @@ object AiSubtitleModels {
                 AiSubtitleModel.ModelFile("joiner.int8.onnx", 5000000, "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"),
                 AiSubtitleModel.ModelFile("decoder.int8.onnx", 10000000, "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"),
                 AiSubtitleModel.ModelFile("encoder.int8.onnx", 550000000, "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8")
+            )
+        ),
+        AiSubtitleModel(
+            id = "nemo-parakeet-tdt-ctc-0.6b-ja",
+            displayName = "Parakeet TDT-CTC 0.6B（NVIDIA · CC-BY-4.0）",
+            hint = "NVIDIA 日语旗舰 · TDT-CTC 混合架构单文件模型，日语精度高、体积大（建议 Wi-Fi）",
+            dir = "sherpa_models/nemo-parakeet-tdt-ctc-0.6b-ja",
+            type = AiSubtitleModelType.NEMO_CTC,
+            approxSizeMB = 626,
+            languages = "日语",
+            files = listOf(
+                AiSubtitleModel.ModelFile("model.int8.onnx", 650000000, "csukuangfj/sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8"),
+                AiSubtitleModel.ModelFile("tokens.txt", 20000, "csukuangfj/sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8")
             )
         )
     )
