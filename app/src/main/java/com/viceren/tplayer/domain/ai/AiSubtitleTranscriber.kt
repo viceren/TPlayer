@@ -251,8 +251,13 @@ class AiSubtitleTranscriber(
             val ex = LibavAudioExtractor(context)
             extractor = ex
             if (!ex.open(videoUri, networkHeaders(videoUri))) {
+                val reason = ex.lastOpenError
                 ex.close()
-                return@withContext Result.failure(IllegalStateException("Failed to open media for audio extraction"))
+                return@withContext Result.failure(
+                    IllegalStateException(
+                        "Failed to open media for audio extraction" + (reason?.let { ": $it" } ?: "")
+                    )
+                )
             }
             val tracks = ex.tracks()
             // 与原版一致：优先在音频轨中选择时长最长的一条

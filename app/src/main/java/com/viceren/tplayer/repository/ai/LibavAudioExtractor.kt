@@ -9,6 +9,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import java.io.File
 
 /**
  * libav 音频提取器（JNI）。
@@ -147,9 +148,15 @@ class LibavAudioExtractor(private val context: Context?) {
         }
     }
 
+    /** 最近一次打开失败的原因（含实际传给原生的路径），供界面展示 */
+    @Volatile
+    var lastOpenError: String? = null
+        private set
+
     /** 打开媒体。content:// 走 ParcelFileDescriptor 转发 fd 路径；file:// 直接用路径 */
     fun open(uri: Uri, headers: Array<String>? = null): Boolean {
         close()
+        lastOpenError = null
         // close() 会自增计数；必须记录关闭之后的代际，否则 closeCount != 0 恒成立
         val openGeneration = closeCount
         val path = if (uri.scheme == "content") {
@@ -160,6 +167,7 @@ class LibavAudioExtractor(private val context: Context?) {
                 null
             }
             if (fd == null) {
+                lastOpenError = "无法打开 content fd: $uri"
                 Log.w(TAG, "open: cannot open content fd for $uri")
                 return false
             }
@@ -167,6 +175,14 @@ class LibavAudioExtractor(private val context: Context?) {
             "/proc/self/fd/${fd.fd}"
         } else {
             uri.toString()
+        }
+        val probeFile = File(path)
+        if (path.startsWith("/proc/self/fd/") && !probeFile.canRead()) {
+            lastOpenError = "fd 不可读: $path"
+            Log.w(TAG, "open: fd not readable: $path")
+            try { pfd?.close() } catch (_: Throwable) {}
+            pfd = null
+            return false
         }
 
         val h = try {
@@ -176,6 +192,7 @@ class LibavAudioExtractor(private val context: Context?) {
             0L
         }
         if (h == 0L) {
+            lastOpenError = "原生打开失败: $path"
             Log.w(TAG, "libav open failed: $path")
             try { pfd?.close() } catch (_: Throwable) {}
             pfd = null
