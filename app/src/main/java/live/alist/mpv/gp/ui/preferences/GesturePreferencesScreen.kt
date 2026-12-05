@@ -15,6 +15,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -44,6 +45,7 @@ import kotlinx.serialization.Serializable
 import me.zhanghai.compose.preference.FooterPreference
 import me.zhanghai.compose.preference.ListPreference
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
+import me.zhanghai.compose.preference.SliderPreference
 import me.zhanghai.compose.preference.SwitchPreference
 import org.koin.compose.koinInject
 
@@ -391,7 +393,110 @@ object GesturePreferencesScreen : Screen {
             }
           }
 
-          // View Section removed - "Tap thumbnail to select" moved to Appearance Preferences
+          // Gesture Details Section
+          item {
+            PreferenceSectionHeader(title = stringResource(R.string.pref_gesture_details_category))
+          }
+
+          item {
+            val verticalSliderWidth by preferences.verticalSliderWidth.collectAsState()
+            val showSeekTime by preferences.showSeekTime.collectAsState()
+            val doubleTapLeftAreaAction by preferences.doubleTapLeftAreaAction.collectAsState()
+            val doubleTapRightAreaAction by preferences.doubleTapRightAreaAction.collectAsState()
+            val swipeToDismissEnabled by preferences.swipeToDismissEnabled.collectAsState()
+            val pinchToZoomEnabled by preferences.pinchToZoomEnabled.collectAsState()
+
+            PreferenceCard {
+              SliderPreference(
+                value = verticalSliderWidth.toFloat(),
+                onValueChange = { preferences.verticalSliderWidth.set(it.toInt()) },
+                title = { Text(stringResource(R.string.pref_gesture_vertical_slider_width_title)) },
+                valueRange = 20f..120f,
+                summary = {
+                  Text(
+                    "${verticalSliderWidth}dp",
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                onSliderValueChange = { preferences.verticalSliderWidth.set(it.toInt()) },
+                sliderValue = verticalSliderWidth.toFloat(),
+              )
+
+              PreferenceDivider()
+
+              SwitchPreference(
+                value = showSeekTime,
+                onValueChange = { preferences.showSeekTime.set(it) },
+                title = { Text(stringResource(R.string.pref_gesture_show_seek_time_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_gesture_show_seek_time_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              ListPreference(
+                value = doubleTapLeftAreaAction,
+                onValueChange = { v: SingleActionGesture -> preferences.doubleTapLeftAreaAction.set(v) },
+                values = SingleActionGesture.entries,
+                valueToText = { AnnotatedString(context.getString(it.titleRes)) },
+                title = { Text(stringResource(R.string.pref_gesture_double_tap_left_title)) },
+                summary = {
+                  Text(
+                    stringResource(doubleTapLeftAreaAction.titleRes),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              ListPreference(
+                value = doubleTapRightAreaAction,
+                onValueChange = { v: SingleActionGesture -> preferences.doubleTapRightAreaAction.set(v) },
+                values = SingleActionGesture.entries,
+                valueToText = { AnnotatedString(context.getString(it.titleRes)) },
+                title = { Text(stringResource(R.string.pref_gesture_double_tap_right_title)) },
+                summary = {
+                  Text(
+                    stringResource(doubleTapRightAreaAction.titleRes),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              SwitchPreference(
+                value = swipeToDismissEnabled,
+                onValueChange = { preferences.swipeToDismissEnabled.set(it) },
+                title = { Text(stringResource(R.string.pref_gesture_swipe_to_dismiss_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_gesture_swipe_to_dismiss_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              SwitchPreference(
+                value = pinchToZoomEnabled,
+                onValueChange = { preferences.pinchToZoomEnabled.set(it) },
+                title = { Text(stringResource(R.string.pref_gesture_pinch_to_zoom_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_gesture_pinch_to_zoom_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+            }
+          }
         }
       }
     }

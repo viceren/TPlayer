@@ -50,6 +50,19 @@ class BrowserPreferences(
 
   // Watched threshold preference (percentage 1-100)
   val watchedThreshold = preferenceStore.getInt("watched_threshold", 95)
+
+  // Folder filtering preferences (P0 - NeoPlayer feature parity)
+  val includeHiddenFolders = preferenceStore.getBoolean("include_hidden_folders", false)
+  val includeNoMediaFolders = preferenceStore.getBoolean("include_nomedia_folders", false)
+  val useWhitelist = preferenceStore.getBoolean("use_whitelist", false)
+  val scanMinDurationSeconds = preferenceStore.getInt("scan_min_duration_seconds", 0)
+  val scanMinSizeBytes = preferenceStore.getLong("scan_min_size_bytes", 0L)
+
+  // Home Tab / Navigation preferences (P0)
+  val showHomeTab = preferenceStore.getBoolean("show_home_tab", true)
+  val defaultTab = preferenceStore.getInt("default_tab", 0) // 0 = Home, 1 = Browser, 2 = Search, 3 = Settings
+  val bottomNavOrder = preferenceStore.getString("bottom_nav_order", "home,browser,search,settings")
+  val bottomNavIconOnly = preferenceStore.getBoolean("bottom_nav_icon_only", false)
 }
 
 /**

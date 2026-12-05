@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import live.alist.mpv.gp.preferences.PlayerButton
@@ -36,6 +37,7 @@ import live.alist.mpv.gp.ui.player.PlayerViewModel
 import live.alist.mpv.gp.ui.player.Sheets
 import live.alist.mpv.gp.ui.player.VideoAspect
 import live.alist.mpv.gp.ui.player.controls.components.ControlsButton
+import live.alist.mpv.gp.ui.player.controls.rememberPlayerUiStyle
 import live.alist.mpv.gp.ui.theme.controlColor
 import live.alist.mpv.gp.ui.theme.spacing
 import dev.vivvvek.seeker.Segment
@@ -50,6 +52,7 @@ fun TopLeftPlayerControlsLandscape(
 ) {
   val playlistModeEnabled = viewModel.hasPlaylistSupport()
   val clickEvent = LocalPlayerButtonsClickEvent.current
+  val uiStyle = rememberPlayerUiStyle()
 
   Row(
     modifier = Modifier.width(IntrinsicSize.Max),
@@ -60,7 +63,7 @@ fun TopLeftPlayerControlsLandscape(
       icon = Icons.AutoMirrored.Default.ArrowBack,
       onClick = onBackPress,
       color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
-      modifier = Modifier.size(45.dp),
+      modifier = Modifier.size(uiStyle.scaled(45.dp)),
     )
 
     val titleInteractionSource = remember { MutableInteractionSource() }
@@ -68,7 +71,7 @@ fun TopLeftPlayerControlsLandscape(
     Box(
       modifier =
         Modifier
-          .height(45.dp)
+          .height(uiStyle.scaled(45.dp))
           .clip(RoundedCornerShape(50))
           .clickable(
             enabled = playlistModeEnabled,
@@ -133,8 +136,8 @@ fun TopLeftPlayerControlsLandscape(
             text = mediaTitle ?: "",
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
-            fontFamily = FontFamily.Monospace,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
             color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f, fill = false),
           )
@@ -162,6 +165,7 @@ fun TopRightPlayerControlsLandscape(
   viewModel: PlayerViewModel,
   activity: PlayerActivity,
 ) {
+  val uiStyle = rememberPlayerUiStyle()
   Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
@@ -208,6 +212,7 @@ fun BottomRightPlayerControlsLandscape(
   viewModel: PlayerViewModel,
   activity: PlayerActivity,
 ) {
+  val uiStyle = rememberPlayerUiStyle()
   Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
@@ -230,7 +235,7 @@ fun BottomRightPlayerControlsLandscape(
         onOpenPanel = onOpenPanel,
         viewModel = viewModel,
         activity = activity,
-        buttonSize = 45.dp,
+        buttonSize = uiStyle.scaled(45.dp),
       )
     }
   }
@@ -254,6 +259,7 @@ fun BottomLeftPlayerControlsLandscape(
   viewModel: PlayerViewModel,
   activity: PlayerActivity,
 ) {
+  val uiStyle = rememberPlayerUiStyle()
   Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
@@ -276,7 +282,7 @@ fun BottomLeftPlayerControlsLandscape(
         onOpenPanel = onOpenPanel,
         viewModel = viewModel,
         activity = activity,
-        buttonSize = 45.dp,
+        buttonSize = uiStyle.scaled(45.dp),
       )
     }
   }

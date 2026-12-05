@@ -22,6 +22,14 @@
 -dontobfuscate
 -keep,allowoptimization class is.xyz.mpv.** { public protected *; }
 -keep,allowoptimization class net.mediaarea.mediainfo.lib.** { public protected *; }
+
+# sherpa-onnx JNI 直接按字段名读取配置对象，并通过构造器创建识别结果；
+# R8 即使不混淆也可能裁剪“仅被 native 访问”的字段，必须完整保留。
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-keep class live.alist.mpv.repository.ai.** { *; }
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
 -dontwarn org.xmlpull.v1.**
 -dontnote org.xmlpull.v1.**
 -dontwarn org.slf4j.impl.StaticLoggerBinder

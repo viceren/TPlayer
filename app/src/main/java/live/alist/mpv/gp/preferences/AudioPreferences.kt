@@ -15,6 +15,10 @@ class AudioPreferences(
   val volumeBoostCap = preferenceStore.getInt("audio_volume_boost_cap", 30)
   val automaticBackgroundPlayback = preferenceStore.getBoolean("automatic_background_playback", false)
   val volumeNormalization = preferenceStore.getBoolean("audio_volume_normalization", false)
+
+  // Auto-load external audio tracks (P0)
+  val autoloadMatchingAudio = preferenceStore.getBoolean("audio_autoload_enabled", true)
+  val autoloadAllAudioInDirectory = preferenceStore.getBoolean("audio_autoload_all_in_directory", false)
 }
 
 enum class AudioChannels(

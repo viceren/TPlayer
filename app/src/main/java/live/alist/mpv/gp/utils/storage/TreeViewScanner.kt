@@ -61,9 +61,10 @@ object TreeViewScanner {
      */
     suspend fun getFoldersInDirectory(
         context: Context,
-        parentPath: String
+        parentPath: String,
+        filterConfig: FileFilterUtils.FilterConfig = FileFilterUtils.FilterConfig.DEFAULT
     ): List<FolderData> = withContext(Dispatchers.IO) {
-        val allFolders = getOrBuildTreeViewData(context)
+        val allFolders = getOrBuildTreeViewData(context, filterConfig)
         
         // Filter for direct children only
         allFolders.values.filter { folder ->
@@ -78,9 +79,10 @@ object TreeViewScanner {
      */
     suspend fun getFolderDataRecursive(
         context: Context,
-        folderPath: String
+        folderPath: String,
+        filterConfig: FileFilterUtils.FilterConfig = FileFilterUtils.FilterConfig.DEFAULT
     ): FolderData? = withContext(Dispatchers.IO) {
-        val allFolders = getOrBuildTreeViewData(context)
+        val allFolders = getOrBuildTreeViewData(context, filterConfig)
         
         // First try exact match
         allFolders[folderPath]?.let { return@withContext it }
@@ -132,23 +134,28 @@ object TreeViewScanner {
      * Get or build tree view data with smart caching
      */
     private suspend fun getOrBuildTreeViewData(
-        context: Context
+        context: Context,
+        filterConfig: FileFilterUtils.FilterConfig = FileFilterUtils.FilterConfig.DEFAULT
     ): Map<String, FolderData> = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         
-        // Return cached data if still valid
-        cachedTreeViewData?.let { cached ->
-            if (now - cacheTimestamp < CACHE_TTL_MS) {
-                return@withContext cached
+        // Return cached data if still valid (only for default config)
+        if (filterConfig == FileFilterUtils.FilterConfig.DEFAULT) {
+            cachedTreeViewData?.let { cached ->
+                if (now - cacheTimestamp < CACHE_TTL_MS) {
+                    return@withContext cached
+                }
             }
         }
         
         // Build fresh data
-        val data = buildTreeViewData(context)
+        val data = buildTreeViewData(context, filterConfig)
         
-        // Update cache
-        cachedTreeViewData = data
-        cacheTimestamp = now
+        // Update cache (only for default config)
+        if (filterConfig == FileFilterUtils.FilterConfig.DEFAULT) {
+            cachedTreeViewData = data
+            cacheTimestamp = now
+        }
         
         data
     }
@@ -157,15 +164,16 @@ object TreeViewScanner {
      * Build tree view data (no caching)
      */
     private suspend fun buildTreeViewData(
-        context: Context
+        context: Context,
+        filterConfig: FileFilterUtils.FilterConfig = FileFilterUtils.FilterConfig.DEFAULT
     ): Map<String, FolderData> = withContext(Dispatchers.IO) {
         val allFolders = mutableMapOf<String, FolderData>()
         
         // Step 1: Scan MediaStore with recursive counts
-        scanMediaStoreRecursive(context, allFolders)
+        scanMediaStoreRecursive(context, allFolders, filterConfig)
         
         // Step 2: Scan external volumes via filesystem (USB OTG, SD cards)
-        scanExternalVolumes(context, allFolders)
+        scanExternalVolumes(context, allFolders, filterConfig)
         
         // Step 3: Build parent folder hierarchy
         buildParentHierarchy(allFolders)
@@ -178,7 +186,8 @@ object TreeViewScanner {
      */
     private fun scanMediaStoreRecursive(
         context: Context,
-        folders: MutableMap<String, FolderData>
+        folders: MutableMap<String, FolderData>,
+        filterConfig: FileFilterUtils.FilterConfig
     ) {
         val projection = arrayOf(
             MediaStore.Video.Media.DATA,
@@ -214,6 +223,16 @@ object TreeViewScanner {
                     val duration = cursor.getLong(durationColumn)
                     val dateModified = cursor.getLong(dateColumn)
                     
+                    // Apply duration filter
+                    if (FileFilterUtils.shouldSkipVideoByDuration(duration, filterConfig)) {
+                        continue
+                    }
+                    
+                    // Apply size filter
+                    if (filterConfig.scanMinSizeBytes > 0 && size < filterConfig.scanMinSizeBytes) {
+                        continue
+                    }
+                    
                     videosByFolder.getOrPut(folderPath) { mutableListOf() }.add(
                         VideoInfo(size, duration, dateModified)
                     )
@@ -221,6 +240,12 @@ object TreeViewScanner {
                 
                 // Build folder data with recursive counts
                 for ((folderPath, _) in videosByFolder) {
+                    // Skip folder if it should be filtered
+                    val folderFile = File(folderPath)
+                    if (FileFilterUtils.shouldSkipFolder(folderFile, filterConfig)) {
+                        continue
+                    }
+                    
                     var totalCount = 0
                     var totalSize = 0L
                     var totalDuration = 0L
@@ -229,9 +254,22 @@ object TreeViewScanner {
                     
                     // Count all videos in this folder and subdirectories
                     for ((otherPath, videos) in videosByFolder) {
+                        // Skip filtered folders
+                        val otherFile = File(otherPath)
+                        if (FileFilterUtils.shouldSkipFolder(otherFile, filterConfig)) {
+                            continue
+                        }
+                        
                         if (otherPath == folderPath || otherPath.startsWith("$folderPath${File.separator}")) {
                             totalCount += videos.size
                             for (video in videos) {
+                                // Apply filters to each video
+                                if (FileFilterUtils.shouldSkipVideoByDuration(video.duration, filterConfig)) {
+                                    continue
+                                }
+                                if (filterConfig.scanMinSizeBytes > 0 && video.size < filterConfig.scanMinSizeBytes) {
+                                    continue
+                                }
                                 totalSize += video.size
                                 totalDuration += video.duration
                                 if (video.dateModified > lastModified) {
@@ -247,7 +285,7 @@ object TreeViewScanner {
                     if (totalCount > 0) {
                         folders[folderPath] = FolderData(
                             path = folderPath,
-                            name = File(folderPath).name,
+                            name = folderFile.name,
                             videoCount = totalCount,
                             totalSize = totalSize,
                             totalDuration = totalDuration,
@@ -267,7 +305,8 @@ object TreeViewScanner {
      */
     private fun scanExternalVolumes(
         context: Context,
-        folders: MutableMap<String, FolderData>
+        folders: MutableMap<String, FolderData>,
+        filterConfig: FileFilterUtils.FilterConfig
     ) {
         try {
             val externalVolumes = StorageVolumeUtils.getExternalStorageVolumes(context)
@@ -287,7 +326,7 @@ object TreeViewScanner {
                     continue
                 }
                 
-                scanDirectoryRecursive(volumeDir, folders, maxDepth = 20)
+                scanDirectoryRecursive(volumeDir, folders, maxDepth = 20, filterConfig = filterConfig)
             }
         } catch (e: Exception) {
             Log.e(TAG, "External volume scan error", e)
@@ -301,7 +340,8 @@ object TreeViewScanner {
         directory: File,
         folders: MutableMap<String, FolderData>,
         maxDepth: Int,
-        currentDepth: Int = 0
+        currentDepth: Int = 0,
+        filterConfig: FileFilterUtils.FilterConfig = FileFilterUtils.FilterConfig.DEFAULT
     ) {
         if (currentDepth >= maxDepth) return
         if (!directory.exists() || !directory.canRead() || !directory.isDirectory) return
@@ -316,13 +356,17 @@ object TreeViewScanner {
                 try {
                     when {
                         file.isDirectory -> {
-                            if (!FileFilterUtils.shouldSkipFolder(file)) {
+                            if (!FileFilterUtils.shouldSkipFolder(file, filterConfig)) {
                                 subdirectories.add(file)
                             }
                         }
                         file.isFile -> {
                             val extension = file.extension.lowercase(Locale.getDefault())
                             if (FileTypeUtils.VIDEO_EXTENSIONS.contains(extension)) {
+                                // Apply size filter
+                                if (filterConfig.scanMinSizeBytes > 0 && file.length() < filterConfig.scanMinSizeBytes) {
+                                    continue
+                                }
                                 videoFiles.add(file)
                             }
                         }
@@ -363,7 +407,7 @@ object TreeViewScanner {
             
             // Recurse into subdirectories
             for (subdir in subdirectories) {
-                scanDirectoryRecursive(subdir, folders, maxDepth, currentDepth + 1)
+                scanDirectoryRecursive(subdir, folders, maxDepth, currentDepth + 1, filterConfig)
             }
         } catch (e: Exception) {
             Log.w(TAG, "Error scanning: ${directory.absolutePath}", e)

@@ -81,109 +81,144 @@ object AudioPreferencesScreen : Screen {
           
           item {
             PreferenceCard {
-          val preferredLanguages by preferences.preferredLanguages.collectAsState()
-          TextFieldPreference(
-            value = preferredLanguages,
-            onValueChange = { preferences.preferredLanguages.set(it) },
-            textToValue = { it },
-            title = { Text(stringResource(R.string.pref_preferred_languages)) },
-            summary = {
-                if (preferredLanguages.isNotBlank()) {
-                  Text(
-                    preferredLanguages,
-                    color = MaterialTheme.colorScheme.outline,
-                  )
-                } else {
-                  Text(
-                    stringResource(R.string.not_set_video_default),
-                    color = MaterialTheme.colorScheme.outline,
-                  )
-                }
-              },
-            textField = { value, onValueChange, _ ->
-              Column {
-                Text(stringResource(R.string.pref_audio_preferred_language))
-                TextField(
-                  value,
-                  onValueChange,
-                  modifier = Modifier.fillMaxWidth(),
-                )
-              }
-            },
-          )
-          
-          PreferenceDivider()
-          val audioPitchCorrection by preferences.audioPitchCorrection.collectAsState()
-          SwitchPreference(
-            value = audioPitchCorrection,
-            onValueChange = { preferences.audioPitchCorrection.set(it) },
-            title = { Text(stringResource(R.string.pref_audio_pitch_correction_title)) },
-            summary = { 
-              Text(
-                stringResource(R.string.pref_audio_pitch_correction_summary),
-                color = MaterialTheme.colorScheme.outline,
-              ) 
-            },
-          )
-          
-          PreferenceDivider()
-          val volumeNormalization by preferences.volumeNormalization.collectAsState()
-          SwitchPreference(
-            value = volumeNormalization,
-            onValueChange = { preferences.volumeNormalization.set(it) },
-            title = { Text(stringResource(R.string.pref_audio_volume_normalization_title)) },
-            summary = { 
-              Text(
-                stringResource(R.string.pref_audio_volume_normalization_summary),
-                color = MaterialTheme.colorScheme.outline,
-              ) 
-            },
-          )
-          
-          PreferenceDivider()
-          val automaticBackgroundPlayback by preferences.automaticBackgroundPlayback.collectAsState()
-          SwitchPreference(
-            value = automaticBackgroundPlayback,
-            onValueChange = { preferences.automaticBackgroundPlayback.set(it) },
-            title = { Text(stringResource(R.string.background_playback_title)) },
-          )
-          
-          PreferenceDivider()
-          val audioChannel by preferences.audioChannels.collectAsState()
-          ListPreference(
-            value = audioChannel,
-            onValueChange = { preferences.audioChannels.set(it) },
-            values = AudioChannels.entries,
-            valueToText = { AnnotatedString(context.getString(it.title)) },
-            title = { Text(text = stringResource(id = R.string.pref_audio_channels)) },
-            summary = { 
-              Text(
-                text = context.getString(audioChannel.title),
-                color = MaterialTheme.colorScheme.outline,
-              ) 
-            },
-          )
-          
-          PreferenceDivider()
-          val volumeBoostCap by preferences.volumeBoostCap.collectAsState()
-          SliderPreference(
-            value = volumeBoostCap.toFloat(),
-            onValueChange = { preferences.volumeBoostCap.set(it.toInt()) },
-            title = { Text(stringResource(R.string.pref_audio_volume_boost_cap)) },
-            valueRange = 0f..200f,
-            summary = {
-              Text(
-                if (volumeBoostCap == 0) {
-                  stringResource(R.string.generic_disabled)
-                } else {
-                  volumeBoostCap.toString()
+              val preferredLanguages by preferences.preferredLanguages.collectAsState()
+              TextFieldPreference(
+                value = preferredLanguages,
+                onValueChange = { preferences.preferredLanguages.set(it) },
+                textToValue = { it },
+                title = { Text(stringResource(R.string.pref_preferred_languages)) },
+                summary = {
+                    if (preferredLanguages.isNotBlank()) {
+                      Text(
+                        preferredLanguages,
+                        color = MaterialTheme.colorScheme.outline,
+                      )
+                    } else {
+                      Text(
+                        stringResource(R.string.not_set_video_default),
+                        color = MaterialTheme.colorScheme.outline,
+                      )
+                    }
+                  },
+                textField = { value, onValueChange, _ ->
+                  Column {
+                    Text(stringResource(R.string.pref_audio_preferred_language))
+                    TextField(
+                      value,
+                      onValueChange,
+                      modifier = Modifier.fillMaxWidth(),
+                    )
+                  }
                 },
-                color = MaterialTheme.colorScheme.outline,
               )
-            },
-            onSliderValueChange = { preferences.volumeBoostCap.set(it.toInt()) },
-            sliderValue = volumeBoostCap.toFloat(),
-          )
+              
+              PreferenceDivider()
+              val audioPitchCorrection by preferences.audioPitchCorrection.collectAsState()
+              SwitchPreference(
+                value = audioPitchCorrection,
+                onValueChange = { preferences.audioPitchCorrection.set(it) },
+                title = { Text(stringResource(R.string.pref_audio_pitch_correction_title)) },
+                summary = { 
+                  Text(
+                    stringResource(R.string.pref_audio_pitch_correction_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  ) 
+                },
+              )
+              
+              PreferenceDivider()
+              val volumeNormalization by preferences.volumeNormalization.collectAsState()
+              SwitchPreference(
+                value = volumeNormalization,
+                onValueChange = { preferences.volumeNormalization.set(it) },
+                title = { Text(stringResource(R.string.pref_audio_volume_normalization_title)) },
+                summary = { 
+                  Text(
+                    stringResource(R.string.pref_audio_volume_normalization_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  ) 
+                },
+              )
+              
+              PreferenceDivider()
+              val automaticBackgroundPlayback by preferences.automaticBackgroundPlayback.collectAsState()
+              SwitchPreference(
+                value = automaticBackgroundPlayback,
+                onValueChange = { preferences.automaticBackgroundPlayback.set(it) },
+                title = { Text(stringResource(R.string.background_playback_title)) },
+              )
+              
+              PreferenceDivider()
+              val audioChannel by preferences.audioChannels.collectAsState()
+              ListPreference(
+                value = audioChannel,
+                onValueChange = { preferences.audioChannels.set(it) },
+                values = AudioChannels.entries,
+                valueToText = { AnnotatedString(context.getString(it.title)) },
+                title = { Text(text = stringResource(id = R.string.pref_audio_channels)) },
+                summary = { 
+                  Text(
+                    text = context.getString(audioChannel.title),
+                    color = MaterialTheme.colorScheme.outline,
+                  ) 
+                },
+              )
+              
+              PreferenceDivider()
+              val volumeBoostCap by preferences.volumeBoostCap.collectAsState()
+              SliderPreference(
+                value = volumeBoostCap.toFloat(),
+                onValueChange = { preferences.volumeBoostCap.set(it.toInt()) },
+                title = { Text(stringResource(R.string.pref_audio_volume_boost_cap)) },
+                valueRange = 0f..200f,
+                summary = {
+                  Text(
+                    if (volumeBoostCap == 0) {
+                      stringResource(R.string.generic_disabled)
+                    } else {
+                      volumeBoostCap.toString()
+                    },
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                onSliderValueChange = { preferences.volumeBoostCap.set(it.toInt()) },
+                sliderValue = volumeBoostCap.toFloat(),
+              )
+            }
+          }
+
+          // External Audio Auto-load Section
+          item {
+            PreferenceCard {
+              PreferenceSectionHeader(title = stringResource(R.string.pref_audio_autoload_category))
+              
+              PreferenceDivider()
+              val autoloadMatchingAudio by preferences.autoloadMatchingAudio.collectAsState()
+              SwitchPreference(
+                value = autoloadMatchingAudio,
+                onValueChange = { preferences.autoloadMatchingAudio.set(it) },
+                title = { Text(stringResource(R.string.pref_audio_autoload_enabled_title)) },
+                summary = { 
+                  Text(
+                    stringResource(R.string.pref_audio_autoload_enabled_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  ) 
+                },
+              )
+              
+              PreferenceDivider()
+              val autoloadAllAudioInDirectory by preferences.autoloadAllAudioInDirectory.collectAsState()
+              SwitchPreference(
+                value = autoloadAllAudioInDirectory,
+                onValueChange = { preferences.autoloadAllAudioInDirectory.set(it) },
+                title = { Text(stringResource(R.string.pref_audio_autoload_all_title)) },
+                summary = { 
+                  Text(
+                    stringResource(R.string.pref_audio_autoload_all_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  ) 
+                },
+              )
             }
           }
         }

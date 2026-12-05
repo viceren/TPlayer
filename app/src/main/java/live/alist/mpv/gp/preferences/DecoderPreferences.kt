@@ -9,6 +9,7 @@ class DecoderPreferences(
 ) {
   val profile = preferenceStore.getString("mpv_profile", "fast")
   val tryHWDecoding = preferenceStore.getBoolean("try_hw_dec", true)
+  val hwDecodingCodec = preferenceStore.getString("hw_decoding_codec", "") // auto, mediacodec, mediacodec-copy
   val gpuNext = preferenceStore.getBoolean("gpu_next")
   val useVulkan = preferenceStore.getBoolean("use_vulkan", false)
   val useYUV420P = preferenceStore.getBoolean("use_yuv420p", false)
@@ -30,4 +31,9 @@ class DecoderPreferences(
   val enableAnime4K = preferenceStore.getBoolean("enable_anime4k", false)
   val anime4kMode = preferenceStore.getString("anime4k_mode", "OFF")
   val anime4kQuality = preferenceStore.getString("anime4k_quality", "FAST")
+
+  // Audio Equalizer (P1-2)
+  val equalizerEnabled = preferenceStore.getBoolean("equalizer_enabled", false)
+  val equalizerBands = preferenceStore.getString("equalizer_bands", "") // JSON: [{"freq": 60, "gain": 0}, ...]
+  val equalizerPreamp = preferenceStore.getFloat("equalizer_preamp", 0f)
 }

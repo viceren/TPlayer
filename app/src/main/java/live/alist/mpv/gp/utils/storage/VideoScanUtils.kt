@@ -41,17 +41,18 @@ object VideoScanUtils {
      */
     suspend fun getVideosInFolder(
         context: Context,
-        folderPath: String
+        folderPath: String,
+        filterConfig: FileFilterUtils.FilterConfig = FileFilterUtils.FilterConfig.DEFAULT
     ): List<Video> = withContext(Dispatchers.IO) {
         val videosMap = mutableMapOf<String, Video>()
         
         // Try MediaStore first (fast)
-        scanVideosFromMediaStore(context, folderPath, videosMap)
+        scanVideosFromMediaStore(context, folderPath, videosMap, filterConfig)
         
         // Fallback to filesystem if MediaStore returned nothing
         val folder = File(folderPath)
         if (folder.exists() && folder.canRead() && videosMap.isEmpty()) {
-            scanVideosFromFileSystem(context, folder, videosMap)
+            scanVideosFromFileSystem(context, folder, videosMap, filterConfig)
         }
         
         videosMap.values.sortedBy { it.displayName.lowercase(Locale.getDefault()) }
@@ -63,7 +64,8 @@ object VideoScanUtils {
     private fun scanVideosFromMediaStore(
         context: Context,
         folderPath: String,
-        videosMap: MutableMap<String, Video>
+        videosMap: MutableMap<String, Video>,
+        filterConfig: FileFilterUtils.FilterConfig
     ) {
         val projection = arrayOf(
             MediaStore.Video.Media._ID,
@@ -119,6 +121,14 @@ object VideoScanUtils {
                     val width = cursor.getInt(widthColumn)
                     val height = cursor.getInt(heightColumn)
                     
+                    // Apply filters
+                    if (FileFilterUtils.shouldSkipVideoByDuration(duration, filterConfig)) {
+                        continue
+                    }
+                    if (filterConfig.scanMinSizeBytes > 0 && size < filterConfig.scanMinSizeBytes) {
+                        continue
+                    }
+                    
                     val uri = Uri.withAppendedPath(
                         MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
                         id.toString()
@@ -160,7 +170,8 @@ object VideoScanUtils {
     private fun scanVideosFromFileSystem(
         context: Context,
         folder: File,
-        videosMap: MutableMap<String, Video>
+        videosMap: MutableMap<String, Video>,
+        filterConfig: FileFilterUtils.FilterConfig
     ) {
         try {
             val files = folder.listFiles() ?: return
@@ -175,6 +186,11 @@ object VideoScanUtils {
                     val path = file.absolutePath
                     if (videosMap.containsKey(path)) continue
                     
+                    // Apply size filter early
+                    if (filterConfig.scanMinSizeBytes > 0 && file.length() < filterConfig.scanMinSizeBytes) {
+                        continue
+                    }
+                    
                     val uri = Uri.fromFile(file)
                     val displayName = file.name
                     val title = file.nameWithoutExtension
@@ -183,6 +199,11 @@ object VideoScanUtils {
                     
                     // Extract metadata
                     val metadata = extractVideoMetadata(context, file)
+                    
+                    // Apply duration filter
+                    if (FileFilterUtils.shouldSkipVideoByDuration(metadata.duration, filterConfig)) {
+                        continue
+                    }
                     
                     videosMap[path] = Video(
                         id = path.hashCode().toLong(),
@@ -363,6 +384,20 @@ object FileFilterUtils {
     )
 
     /**
+     * Filter configuration for dynamic folder/file filtering
+     */
+    data class FilterConfig(
+        val includeHiddenFolders: Boolean = false,
+        val includeNoMediaFolders: Boolean = false,
+        val scanMinDurationSeconds: Int = 0,
+        val scanMinSizeBytes: Long = 0L,
+    ) {
+        companion object {
+            val DEFAULT = FilterConfig()
+        }
+    }
+
+    /**
      * Checks if a folder contains a .nomedia file
      */
     fun hasNoMediaFile(folder: File): Boolean {
@@ -382,21 +417,55 @@ object FileFilterUtils {
     /**
      * Checks if a folder should be skipped during scanning
      */
-    fun shouldSkipFolder(folder: File): Boolean {
-        if (hasNoMediaFile(folder)) {
+    fun shouldSkipFolder(folder: File, config: FilterConfig = FilterConfig.DEFAULT): Boolean {
+        val name = folder.name.lowercase()
+        val isHidden = name.startsWith(".")
+
+        // Skip hidden folders unless explicitly included
+        if (isHidden && !config.includeHiddenFolders) {
             return true
         }
 
-        val name = folder.name.lowercase()
-        val isHidden = name.startsWith(".")
-        return isHidden || SKIP_FOLDERS.contains(name)
+        // Skip .nomedia folders unless explicitly included
+        if (!config.includeNoMediaFolders && hasNoMediaFile(folder)) {
+            return true
+        }
+
+        // Skip system/cache folders (always skipped regardless of settings)
+        if (SKIP_FOLDERS.contains(name)) {
+            return true
+        }
+
+        return false
     }
 
     /**
      * Checks if a file should be skipped during file listing
      */
-    fun shouldSkipFile(file: File): Boolean {
-        return file.name.startsWith(".")
+    fun shouldSkipFile(file: File, config: FilterConfig = FilterConfig.DEFAULT): Boolean {
+        // Skip hidden files
+        if (file.name.startsWith(".")) {
+            return true
+        }
+
+        // Filter by minimum duration (requires metadata, so only applied when available)
+        // Note: This is a basic check; actual duration filtering happens in VideoScanUtils with metadata
+        // Filter by minimum size
+        if (config.scanMinSizeBytes > 0 && file.length() < config.scanMinSizeBytes) {
+            return true
+        }
+
+        return false
+    }
+
+    /**
+     * Checks if a video file should be skipped based on duration
+     */
+    fun shouldSkipVideoByDuration(durationMs: Long, config: FilterConfig = FilterConfig.DEFAULT): Boolean {
+        if (config.scanMinDurationSeconds > 0 && durationMs > 0) {
+            return durationMs < config.scanMinDurationSeconds * 1000L
+        }
+        return false
     }
 }
 

@@ -60,10 +60,12 @@ import kotlin.properties.ReadOnlyProperty
 import kotlin.reflect.KProperty
 
 
-enum class RepeatMode {
-  OFF,      // No repeat
-  ONE,      // Repeat current file
-  ALL       // Repeat all (playlist)
+enum class RepeatMode(
+  val titleRes: Int,
+) {
+  OFF(R.string.pref_repeat_mode_off),
+  ONE(R.string.pref_repeat_mode_one),
+  ALL(R.string.pref_repeat_mode_all);
 }
 
 class PlayerViewModelProviderFactory(
@@ -95,6 +97,13 @@ class PlayerViewModel(
   private val playbackStateDao: live.alist.mpv.gp.database.dao.PlaybackStateDao by inject()
   private val wyzieRepository: WyzieSearchRepository by inject()
   private val xunleiRepository: XunleiSubtitleRepository by inject()
+  private val translationManager: live.alist.mpv.gp.domain.translate.SubtitleTranslationManager by inject()
+
+  // 字幕翻译状态
+  private val _isTranslatingSubtitle = MutableStateFlow(false)
+  val isTranslatingSubtitle: StateFlow<Boolean> = _isTranslatingSubtitle.asStateFlow()
+  private val _translationProgress = MutableStateFlow(0f)
+  val translationProgress: StateFlow<Float> = _translationProgress.asStateFlow()
 
   // Playlist items for the playlist sheet
   private val _playlistItems = kotlinx.coroutines.flow.MutableStateFlow<List<live.alist.mpv.gp.ui.player.controls.components.sheets.PlaylistItem>>(emptyList())
@@ -111,9 +120,14 @@ class PlayerViewModel(
   private val _isXunleiSectionExpanded = MutableStateFlow(true)
   val isXunleiSectionExpanded: StateFlow<Boolean> = _isXunleiSectionExpanded.asStateFlow()
 
-  // 在线字幕提供商筛选，默认 Wyzie + 迅雷双源
+  // 在线字幕提供商筛选，默认按用户偏好的首选源（默认 Wyzie）+ 迅雷双源
   private val _selectedSubtitleProviders = MutableStateFlow<Set<SubtitleProvider>>(
-    setOf(SubtitleProvider.WYZIE, SubtitleProvider.XUNLEI)
+    run {
+      val preferred = runCatching {
+        SubtitleProvider.valueOf(subtitlesPreferences.preferredSubtitleProvider.get())
+      }.getOrDefault(SubtitleProvider.WYZIE)
+      setOf(preferred, SubtitleProvider.XUNLEI)
+    }
   )
   val selectedSubtitleProviders: StateFlow<Set<SubtitleProvider>> = _selectedSubtitleProviders.asStateFlow()
 
@@ -494,7 +508,12 @@ class PlayerViewModel(
     }
   }
 
-  fun addSubtitle(uri: Uri, select: Boolean = true, silent: Boolean = false) {
+  fun addSubtitle(
+    uri: Uri,
+    select: Boolean = true,
+    silent: Boolean = false,
+    autoTranslate: Boolean = true,
+  ) {
     viewModelScope.launch(Dispatchers.IO) {
       val uriString = uri.toString()
       if (_externalSubtitles.contains(uriString)) {
@@ -542,6 +561,15 @@ class PlayerViewModel(
         if (!silent) {
           withContext(Dispatchers.Main) {
             showToast("$displayName added")
+          }
+        }
+
+        // 自动翻译：仅对用户主动添加的字幕按偏好翻译一次（自动扫描/恢复的 silent 加载跳过）
+        if (autoTranslate && !silent && subtitlesPreferences.autoTranslateOnImport.get()) {
+          val target = subtitlesPreferences.translationTargetLanguage.get()
+          val engineName = subtitlesPreferences.translationEngine.get().name.uppercase()
+          withContext(Dispatchers.Main) {
+            translateSubtitleFile(uri, target, engineName) { }
           }
         }
       }.onFailure {
@@ -779,6 +807,8 @@ class PlayerViewModel(
      viewModelScope.launch {
          _isSearchingSub.value = true
          val providers = _selectedSubtitleProviders.value
+         // 应用"最大结果数"偏好，避免超长列表
+         val maxResults = subtitlesPreferences.maxOnlineSubtitleResults.get().coerceAtLeast(10)
 
          // 未选中的提供商立即清空旧结果
          if (SubtitleProvider.WYZIE !in providers) _wyzieSearchResults.value = emptyList()
@@ -788,7 +818,7 @@ class PlayerViewModel(
              launch {
                  wyzieRepository.search(query, season, episode, year)
                      .onSuccess { results ->
-                         _wyzieSearchResults.value = results
+                         _wyzieSearchResults.value = results.take(maxResults)
                      }
                      .onFailure {
                          showToast("Search failed: ${it.message}")
@@ -800,7 +830,7 @@ class PlayerViewModel(
              launch {
                  xunleiRepository.search(buildXunleiQuery(query, season, episode))
                      .onSuccess { results ->
-                         _xunleiSearchResults.value = results
+                         _xunleiSearchResults.value = results.take(maxResults)
                      }
                      .onFailure {
                          // 迅雷搜索失败静默处理，避免与 Wyzie 的提示重复打扰
@@ -842,6 +872,149 @@ class PlayerViewModel(
       }
   }
 
+  /**
+   * 双语字幕开关。
+   *
+   * 开启后选择一个主字幕轨和一个次字幕轨同时显示：优先把“译文轨”
+   * （文件名带语言后缀的外挂字幕）放在用户偏好的位置。
+   */
+  fun toggleBilingualSubtitles() {
+    val enabled = !subtitlesPreferences.bilingualSubtitlesEnabled.get()
+    subtitlesPreferences.bilingualSubtitlesEnabled.set(enabled)
+    if (!enabled) {
+      MPVLib.setPropertyString("secondary-sid", "no")
+      showToast("Bilingual subtitles off")
+      return
+    }
+    applyBilingualSubtitles()
+  }
+
+  /** 依据当前轨道列表与显示顺序偏好设置主/次字幕轨 */
+  fun applyBilingualSubtitles() {
+    if (!subtitlesPreferences.bilingualSubtitlesEnabled.get()) {
+      MPVLib.setPropertyString("secondary-sid", "no")
+      return
+    }
+    val all = subtitleTracks.value
+    val external = all.filter { it.external == true }
+    val pool = if (external.size >= 2) external else all
+    if (pool.size < 2) {
+      showToast("Need at least two subtitle tracks")
+      return
+    }
+
+    val translationTrack = pool.maxByOrNull { looksLikeTranslatedSubtitle(it) } ?: pool.last()
+    val originalTrack = pool.firstOrNull { it.id != translationTrack.id } ?: pool.first()
+
+    val translationFirst =
+      subtitlesPreferences.bilingualOrder.get() ==
+        live.alist.mpv.gp.preferences.SubtitlesPreferences.BilingualOrder.TranslationFirst
+
+    val primary = if (translationFirst) translationTrack else originalTrack
+    val secondary = if (translationFirst) originalTrack else translationTrack
+
+    MPVLib.setPropertyInt("sid", primary.id)
+    MPVLib.setPropertyInt("secondary-sid", secondary.id)
+    MPVLib.setPropertyString("secondary-sub-visibility", "yes")
+    // 译文在上时把次字幕放到顶部，否则保持默认底部
+    MPVLib.setPropertyInt("secondary-sub-pos", if (translationFirst) 0 else 100)
+    showToast("Bilingual subtitles on")
+  }
+
+  /** 文件名包含 .语言. 或 translated 的视为译文轨 */
+  private fun looksLikeTranslatedSubtitle(track: TrackNode): Int {
+    val name = track.externalFilename?.lowercase().orEmpty()
+    var score = 0
+    if (name.contains("translated") || name.contains("translation")) score += 5
+    if (name.contains(".zh.") || name.contains(".en.") || name.contains(".ja.") ||
+      name.contains(".ko.") || name.contains(".fr.") || name.contains(".de.") ||
+      name.contains(".es.") || name.contains(".ru.")
+    ) {
+      score += 3
+    }
+    return score
+  }
+
+
+  /**
+   * 翻译当前选中的外挂字幕，生成新字幕文件并自动加载。
+   * 若未选中则使用最后添加的一条外挂字幕。
+   */
+  fun translateCurrentSubtitle(
+    targetLang: String,
+    engine: String,
+    onDone: (Result<Uri>) -> Unit,
+  ) {
+    val sourceUri = pickSubtitleUriForTranslation()
+    if (sourceUri == null) {
+      onDone(Result.failure(IllegalStateException("No subtitle loaded")))
+      return
+    }
+    translateSubtitleFile(sourceUri, targetLang, engine, onDone)
+  }
+
+  /** 翻译指定字幕文件（自动翻译与手动翻译共用） */
+  private fun translateSubtitleFile(
+    sourceUri: Uri,
+    targetLang: String,
+    engine: String,
+    onDone: (Result<Uri>) -> Unit,
+  ) {
+    viewModelScope.launch {
+      if (_isTranslatingSubtitle.value) return@launch
+      _isTranslatingSubtitle.value = true
+      _translationProgress.value = 0f
+      try {
+        val file = kotlinx.coroutines.withContext(Dispatchers.IO) {
+          copyUriToTempFile(sourceUri)
+        }
+        if (file == null) {
+          onDone(Result.failure(IllegalStateException("Failed to read subtitle")))
+          return@launch
+        }
+        val result = translationManager.translate(
+          sourceFile = file,
+          targetLang = targetLang,
+          engine = engine,
+          batchSize = subtitlesPreferences.translationBatchSize.get(),
+        ) { p -> _translationProgress.value = p.fraction }
+        result.fold(
+          onSuccess = { outFile ->
+            // 避免译文再次触发自动翻译
+            addSubtitle(Uri.fromFile(outFile), select = true, autoTranslate = false)
+            onDone(Result.success(Uri.fromFile(outFile)))
+          },
+          onFailure = { onDone(Result.failure(it)) },
+        )
+      } catch (e: Exception) {
+        onDone(Result.failure(e))
+      } finally {
+        _isTranslatingSubtitle.value = false
+      }
+    }
+  }
+
+  /** 找到可用于翻译的字幕源：优先当前选中的外挂字幕，其次最近添加的外挂字幕 */
+  private fun pickSubtitleUriForTranslation(): Uri? {
+    // 1) 已加载的外挂字幕中，第二个（secondary）或当前 sid 对应项
+    val currentTrackUri = MPVLib.getPropertyString("current-tracks/sub/external-filename")
+    if (!currentTrackUri.isNullOrBlank()) {
+      runCatching { Uri.parse(currentTrackUri) }.getOrNull()?.let { return it }
+    }
+    // 2) 最近添加的外挂字幕
+    _externalSubtitles.lastOrNull()?.let { s -> return runCatching { Uri.parse(s) }.getOrNull() }
+    return null
+  }
+
+  private fun copyUriToTempFile(uri: Uri): java.io.File? = runCatching {
+    val name = getFileNameFromUri(uri) ?: "subtitle.srt"
+    val ext = name.substringAfterLast('.', "srt")
+    val tmp = java.io.File(host.context.cacheDir, "translate_src_${System.currentTimeMillis()}.$ext")
+    host.context.contentResolver.openInputStream(uri)?.use { input ->
+      tmp.outputStream().use { out -> input.copyTo(out) }
+    } ?: return@runCatching null
+    tmp
+  }.getOrNull()
 
   fun toggleSubtitle(id: Int) {
     val primarySid = MPVLib.getPropertyInt("sid") ?: 0

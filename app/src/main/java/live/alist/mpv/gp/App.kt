@@ -5,6 +5,7 @@ import live.alist.mpv.gp.database.repository.VideoMetadataCacheRepository
 import live.alist.mpv.gp.di.DatabaseModule
 import live.alist.mpv.gp.di.FileManagerModule
 import live.alist.mpv.gp.di.PreferencesModule
+import live.alist.mpv.gp.di.PlayerModule
 import live.alist.mpv.gp.presentation.crash.CrashActivity
 import live.alist.mpv.gp.presentation.crash.GlobalExceptionHandler
 import live.alist.mpv.gp.utils.media.MediaLibraryEvents
@@ -34,6 +35,7 @@ class App : Application() {
         DatabaseModule,
         FileManagerModule,
         live.alist.mpv.gp.di.domainModule,
+        PlayerModule,
       )
     }
 

@@ -14,6 +14,7 @@ import live.alist.mpv.gp.utils.storage.TreeViewScanner
 import live.alist.mpv.gp.utils.storage.VideoScanUtils
 import live.alist.mpv.gp.utils.storage.StorageVolumeUtils
 import live.alist.mpv.gp.utils.storage.FileTypeUtils
+import live.alist.mpv.gp.utils.storage.FileFilterUtils
 import live.alist.mpv.gp.utils.media.MediaInfoOps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -47,6 +48,18 @@ object MediaFileRepository {
     TreeViewScanner.clearCache()
   }
 
+  /**
+   * Creates filter config from browser preferences
+   */
+  private fun createFilterConfig(browserPrefs: live.alist.mpv.gp.preferences.BrowserPreferences): FileFilterUtils.FilterConfig {
+    return FileFilterUtils.FilterConfig(
+      includeHiddenFolders = browserPrefs.includeHiddenFolders.get(),
+      includeNoMediaFolders = browserPrefs.includeNoMediaFolders.get(),
+      scanMinDurationSeconds = browserPrefs.scanMinDurationSeconds.get(),
+      scanMinSizeBytes = browserPrefs.scanMinSizeBytes.get(),
+    )
+  }
+
   // =============================================================================
   // FOLDER OPERATIONS (Album View)
   // =============================================================================
@@ -55,11 +68,13 @@ object MediaFileRepository {
    * Scans all storage volumes to find all folders containing videos
    */
   suspend fun getAllVideoFolders(
-    context: Context
+    context: Context,
+    browserPrefs: live.alist.mpv.gp.preferences.BrowserPreferences? = null
   ): List<VideoFolder> =
     withContext(Dispatchers.IO) {
       try {
-        FolderViewScanner.getAllVideoFolders(context)
+        val filterConfig = browserPrefs?.let { createFilterConfig(it) } ?: FileFilterUtils.FilterConfig.DEFAULT
+        FolderViewScanner.getAllVideoFolders(context, filterConfig)
       } catch (e: Exception) {
         Log.e(TAG, "Error scanning for video folders", e)
         emptyList()
@@ -72,8 +87,9 @@ object MediaFileRepository {
    */
   suspend fun getAllVideoFoldersFast(
     context: Context,
+    browserPrefs: live.alist.mpv.gp.preferences.BrowserPreferences? = null,
     onProgress: ((Int) -> Unit)? = null,
-  ): List<VideoFolder> = getAllVideoFolders(context)
+  ): List<VideoFolder> = getAllVideoFolders(context, browserPrefs)
 
   /**
    * No-op enrichment - MediaStore already provides all metadata
@@ -95,11 +111,13 @@ object MediaFileRepository {
    */
   suspend fun getVideosInFolder(
     context: Context,
-    bucketId: String
+    bucketId: String,
+    browserPrefs: live.alist.mpv.gp.preferences.BrowserPreferences? = null
   ): List<Video> =
     withContext(Dispatchers.IO) {
       try {
-        VideoScanUtils.getVideosInFolder(context, bucketId)
+        val filterConfig = browserPrefs?.let { createFilterConfig(it) } ?: FileFilterUtils.FilterConfig.DEFAULT
+        VideoScanUtils.getVideosInFolder(context, bucketId, filterConfig)
       } catch (e: Exception) {
         Log.e(TAG, "Error getting videos for bucket $bucketId", e)
         emptyList()
@@ -112,12 +130,13 @@ object MediaFileRepository {
    */
   suspend fun getVideosForBuckets(
     context: Context,
-    bucketIds: Set<String>
+    bucketIds: Set<String>,
+    browserPrefs: live.alist.mpv.gp.preferences.BrowserPreferences? = null
   ): List<Video> =
     withContext(Dispatchers.IO) {
       val result = mutableListOf<Video>()
       for (id in bucketIds) {
-        runCatching { result += getVideosInFolder(context, id) }
+        runCatching { result += getVideosInFolder(context, id, browserPrefs) }
       }
       result
     }
@@ -299,16 +318,19 @@ object MediaFileRepository {
    * OPTIMIZED: Uses UnifiedMediaScanner for fast, consistent results
    * @param showAllFileTypes If true, shows all files. If false, shows only videos.
    * @param useFastCount If true, uses fast shallow counting (immediate children only). If false, uses deep recursive counting.
+   * @param browserPrefs Browser preferences for filtering
    */
   suspend fun scanDirectory(
     context: Context,
     path: String,
     showAllFileTypes: Boolean = false,
     useFastCount: Boolean = false,
+    browserPrefs: live.alist.mpv.gp.preferences.BrowserPreferences? = null,
   ): Result<List<FileSystemItem>> =
     withContext(Dispatchers.IO) {
       try {
         val directory = File(path)
+        val filterConfig = browserPrefs?.let { createFilterConfig(it) } ?: FileFilterUtils.FilterConfig.DEFAULT
 
         // Validation checks
         if (!directory.exists()) {
@@ -323,10 +345,15 @@ object MediaFileRepository {
           return@withContext Result.failure(Exception("Path is not a directory: $path"))
         }
 
+        // Skip if folder should be filtered
+        if (FileFilterUtils.shouldSkipFolder(directory, filterConfig)) {
+          return@withContext Result.success(emptyList())
+        }
+
         val items = mutableListOf<FileSystemItem>()
 
         // Get folders using TreeViewScanner (instant from cache)
-        val folders = TreeViewScanner.getFoldersInDirectory(context, path)
+        val folders = TreeViewScanner.getFoldersInDirectory(context, path, filterConfig)
         folders.forEach { folderData ->
           items.add(
             FileSystemItem.Folder(
@@ -342,7 +369,7 @@ object MediaFileRepository {
         }
 
         // Get videos in current directory
-        val videos = VideoScanUtils.getVideosInFolder(context, path)
+        val videos = VideoScanUtils.getVideosInFolder(context, path, filterConfig)
         videos.forEach { video ->
           items.add(
             FileSystemItem.VideoFile(
@@ -367,9 +394,13 @@ object MediaFileRepository {
   /**
    * Gets all storage volume roots with recursive video counts
    */
-  suspend fun getStorageRoots(context: Context): List<FileSystemItem.Folder> =
+  suspend fun getStorageRoots(
+    context: Context,
+    browserPrefs: live.alist.mpv.gp.preferences.BrowserPreferences? = null
+  ): List<FileSystemItem.Folder> =
     withContext(Dispatchers.IO) {
       val roots = mutableListOf<FileSystemItem.Folder>()
+      val filterConfig = browserPrefs?.let { createFilterConfig(it) } ?: FileFilterUtils.FilterConfig.DEFAULT
 
       try {
         // Primary storage (internal)
@@ -378,7 +409,7 @@ object MediaFileRepository {
           val primaryPath = primaryStorage.absolutePath
           
           // Get recursive count for this storage root
-          val folderData = TreeViewScanner.getFolderDataRecursive(context, primaryPath)
+          val folderData = TreeViewScanner.getFolderDataRecursive(context, primaryPath, filterConfig)
           
           roots.add(
             FileSystemItem.Folder(
@@ -403,7 +434,7 @@ object MediaFileRepository {
               val volumeName = volume.getDescription(context)
               
               // Get recursive count for this storage root
-              val folderData = TreeViewScanner.getFolderDataRecursive(context, volumePath)
+              val folderData = TreeViewScanner.getFolderDataRecursive(context, volumePath, filterConfig)
               
               roots.add(
                 FileSystemItem.Folder(

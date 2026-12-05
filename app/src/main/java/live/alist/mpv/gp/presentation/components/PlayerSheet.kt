@@ -164,7 +164,7 @@ fun PlayerSheet(
               .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
           ).imePadding(),
       shape = MaterialTheme.shapes.extraLarge.copy(bottomEnd = ZeroCornerSize, bottomStart = ZeroCornerSize),
-      color = surfaceColor ?: MaterialTheme.colorScheme.surface,
+      color = surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerHigh,
       tonalElevation = tonalElevation,
       content = {
         BackHandler(

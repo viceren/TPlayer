@@ -47,8 +47,12 @@ import live.alist.mpv.gp.ui.preferences.VulkanUtils
 import kotlinx.serialization.Serializable
 import me.zhanghai.compose.preference.ListPreference
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
+import me.zhanghai.compose.preference.SliderPreference
 import me.zhanghai.compose.preference.SwitchPreference
+import me.zhanghai.compose.preference.TextFieldPreference
 import org.koin.compose.koinInject
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.TextField
 
 @Serializable
 object DecoderPreferencesScreen : Screen {
@@ -120,6 +124,28 @@ object DecoderPreferencesScreen : Screen {
                   preferences.tryHWDecoding.set(it)
                 },
                 title = { Text(stringResource(R.string.pref_decoder_try_hw_dec_title)) },
+              )
+
+              PreferenceDivider()
+
+              TextFieldPreference(
+                value = preferences.hwDecodingCodec.get(),
+                onValueChange = { preferences.hwDecodingCodec.set(it) },
+                textToValue = { it },
+                title = { Text(stringResource(R.string.pref_hw_decoding_codec_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_hw_decoding_codec_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                textField = { value, onValueChange, _ ->
+                  TextField(
+                    value,
+                    onValueChange,
+                    modifier = Modifier.fillMaxWidth(),
+                  )
+                },
               )
 
               PreferenceDivider()
@@ -286,6 +312,44 @@ object DecoderPreferencesScreen : Screen {
                     )
                   }
                 },
+              )
+
+              // Audio Equalizer Section (P1-2)
+              PreferenceDivider()
+
+              PreferenceSectionHeader(title = stringResource(R.string.pref_equalizer_category))
+
+              val equalizerEnabled by preferences.equalizerEnabled.collectAsState()
+              val equalizerPreamp by preferences.equalizerPreamp.collectAsState()
+
+              SwitchPreference(
+                value = equalizerEnabled,
+                onValueChange = { preferences.equalizerEnabled.set(it) },
+                title = { Text(stringResource(R.string.pref_equalizer_enabled_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_equalizer_enabled_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              SliderPreference(
+                value = equalizerPreamp,
+                onValueChange = { preferences.equalizerPreamp.set(it) },
+                title = { Text(stringResource(R.string.pref_equalizer_preamp_title)) },
+                valueRange = -20f..20f,
+                summary = {
+                  Text(
+                    "${"%.1f".format(equalizerPreamp)} dB",
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                onSliderValueChange = { preferences.equalizerPreamp.set(it) },
+                sliderValue = equalizerPreamp,
+                enabled = equalizerEnabled,
               )
             }
           }

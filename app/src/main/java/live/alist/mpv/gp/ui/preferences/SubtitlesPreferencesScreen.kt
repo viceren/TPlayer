@@ -38,9 +38,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,14 +63,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import me.zhanghai.compose.preference.ListPreference
 import me.zhanghai.compose.preference.Preference
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
+import me.zhanghai.compose.preference.SliderPreference
 import me.zhanghai.compose.preference.SwitchPreference
 import me.zhanghai.compose.preference.TextFieldPreference
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.ui.text.AnnotatedString
 import android.net.Uri
+import live.alist.mpv.gp.repository.subtitle.SubtitleProvider
 import live.alist.mpv.gp.repository.wyzie.WyzieLanguages
 import org.koin.compose.koinInject
 
@@ -226,6 +234,21 @@ object SubtitlesPreferencesScreen : Screen {
                 summary = {
                   Text(
                     stringResource(R.string.pref_subtitles_autoload_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              val autoloadAll by preferences.autoloadAllSubtitlesInDirectory.collectAsState()
+              SwitchPreference(
+                value = autoloadAll,
+                onValueChange = { preferences.autoloadAllSubtitlesInDirectory.set(it) },
+                title = { Text(stringResource(R.string.pref_subtitle_autoload_all_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_subtitle_autoload_all_summary),
                     color = MaterialTheme.colorScheme.outline,
                   )
                 },
@@ -582,15 +605,530 @@ object SubtitlesPreferencesScreen : Screen {
               }
             }
           }
+
+          // Online Subtitle Search Section (P1-4)
+          item {
+            PreferenceSectionHeader(title = stringResource(R.string.pref_online_subtitle_category))
+          }
+
+          item {
+            val opensubtitlesApiKey by preferences.opensubtitlesApiKey.collectAsState()
+            val opensubtitlesUserAgent by preferences.opensubtitlesUserAgent.collectAsState()
+            val opensubtitlesLanguages by preferences.opensubtitlesLanguages.collectAsState()
+            val autoSearchOnlineSubtitles by preferences.autoSearchOnlineSubtitles.collectAsState()
+            val maxOnlineSubtitleResults by preferences.maxOnlineSubtitleResults.collectAsState()
+            val preferredSubtitleProvider by preferences.preferredSubtitleProvider.collectAsState()
+
+            PreferenceCard {
+              SwitchPreference(
+                value = autoSearchOnlineSubtitles,
+                onValueChange = { preferences.autoSearchOnlineSubtitles.set(it) },
+                title = { Text(stringResource(R.string.pref_auto_search_online_subtitles_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_auto_search_online_subtitles_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              TextFieldPreference(
+                value = opensubtitlesApiKey,
+                onValueChange = { preferences.opensubtitlesApiKey.set(it) },
+                textToValue = { it },
+                title = { Text(stringResource(R.string.pref_opensubtitles_api_key_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_opensubtitles_api_key_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                textField = { value, onValueChange, _ ->
+                  TextField(
+                    value,
+                    onValueChange,
+                    modifier = Modifier.fillMaxWidth(),
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              TextFieldPreference(
+                value = opensubtitlesUserAgent,
+                onValueChange = { preferences.opensubtitlesUserAgent.set(it) },
+                textToValue = { it },
+                title = { Text(stringResource(R.string.pref_opensubtitles_user_agent_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_opensubtitles_user_agent_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                textField = { value, onValueChange, _ ->
+                  TextField(
+                    value,
+                    onValueChange,
+                    modifier = Modifier.fillMaxWidth(),
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              ListPreference(
+                value = preferredSubtitleProvider,
+                onValueChange = { v: String -> preferences.preferredSubtitleProvider.set(v) },
+                values = SubtitleProvider.entries.map { it.name },
+                valueToText = { AnnotatedString(it) },
+                title = { Text(stringResource(R.string.pref_preferred_subtitle_provider_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_preferred_subtitle_provider_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              SliderPreference(
+                value = maxOnlineSubtitleResults.toFloat(),
+                onValueChange = { preferences.maxOnlineSubtitleResults.set(it.toInt()) },
+                title = { Text(stringResource(R.string.pref_max_online_subtitle_results_title)) },
+                valueRange = 10f..200f,
+                summary = {
+                  Text(
+                    "$maxOnlineSubtitleResults",
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                onSliderValueChange = { preferences.maxOnlineSubtitleResults.set(it.toInt()) },
+                sliderValue = maxOnlineSubtitleResults.toFloat(),
+              )
+            }
+          }
+
+          // AI Voice Transcription Section (P2)
+          item {
+            PreferenceSectionHeader(title = stringResource(R.string.pref_ai_transcription_category))
+          }
+
+          item {
+            AiSubtitlePreferencesCard(preferences)
+          }
+
+          // Subtitle Translation Section (P2)
+          item {
+            PreferenceSectionHeader(title = stringResource(R.string.pref_translation_category))
+          }
+
+          item {
+            val translationEngine by preferences.translationEngine.collectAsState()
+            val targetLang by preferences.translationTargetLanguage.collectAsState()
+            val autoTranslate by preferences.autoTranslateOnImport.collectAsState()
+            val batchSize by preferences.translationBatchSize.collectAsState()
+
+            PreferenceCard {
+              ListPreference(
+                value = translationEngine,
+                onValueChange = { preferences.translationEngine.set(it) },
+                values = SubtitlesPreferences.TranslationEngine.entries,
+                valueToText = { AnnotatedString(stringResource(it.titleRes)) },
+                title = { Text(stringResource(R.string.pref_translation_engine_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_translation_engine_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              ListPreference(
+                value = targetLang,
+                onValueChange = { preferences.translationTargetLanguage.set(it) },
+                values = TRANSLATION_LANGUAGE_CODES,
+                valueToText = { AnnotatedString(TRANSLATION_LANGUAGE_LABELS[it] ?: it) },
+                title = { Text(stringResource(R.string.pref_translation_target_language_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_translation_target_language_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              SwitchPreference(
+                value = autoTranslate,
+                onValueChange = { preferences.autoTranslateOnImport.set(it) },
+                title = { Text(stringResource(R.string.pref_auto_translate_on_import_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_auto_translate_on_import_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              SliderPreference(
+                value = batchSize.toFloat(),
+                onValueChange = { preferences.translationBatchSize.set(it.toInt()) },
+                title = { Text(stringResource(R.string.pref_translation_batch_size_title)) },
+                valueRange = 10f..100f,
+                summary = {
+                  Text(
+                    "$batchSize",
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                onSliderValueChange = { preferences.translationBatchSize.set(it.toInt()) },
+                sliderValue = batchSize.toFloat(),
+              )
+            }
+          }
+
+          // Language Section (P1-4)
+          item {
+            PreferenceSectionHeader(title = stringResource(R.string.pref_language_category))
+          }
+          item {
+            val uiLanguage by preferences.uiLanguage.collectAsState()
+
+            PreferenceCard {
+              TextFieldPreference(
+                value = uiLanguage,
+                onValueChange = { preferences.uiLanguage.set(it) },
+                textToValue = { it },
+                title = { Text(stringResource(R.string.pref_ui_language_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_ui_language_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                textField = { value, onValueChange, _ ->
+                  TextField(
+                    value,
+                    onValueChange,
+                    modifier = Modifier.fillMaxWidth(),
+                  )
+                },
+              )
+            }
+          }
+
+          // Accessibility Section (P1-4)
+          item {
+            PreferenceSectionHeader(title = stringResource(R.string.pref_accessibility_category))
+          }
+
+          item {
+            PreferenceCard {
+              SwitchPreference(
+                value = false,
+                onValueChange = { },
+                title = { Text(stringResource(R.string.pref_talkback_support_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_talkback_support_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                enabled = false,
+              )
+
+              PreferenceDivider()
+
+              SwitchPreference(
+                value = false,
+                onValueChange = { },
+                title = { Text(stringResource(R.string.pref_high_contrast_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_high_contrast_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                enabled = false,
+              )
+
+              PreferenceDivider()
+
+              SwitchPreference(
+                value = false,
+                onValueChange = { },
+                title = { Text(stringResource(R.string.pref_large_text_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_large_text_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                enabled = false,
+              )
+            }
+          }
         }
       }
     }
   }
 }
 
+/** 目标语言候选（与翻译对话框保持一致） */
+private val TRANSLATION_LANGUAGE_LABELS: Map<String, String> = linkedMapOf(
+    "zh" to "Chinese (Simplified)",
+    "zh-TW" to "Chinese (Traditional)",
+    "en" to "English",
+    "ja" to "Japanese",
+    "ko" to "Korean",
+    "fr" to "French",
+    "de" to "German",
+    "es" to "Spanish",
+    "ru" to "Russian",
+    "pt" to "Portuguese",
+    "it" to "Italian",
+    "ar" to "Arabic",
+    "hi" to "Hindi",
+    "th" to "Thai",
+    "vi" to "Vietnamese",
+    "tr" to "Turkish",
+    "id" to "Indonesian",
+    "ms" to "Malay",
+)
+
+private val TRANSLATION_LANGUAGE_CODES: List<String> = TRANSLATION_LANGUAGE_LABELS.keys.toList()
+
 @Composable
-fun MultiChoicePreference(
-  title: @Composable () -> Unit,
+private fun AiSubtitlePreferencesCard(preferences: SubtitlesPreferences) {
+    val modelManager = koinInject<live.alist.mpv.gp.domain.ai.AiSubtitleModelManager>()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val selectedModelId by preferences.aiSubtitleModel.collectAsState()
+    val outputFormat by preferences.aiSubtitleFormat.collectAsState()
+    var downloadingId by remember { mutableStateOf<String?>(null) }
+    var downloadProgress by remember { mutableFloatStateOf(0f) }
+    var refreshTick by remember { mutableIntStateOf(0) }
+
+    val models = live.alist.mpv.gp.domain.ai.AiSubtitleModels.ALL
+    val selected = models.firstOrNull { it.id == selectedModelId } ?: models.first()
+
+    PreferenceCard {
+        ListPreference(
+            value = selectedModelId,
+            onValueChange = { preferences.aiSubtitleModel.set(it) },
+            values = models.map { it.id },
+            valueToText = { id -> AnnotatedString(models.firstOrNull { it.id == id }?.displayName ?: id) },
+            title = { Text(stringResource(R.string.pref_ai_transcription_model_title)) },
+            summary = { Text(selected.hint, color = MaterialTheme.colorScheme.outline) },
+        )
+
+        PreferenceDivider()
+
+        ListPreference(
+            value = outputFormat,
+            onValueChange = { preferences.aiSubtitleFormat.set(it) },
+            values = listOf("srt", "ass", "vtt"),
+            valueToText = { AnnotatedString(it.uppercase()) },
+            title = { Text(stringResource(R.string.pref_ai_transcription_format_title)) },
+            summary = {
+                Text(
+                    stringResource(R.string.pref_ai_transcription_format_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                )
+            },
+        )
+
+        PreferenceDivider()
+
+        // 模型状态 + 下载 / 删除
+        val downloaded = remember(selected.id, refreshTick) { modelManager.isDownloaded(selected) }
+        val downloadedMb = remember(selected.id, refreshTick) {
+            modelManager.downloadedBytes(selected) / (1024 * 1024)
+        }
+        Preference(
+            title = { Text(stringResource(R.string.pref_ai_transcription_status_title)) },
+            summary = {
+                if (downloadingId == selected.id) {
+                    Column(horizontalAlignment = Alignment.Start) {
+                        CircularProgressIndicator(
+                            progress = { downloadProgress },
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Text(
+                            text = "${(downloadProgress * 100).toInt()}%",
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = (if (downloaded) {
+                            stringResource(
+                                R.string.pref_ai_transcription_status_downloaded,
+                                downloadedMb,
+                                selected.approxSizeMB,
+                            )
+                        } else {
+                            stringResource(R.string.pref_ai_transcription_status_missing, selected.approxSizeMB)
+                        }) + " · " + stringResource(
+                            if (downloaded) R.string.pref_ai_transcription_delete
+                            else R.string.pref_ai_transcription_download,
+                        ),
+                        color = if (downloaded) MaterialTheme.colorScheme.outline
+                        else MaterialTheme.colorScheme.primary,
+                    )
+                }
+            },
+            onClick = {
+                if (downloadingId != null) return@Preference
+                if (downloaded) {
+                    modelManager.delete(selected)
+                    refreshTick++
+                } else {
+                    downloadingId = selected.id
+                    downloadProgress = 0f
+                    scope.launch {
+                        modelManager.download(selected, onProgress = { downloadProgress = it })
+                            .onSuccess { refreshTick++ }
+                        downloadingId = null
+                    }
+                }
+            },
+        )
+
+        PreferenceDivider()
+
+        // 识别方式：本地离线 / 在线 OpenAI 兼容
+        val asrMode by preferences.asrMode.collectAsState()
+        ListPreference(
+            value = asrMode,
+            onValueChange = { preferences.asrMode.set(it) },
+            values = SubtitlesPreferences.AsrMode.entries,
+            valueToText = { AnnotatedString(stringResource(it.titleRes)) },
+            title = { Text(stringResource(R.string.pref_asr_mode_title)) },
+        )
+
+        if (asrMode == SubtitlesPreferences.AsrMode.Online) {
+            val asrBaseUrl by preferences.onlineAsrBaseUrl.collectAsState()
+            val asrApiKey by preferences.onlineAsrApiKey.collectAsState()
+            val asrModel by preferences.onlineAsrModel.collectAsState()
+            val asrLanguage by preferences.onlineAsrLanguage.collectAsState()
+            PreferenceDivider()
+            TextFieldPreference(
+                value = asrBaseUrl,
+                onValueChange = { preferences.onlineAsrBaseUrl.set(it) },
+                textToValue = { it },
+                title = { Text(stringResource(R.string.pref_online_asr_base_url_title)) },
+                textField = { value, onValueChange, _ ->
+                    TextField(value, onValueChange, modifier = Modifier.fillMaxWidth())
+                },
+            )
+            PreferenceDivider()
+            TextFieldPreference(
+                value = asrApiKey,
+                onValueChange = { preferences.onlineAsrApiKey.set(it) },
+                textToValue = { it },
+                title = { Text(stringResource(R.string.pref_online_asr_api_key_title)) },
+                textField = { value, onValueChange, _ ->
+                    TextField(value, onValueChange, modifier = Modifier.fillMaxWidth())
+                },
+            )
+            PreferenceDivider()
+            TextFieldPreference(
+                value = asrModel,
+                onValueChange = { preferences.onlineAsrModel.set(it) },
+                textToValue = { it },
+                title = { Text(stringResource(R.string.pref_online_asr_model_title)) },
+                textField = { value, onValueChange, _ ->
+                    TextField(value, onValueChange, modifier = Modifier.fillMaxWidth())
+                },
+            )
+            PreferenceDivider()
+            TextFieldPreference(
+                value = asrLanguage,
+                onValueChange = { preferences.onlineAsrLanguage.set(it) },
+                textToValue = { it },
+                title = { Text(stringResource(R.string.pref_online_asr_language_title)) },
+                summary = {
+                    Text(
+                        stringResource(R.string.pref_online_asr_language_summary),
+                        color = MaterialTheme.colorScheme.outline,
+                    )
+                },
+                textField = { value, onValueChange, _ ->
+                    TextField(value, onValueChange, modifier = Modifier.fillMaxWidth())
+                },
+            )
+        }
+
+        PreferenceDivider()
+
+        // 实时字幕
+        val realtimeEnabled by preferences.realtimeSubtitleEnabled.collectAsState()
+        val realtimeWindow by preferences.realtimeSubtitleWindowSeconds.collectAsState()
+        SwitchPreference(
+            value = realtimeEnabled,
+            onValueChange = { preferences.realtimeSubtitleEnabled.set(it) },
+            title = { Text(stringResource(R.string.pref_realtime_enabled_title)) },
+            summary = {
+                Text(
+                    stringResource(R.string.pref_realtime_enabled_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                )
+            },
+        )
+        PreferenceDivider()
+        SliderPreference(
+            value = realtimeWindow.toFloat(),
+            onValueChange = { preferences.realtimeSubtitleWindowSeconds.set(it.toInt()) },
+            valueRange = 5f..30f,
+            sliderValue = realtimeWindow.toFloat(),
+            onSliderValueChange = { preferences.realtimeSubtitleWindowSeconds.set(it.toInt()) },
+            title = { Text(stringResource(R.string.pref_realtime_window_title)) },
+            summary = {
+                Text(
+                    stringResource(R.string.pref_realtime_window_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                )
+            },
+        )
+
+        PreferenceDivider()
+
+        // 双语字幕
+        val bilingualEnabled by preferences.bilingualSubtitlesEnabled.collectAsState()
+        val bilingualOrder by preferences.bilingualOrder.collectAsState()
+        SwitchPreference(
+            value = bilingualEnabled,
+            onValueChange = { preferences.bilingualSubtitlesEnabled.set(it) },
+            title = { Text(stringResource(R.string.pref_bilingual_enabled_title)) },
+            summary = {
+                Text(
+                    stringResource(R.string.pref_bilingual_enabled_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                )
+            },
+        )
+        PreferenceDivider()
+        ListPreference(
+            value = bilingualOrder,
+            onValueChange = { preferences.bilingualOrder.set(it) },
+            values = SubtitlesPreferences.BilingualOrder.entries,
+            valueToText = { AnnotatedString(stringResource(it.titleRes)) },
+            title = { Text(stringResource(R.string.pref_bilingual_order_title)) },
+        )
+    }
+}
+
+@Composable
+fun MultiChoicePreference(  title: @Composable () -> Unit,
   summary: @Composable () -> Unit,
   values: Map<String, String>,
   selectedValues: Set<String>,

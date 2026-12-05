@@ -115,7 +115,7 @@ class FileSystemBrowserViewModel(
     // If no initial path was specified, check storage volumes and navigate accordingly
     if (initialPath == null) {
       viewModelScope.launch(Dispatchers.IO) {
-        val roots = MediaFileRepository.getStorageRoots(getApplication())
+        val roots = MediaFileRepository.getStorageRoots(getApplication(), browserPreferences)
         if (roots.size == 1) {
           // Only one storage volume, navigate directly to it and set as home
           val singleRoot = roots.first()
@@ -333,7 +333,7 @@ class FileSystemBrowserViewModel(
         if (path == STORAGE_ROOTS_MARKER) {
           Log.d(TAG, "Loading storage roots")
           _breadcrumbs.value = emptyList()
-          val roots = MediaFileRepository.getStorageRoots(getApplication())
+          val roots = MediaFileRepository.getStorageRoots(getApplication(), browserPreferences)
           _unsortedItems.value = roots
           Log.d(TAG, "Loaded ${roots.size} storage roots")
         } else {
@@ -346,7 +346,7 @@ class FileSystemBrowserViewModel(
           // Scan directory - equivalent to Fossify's getRegularItemsOf()
           // Always show only videos (showAllFileTypes = false)
           MediaFileRepository
-            .scanDirectory(getApplication(), path, showAllFileTypes = false)
+            .scanDirectory(getApplication(), path, showAllFileTypes = false, browserPrefs = browserPreferences)
             .onSuccess { items ->
               // Get previous count for this path
               val previousCount = itemCountByPath[path] ?: 0

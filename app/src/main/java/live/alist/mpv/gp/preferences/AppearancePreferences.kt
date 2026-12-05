@@ -24,11 +24,20 @@ class AppearancePreferences(
   val appTheme = preferenceStore.getEnum("app_theme", AppTheme.Dynamic)
   val amoledMode = preferenceStore.getBoolean("amoled_mode", false)
   val unlimitedNameLines = preferenceStore.getBoolean("unlimited_name_lines", false)
-  val hidePlayerButtonsBackground = preferenceStore.getBoolean("hide_player_buttons_background", false)
+  // NeoPlayer 默认：控件无背景底、波浪进度条、液态玻璃、M3E Minimalist
+  val hidePlayerButtonsBackground = preferenceStore.getBoolean("hide_player_buttons_background", true)
   val showUnplayedOldVideoLabel = preferenceStore.getBoolean("show_unplayed_old_video_label", true)
   val unplayedOldVideoDays = preferenceStore.getInt("unplayed_old_video_days", 7)
   val showNetworkThumbnails = preferenceStore.getBoolean("show_network_thumbnails", false)
-  val seekbarStyle = preferenceStore.getEnum("seekbar_style", SeekbarStyle.Thick)
+  val seekbarStyle = preferenceStore.getEnum("seekbar_style", SeekbarStyle.Standard)
+
+  // Player UI 样式（对齐 NeoPlayer）
+  val playerControlsScale = preferenceStore.getFloat("player_controls_scale", 1.0f)
+  val playerPanelAlpha = preferenceStore.getFloat("player_panel_alpha", 0.85f)
+  val liquidGlassEnabled = preferenceStore.getBoolean("liquid_glass_enabled", true)
+  val controlsAnimStyle = preferenceStore.getEnum("controls_anim_style", ControlsAnimStyle.Cinematic)
+  val animationSpeed = preferenceStore.getFloat("animation_speed", 1.0f)
+  val m3eStylePreset = preferenceStore.getEnum("m3e_style_preset", M3eStylePreset.Minimalist)
 
   val topLeftControls =
     preferenceStore.getString(
@@ -59,6 +68,20 @@ class AppearancePreferences(
       "portrait_bottom_controls",
       "SCREEN_ROTATION,DECODER,AUDIO_TRACK,SUBTITLES,BOOKMARKS_CHAPTERS,PLAYBACK_SPEED,BACKGROUND_PLAYBACK,REPEAT_MODE,SHUFFLE,VIDEO_ZOOM,FRAME_NAVIGATION,ASPECT_RATIO,PICTURE_IN_PICTURE,LOCK_CONTROLS,MORE_OPTIONS",
     )
+
+  /** 控件出现/消失动画样式 */
+  enum class ControlsAnimStyle(val titleRes: Int) {
+    Cinematic(R.string.pref_controls_anim_cinematic),
+    Standard(R.string.pref_controls_anim_standard),
+    None(R.string.pref_controls_anim_none),
+  }
+
+  /** M3E 视觉预设 */
+  enum class M3eStylePreset(val titleRes: Int) {
+    Minimalist(R.string.pref_m3e_preset_minimalist),
+    Balanced(R.string.pref_m3e_preset_balanced),
+    Expressive(R.string.pref_m3e_preset_expressive),
+  }
 
   fun parseButtons(
     csv: String,

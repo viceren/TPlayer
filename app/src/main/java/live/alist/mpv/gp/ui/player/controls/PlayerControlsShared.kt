@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Camera
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.FitScreen
@@ -526,6 +527,16 @@ fun RenderPlayerButton(
       ControlsButton(
         Icons.Default.PictureInPictureAlt,
         onClick = { activity.enterPipModeHidingOverlay() },
+        color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.size(buttonSize),
+      )
+    }
+
+    PlayerButton.CAST -> {
+      val castManager = org.koin.compose.koinInject<live.alist.mpv.gp.ui.player.CastManager>()
+      ControlsButton(
+        Icons.Default.Cast,
+        onClick = { castManager.showCastDialog() },
         color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(buttonSize),
       )

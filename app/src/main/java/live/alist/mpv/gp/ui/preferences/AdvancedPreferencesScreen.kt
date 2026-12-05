@@ -61,8 +61,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import me.zhanghai.compose.preference.Preference
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
+import me.zhanghai.compose.preference.SliderPreference
 import me.zhanghai.compose.preference.SwitchPreference
+import me.zhanghai.compose.preference.TextFieldPreference
 import me.zhanghai.compose.preference.TwoTargetIconButtonPreference
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.TextField
 import org.koin.compose.koinInject
 import java.io.File
 import kotlin.io.path.deleteIfExists
@@ -78,6 +82,8 @@ object AdvancedPreferencesScreen : Screen {
     val backStack = LocalBackStack.current
     val preferences = koinInject<AdvancedPreferences>()
     val settingsManager = koinInject<SettingsManager>()
+    val thumbnailRepository = koinInject<ThumbnailRepository>()
+    val mpvexDatabase = koinInject<MpvExDatabase>()
     val scope = rememberCoroutineScope()
     var showImportDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
@@ -251,7 +257,6 @@ object AdvancedPreferencesScreen : Screen {
           item {
             PreferenceSectionHeader(title = "Backup & Restore")
           }
-          
           item {
             PreferenceCard {
               Preference(
@@ -297,7 +302,175 @@ object AdvancedPreferencesScreen : Screen {
               )
             }
           }
-          
+
+          // P2-6: Backup contents selection
+          item {
+            PreferenceSectionHeader(title = stringResource(R.string.pref_backup_contents_category))
+          }
+
+          item {
+            val backupPrefs = koinInject<live.alist.mpv.gp.preferences.BackupPreferences>()
+            val includePreferences by backupPrefs.includePreferences.collectAsState()
+            val includeNetwork by backupPrefs.includeNetworkConnections.collectAsState()
+            val includeTheme by backupPrefs.includeTheme.collectAsState()
+
+            PreferenceCard {
+              SwitchPreference(
+                value = includePreferences,
+                onValueChange = { backupPrefs.includePreferences.set(it) },
+                title = { Text(stringResource(R.string.pref_backup_include_preferences_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_backup_include_preferences_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              SwitchPreference(
+                value = includeNetwork,
+                onValueChange = { backupPrefs.includeNetworkConnections.set(it) },
+                title = { Text(stringResource(R.string.pref_backup_include_network_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_backup_include_network_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              SwitchPreference(
+                value = includeTheme,
+                onValueChange = { backupPrefs.includeTheme.set(it) },
+                title = { Text(stringResource(R.string.pref_backup_include_theme_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_backup_include_theme_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+            }
+          }
+
+          // P2-6: Automatic backup
+          item {
+            PreferenceSectionHeader(title = stringResource(R.string.pref_auto_backup_category))
+          }
+
+          item {
+            val backupPrefs = koinInject<live.alist.mpv.gp.preferences.BackupPreferences>()
+            val autoBackupEnabled by backupPrefs.autoBackupEnabled.collectAsState()
+            val backupFolder by backupPrefs.autoBackupFolderUri.collectAsState()
+            val interval by backupPrefs.autoBackupInterval.collectAsState()
+            val keepCount by backupPrefs.autoBackupKeepCount.collectAsState()
+
+            val folderPicker =
+              rememberLauncherForActivityResult(OpenDocumentTreeContract()) { uri ->
+                uri ?: return@rememberLauncherForActivityResult
+                val flags =
+                  Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION
+                context.contentResolver.takePersistableUriPermission(uri, flags)
+                backupPrefs.autoBackupFolderUri.set(uri.toString())
+              }
+
+            PreferenceCard {
+              SwitchPreference(
+                value = autoBackupEnabled,
+                onValueChange = { backupPrefs.autoBackupEnabled.set(it) },
+                title = { Text(stringResource(R.string.pref_auto_backup_enabled_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_auto_backup_enabled_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              Preference(
+                title = { Text(stringResource(R.string.pref_auto_backup_folder_title)) },
+                summary = {
+                  Text(
+                    if (backupFolder.isBlank()) {
+                      stringResource(R.string.pref_auto_backup_folder_summary)
+                    } else {
+                      getSimplifiedPathFromUri(backupFolder)
+                    },
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                onClick = { folderPicker.launch(null) },
+                enabled = autoBackupEnabled,
+              )
+
+              PreferenceDivider()
+
+              me.zhanghai.compose.preference.ListPreference(
+                value = interval,
+                onValueChange = { backupPrefs.autoBackupInterval.set(it) },
+                values = live.alist.mpv.gp.preferences.BackupPreferences.AutoBackupInterval.entries,
+                valueToText = { AnnotatedString(stringResource(it.titleRes)) },
+                title = { Text(stringResource(R.string.pref_auto_backup_interval_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_auto_backup_interval_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                enabled = autoBackupEnabled,
+              )
+
+              PreferenceDivider()
+
+              SliderPreference(
+                value = keepCount.toFloat(),
+                onValueChange = { backupPrefs.autoBackupKeepCount.set(it.toInt()) },
+                title = { Text(stringResource(R.string.pref_auto_backup_keep_title)) },
+                valueRange = 1f..20f,
+                summary = {
+                  Text(
+                    "$keepCount",
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                onSliderValueChange = { backupPrefs.autoBackupKeepCount.set(it.toInt()) },
+                sliderValue = keepCount.toFloat(),
+                enabled = autoBackupEnabled,
+              )
+
+              PreferenceDivider()
+
+              Preference(
+                title = { Text(stringResource(R.string.pref_auto_backup_now_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_auto_backup_now_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                onClick = {
+                  scope.launch {
+                    settingsManager.runAutoBackup().fold(
+                      onSuccess = {
+                        Toast.makeText(context, "Backup created", Toast.LENGTH_SHORT).show()
+                      },
+                      onFailure = {
+                        Toast.makeText(context, "Backup failed: ${it.message}", Toast.LENGTH_LONG).show()
+                      },
+                    )
+                  }
+                },
+                enabled = backupFolder.isNotBlank(),
+              )
+            }
+          }
+
           // MPV Configuration Section
           item {
             PreferenceSectionHeader(title = "MPV Configuration")
@@ -437,6 +610,107 @@ object AdvancedPreferencesScreen : Screen {
           }
           
           // Scripts Section
+          item {
+            PreferenceSectionHeader(title = stringResource(R.string.pref_plugins_category))
+          }
+
+          item {
+            val pluginsEnabled by preferences.pluginsEnabled.collectAsState()
+            val enableBundledScripts by preferences.enableBundledScripts.collectAsState()
+            val scriptSearchDirs by preferences.scriptSearchDirs.collectAsState()
+            val scriptOpts by preferences.scriptOpts.collectAsState()
+
+            PreferenceCard {
+              SwitchPreference(
+                value = pluginsEnabled,
+                onValueChange = { preferences.pluginsEnabled.set(it) },
+                title = { Text(stringResource(R.string.pref_plugins_enabled_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_plugins_enabled_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              SwitchPreference(
+                value = enableBundledScripts,
+                onValueChange = { preferences.enableBundledScripts.set(it) },
+                title = { Text(stringResource(R.string.pref_enable_bundled_scripts_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_enable_bundled_scripts_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                enabled = pluginsEnabled,
+              )
+
+              PreferenceDivider()
+
+              TextFieldPreference(
+                value = scriptSearchDirs,
+                onValueChange = { preferences.scriptSearchDirs.set(it) },
+                textToValue = { it },
+                title = { Text(stringResource(R.string.pref_script_search_dirs_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_script_search_dirs_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                textField = { value, onValueChange, _ ->
+                  TextField(
+                    value,
+                    onValueChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                  )
+                },
+                enabled = pluginsEnabled,
+              )
+
+              PreferenceDivider()
+
+              TextFieldPreference(
+                value = scriptOpts,
+                onValueChange = { preferences.scriptOpts.set(it) },
+                textToValue = { it },
+                title = { Text(stringResource(R.string.pref_script_opts_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_script_opts_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                textField = { value, onValueChange, _ ->
+                  TextField(
+                    value,
+                    onValueChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                  )
+                },
+                enabled = pluginsEnabled,
+              )
+
+              PreferenceDivider()
+
+              Preference(
+                title = {
+                  Text(
+                    stringResource(R.string.pref_plugins_apply_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                enabled = false,
+              )
+            }
+          }
+
           // History Section
           item {
             PreferenceSectionHeader(title = "History")
@@ -617,9 +891,201 @@ object AdvancedPreferencesScreen : Screen {
                   }
                 },
               )
+
+              PreferenceDivider()
+
+              // Unified Clear All Caches
+              Preference(
+                title = { Text(text = "Clear All Caches") },
+                summary = {
+                  Text(
+                    text = "Clear config cache, thumbnail cache, font cache, image cache, and playback history",
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                onClick = {
+                  scope.launch(Dispatchers.IO) {
+                    // Clear config cache
+                    val mpvConfFile = File(context.filesDir, "mpv.conf")
+                    mpvConfFile.delete()
+                    preferences.mpvConf.delete()
+                    
+                    // Clear thumbnail cache
+                    thumbnailRepository.clearThumbnailCache()
+                    
+                    // Clear font cache
+                    val fontsDir = File(context.filesDir.path + "/fonts")
+                    if (fontsDir.exists()) {
+                      fontsDir.listFiles()?.forEach { file ->
+                        if (file.isFile &&
+                          file.name
+                            .lowercase()
+                            .matches(".*\\.[ot]tf$".toRegex())
+                        ) {
+                          file.delete()
+                        }
+                      }
+                    }
+                    
+                    // Clear image cache
+                    val imageCacheDir = File(context.cacheDir, "images")
+                    if (imageCacheDir.exists()) {
+                      imageCacheDir.listFiles()?.forEach { it.delete() }
+                    }
+                    
+                    // Clear playback history
+                    mpvexDatabase.videoDataDao().clearAllPlaybackStates()
+                    RecentlyPlayedOps.clearAll()
+                    
+                    withContext(Dispatchers.Main) {
+                      Toast
+                        .makeText(
+                          context,
+                          "All caches cleared",
+                          Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                  }
+                },
+              )
             }
           }
           
+          // Private Folder Section (P1-3)
+          item {
+            PreferenceSectionHeader(title = stringResource(R.string.pref_private_folder_category))
+          }
+          
+          item {
+            val privateFolderEnabled by preferences.privateFolderEnabled.collectAsState()
+            val privateFolderPath by preferences.privateFolderPath.collectAsState()
+            val privateFolderTimeout by preferences.privateFolderTimeout.collectAsState()
+
+            PreferenceCard {
+              SwitchPreference(
+                value = privateFolderEnabled,
+                onValueChange = { preferences.privateFolderEnabled.set(it) },
+                title = { Text(stringResource(R.string.pref_private_folder_enabled_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_private_folder_enabled_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              TextFieldPreference(
+                value = privateFolderPath,
+                onValueChange = { preferences.privateFolderPath.set(it) },
+                textToValue = { it },
+                title = { Text(stringResource(R.string.pref_private_folder_path_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_private_folder_path_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                textField = { value, onValueChange, _ ->
+                  TextField(
+                    value,
+                    onValueChange,
+                    modifier = Modifier.fillMaxWidth(),
+                  )
+                },
+                enabled = privateFolderEnabled,
+              )
+
+              PreferenceDivider()
+
+              SliderPreference(
+                value = privateFolderTimeout.toFloat(),
+                onValueChange = { preferences.privateFolderTimeout.set(it.toInt()) },
+                title = { Text(stringResource(R.string.pref_private_folder_timeout_title)) },
+                valueRange = 1f..60f,
+                summary = {
+                  Text(
+                    "${privateFolderTimeout} min",
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                onSliderValueChange = { preferences.privateFolderTimeout.set(it.toInt()) },
+                sliderValue = privateFolderTimeout.toFloat(),
+                enabled = privateFolderEnabled,
+              )
+            }
+          }
+
+          // Font Management Section (P1-3)
+          item {
+            PreferenceSectionHeader(title = stringResource(R.string.pref_font_management_category))
+          }
+
+          item {
+            val fontDir by preferences.fontDir.collectAsState()
+            val autoDownloadFonts by preferences.autoDownloadFonts.collectAsState()
+            val preferredFontLanguage by preferences.preferredFontLanguage.collectAsState()
+
+            PreferenceCard {
+              TextFieldPreference(
+                value = fontDir,
+                onValueChange = { preferences.fontDir.set(it) },
+                textToValue = { it },
+                title = { Text(stringResource(R.string.pref_font_dir_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_font_dir_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                textField = { value, onValueChange, _ ->
+                  TextField(
+                    value,
+                    onValueChange,
+                    modifier = Modifier.fillMaxWidth(),
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              SwitchPreference(
+                value = autoDownloadFonts,
+                onValueChange = { preferences.autoDownloadFonts.set(it) },
+                title = { Text(stringResource(R.string.pref_auto_download_fonts_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_auto_download_fonts_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              TextFieldPreference(
+                value = preferredFontLanguage,
+                onValueChange = { preferences.preferredFontLanguage.set(it) },
+                textToValue = { it },
+                title = { Text(stringResource(R.string.pref_preferred_font_language_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_preferred_font_language_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                textField = { value, onValueChange, _ ->
+                  TextField(
+                    value,
+                    onValueChange,
+                    modifier = Modifier.fillMaxWidth(),
+                  )
+                },
+              )
+            }
+          }
+
           // Logging Section
           item {
             PreferenceSectionHeader(title = "Logging")
@@ -644,7 +1110,7 @@ object AdvancedPreferencesScreen : Screen {
               )
               
               PreferenceDivider()
-              
+
               Preference(
                 title = { Text(stringResource(R.string.pref_advanced_dump_logs_title)) },
                 summary = { 
@@ -661,6 +1127,56 @@ object AdvancedPreferencesScreen : Screen {
                     clipboard.setText(AnnotatedString(CrashActivity.concatLogs(deviceInfo, null, logcat)))
                     CrashActivity.shareLogs(deviceInfo, null, logcat, activity)
                   }
+                },
+              )
+
+              PreferenceDivider()
+
+              // P2-7: Save logs to a file via SAF
+              val logExportLauncher =
+                rememberLauncherForActivityResult(
+                  contract = ActivityResultContracts.CreateDocument("text/plain"),
+                ) { uri ->
+                  uri ?: return@rememberLauncherForActivityResult
+                  scope.launch(Dispatchers.IO) {
+                    runCatching {
+                      val deviceInfo = CrashActivity.collectDeviceInfo()
+                      val logcat = CrashActivity.collectLogcat()
+                      val content = CrashActivity.concatLogs(deviceInfo, null, logcat)
+                      context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(content.toByteArray())
+                      } ?: error("Failed to open output stream")
+                    }.onSuccess {
+                      withContext(Dispatchers.Main) {
+                        Toast.makeText(context, "Logs saved", Toast.LENGTH_SHORT).show()
+                      }
+                    }.onFailure { e ->
+                      withContext(Dispatchers.Main) {
+                        Toast.makeText(context, "Save failed: ${e.message}", Toast.LENGTH_LONG).show()
+                      }
+                    }
+                  }
+                }
+
+              Preference(
+                title = { Text(stringResource(R.string.pref_advanced_save_logs_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_advanced_save_logs_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+                icon = {
+                  Icon(
+                    Icons.Outlined.FileDownload,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                  )
+                },
+                onClick = {
+                  val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
+                    .format(java.util.Date())
+                  logExportLauncher.launch("tplayer_logs_$stamp.txt")
                 },
               )
             }

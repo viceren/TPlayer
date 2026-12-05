@@ -130,15 +130,34 @@ import kotlin.math.abs
 @Suppress("CompositionLocalAllowlist")
 val LocalPlayerButtonsClickEvent = staticCompositionLocalOf { {} }
 
+/**
+ * 控件动画时长（对齐 NeoPlayer 的 Cinematic / Standard / None 三档），
+ * 并乘以用户的动画速度倍率。
+ */
+@Composable
+private fun controlsAnimDuration(baseMillis: Int): Int {
+  val prefs = koinInject<AppearancePreferences>()
+  val animStyle by prefs.controlsAnimStyle.collectAsState()
+  val speed by prefs.animationSpeed.collectAsState()
+  val base = when (animStyle) {
+    AppearancePreferences.ControlsAnimStyle.None -> 0
+    AppearancePreferences.ControlsAnimStyle.Standard -> (baseMillis * 0.7f).toInt()
+    AppearancePreferences.ControlsAnimStyle.Cinematic -> baseMillis
+  }
+  return (base / speed.coerceIn(0.25f, 3f)).toInt()
+}
+
+@Composable
 fun <T> playerControlsExitAnimationSpec(): FiniteAnimationSpec<T> =
   tween(
-    durationMillis = 300,
+    durationMillis = controlsAnimDuration(300),
     easing = FastOutSlowInEasing,
   )
 
+@Composable
 fun <T> playerControlsEnterAnimationSpec(): FiniteAnimationSpec<T> =
   tween(
-    durationMillis = 100,
+    durationMillis = controlsAnimDuration(100),
     easing = LinearOutSlowInEasing,
   )
 
@@ -158,6 +177,7 @@ fun PlayerControls(
   val spacing = MaterialTheme.spacing
   val appearancePreferences = koinInject<AppearancePreferences>()
   val hideBackground by appearancePreferences.hidePlayerButtonsBackground.collectAsState()
+  val uiStyle = rememberPlayerUiStyle()
   val playerPreferences = koinInject<PlayerPreferences>()
   val audioPreferences = koinInject<AudioPreferences>()
   val showSystemStatusBar by playerPreferences.showSystemStatusBar.collectAsState()
@@ -632,7 +652,7 @@ fun PlayerControls(
           when {
             pausedForCache == true && showLoadingCircle -> {
               LoadingIndicator(
-                modifier = Modifier.size(96.dp),
+                modifier = Modifier.size(uiStyle.scaled(96.dp)),
               )
             }
 
@@ -652,7 +672,7 @@ fun PlayerControls(
                   Surface(
                     modifier =
                       Modifier
-                        .size(56.dp)
+                        .size(uiStyle.scaled(56.dp))
                         .clip(CircleShape)
                         .clickable(
                           enabled = viewModel.hasPrevious(),
@@ -663,7 +683,7 @@ fun PlayerControls(
                         )
                         .then(
                           if (hideBackground) {
-                            Modifier.background(brush = buttonShadow, shape = CircleShape)
+                            Modifier
                           } else {
                             Modifier
                           },
@@ -707,7 +727,7 @@ fun PlayerControls(
                   Surface(
                     modifier =
                       Modifier
-                        .size(64.dp)
+                        .size(uiStyle.scaled(64.dp))
                         .clip(CircleShape)
                         .clickable(interaction, ripple(), onClick = {
                           resetControlsTimestamp = System.currentTimeMillis()
@@ -715,7 +735,7 @@ fun PlayerControls(
                         })
                         .then(
                           if (hideBackground) {
-                            Modifier.background(brush = buttonShadow, shape = CircleShape)
+                            Modifier
                           } else {
                             Modifier
                           },
@@ -750,7 +770,7 @@ fun PlayerControls(
                   Surface(
                     modifier =
                       Modifier
-                        .size(56.dp)
+                        .size(uiStyle.scaled(56.dp))
                         .clip(CircleShape)
                         .clickable(
                           enabled = viewModel.hasNext(),
@@ -761,7 +781,7 @@ fun PlayerControls(
                         )
                         .then(
                           if (hideBackground) {
-                            Modifier.background(brush = buttonShadow, shape = CircleShape)
+                            Modifier
                           } else {
                             Modifier
                           },
@@ -806,7 +826,7 @@ fun PlayerControls(
                 Surface(
                   modifier =
                     Modifier
-                      .size(64.dp)
+                      .size(uiStyle.scaled(64.dp))
                       .clip(CircleShape)
                       .clickable(interaction, ripple(), onClick = {
                         resetControlsTimestamp = System.currentTimeMillis()
@@ -814,7 +834,7 @@ fun PlayerControls(
                       })
                       .then(
                         if (hideBackground) {
-                          Modifier.background(brush = buttonShadow, shape = CircleShape)
+                          Modifier
                         } else {
                           Modifier
                         },
@@ -1249,5 +1269,13 @@ fun PlayerControls(
       panelShown = panel,
       onDismissRequest = { onOpenPanel(Panels.None) },
     )
+
+    // P2-7: developer debug overlay (top-left, above controls)
+    androidx.compose.foundation.layout.Box(
+      modifier = modifier.fillMaxSize(),
+      contentAlignment = androidx.compose.ui.Alignment.TopStart,
+    ) {
+      DebugOverlay()
+    }
   }
 }

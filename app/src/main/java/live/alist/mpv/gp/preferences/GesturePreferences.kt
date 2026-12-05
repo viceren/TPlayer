@@ -17,4 +17,12 @@ class GesturePreferences(
   val mediaPlayGesture = preferenceStore.getEnum("media_play_gesture", SingleActionGesture.PlayPause)
   val mediaNextGesture = preferenceStore.getEnum("media_next_gesture", SingleActionGesture.Seek)
   val tapThumbnailToSelect = preferenceStore.getBoolean("tap_thumbnail_to_select", false)
+
+  // Gesture details (P0)
+  val verticalSliderWidth = preferenceStore.getInt("gesture_vertical_slider_width", 60) // dp
+  val showSeekTime = preferenceStore.getBoolean("gesture_show_seek_time", true)
+  val doubleTapLeftAreaAction = preferenceStore.getEnum("gesture_double_tap_left_area", SingleActionGesture.Seek)
+  val doubleTapRightAreaAction = preferenceStore.getEnum("gesture_double_tap_right_area", SingleActionGesture.Seek)
+  val swipeToDismissEnabled = preferenceStore.getBoolean("gesture_swipe_to_dismiss", false)
+  val pinchToZoomEnabled = preferenceStore.getBoolean("gesture_pinch_to_zoom", true)
 }

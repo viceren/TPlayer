@@ -21,6 +21,7 @@ import live.alist.mpv.gp.ui.player.controls.components.sheets.MoreSheet
 import live.alist.mpv.gp.ui.player.controls.components.sheets.PlaybackSpeedSheet
 import live.alist.mpv.gp.ui.player.controls.components.sheets.PlaylistSheet
 import live.alist.mpv.gp.ui.player.controls.components.sheets.SubtitlesSheet
+import live.alist.mpv.gp.ui.player.controls.components.sheets.AiSubtitleDialog
 import live.alist.mpv.gp.ui.player.controls.components.sheets.OnlineSubtitleSearchSheet
 import live.alist.mpv.gp.ui.player.controls.components.sheets.VideoZoomSheet
 import live.alist.mpv.gp.utils.media.MediaInfoParser
@@ -91,6 +92,9 @@ fun PlayerSheets(
       } else null
 
       var showFilePicker by remember { mutableStateOf(false) }
+      var showAiSubtitleDialog by remember { mutableStateOf(false) }
+      var showTranslationDialog by remember { mutableStateOf(false) }
+      val sheetContext = androidx.compose.ui.platform.LocalContext.current
 
       if (showFilePicker) {
           live.alist.mpv.gp.ui.browser.dialogs.FilePickerDialog(
@@ -133,8 +137,29 @@ fun PlayerSheets(
         onOpenSubtitleSettings = { onOpenPanel(Panels.SubtitleSettings) },
         onOpenSubtitleDelay = { onOpenPanel(Panels.SubtitleDelay) },
         onOpenOnlineSearch = { onShowSheet(Sheets.OnlineSubtitleSearch) },
+        onOpenAiSubtitle = { showAiSubtitleDialog = true },
+        onOpenTranslation = { showTranslationDialog = true },
+        onToggleBilingual = { viewModel.toggleBilingualSubtitles() },
+        onToggleRealtime = {
+          (sheetContext as? live.alist.mpv.gp.ui.player.PlayerActivity)?.toggleRealtimeSubtitles()
+        },
         onDismissRequest = onDismissRequest
       )
+
+      if (showAiSubtitleDialog) {
+        AiSubtitleDialog(
+          onDismissRequest = { showAiSubtitleDialog = false },
+          onSubtitleReady = { uri -> onAddSubtitle(uri) }
+        )
+      }
+
+      if (showTranslationDialog) {
+        live.alist.mpv.gp.ui.player.controls.components.sheets.SubtitleTranslationDialog(
+          viewModel = viewModel,
+          onDismissRequest = { showTranslationDialog = false },
+          onSubtitleReady = { uri -> onAddSubtitle(uri) }
+        )
+      }
     }
 
     Sheets.OnlineSubtitleSearch -> {

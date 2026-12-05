@@ -3,6 +3,7 @@ package live.alist.mpv.gp.preferences
 import android.content.Context
 import android.net.Uri
 import android.util.Xml
+import androidx.documentfile.provider.DocumentFile
 import live.alist.mpv.gp.database.MpvExDatabase
 import live.alist.mpv.gp.domain.network.NetworkConnection
 import live.alist.mpv.gp.domain.network.NetworkProtocol
@@ -22,6 +23,7 @@ class SettingsManager(
   private val context: Context,
   private val preferenceStore: PreferenceStore,
   private val database: MpvExDatabase,
+  private val backupPreferences: BackupPreferences,
 ) {
   companion object {
     private const val TAG_ROOT = "mpvExSettings"
@@ -44,6 +46,61 @@ class SettingsManager(
     private const val TYPE_BOOLEAN = "boolean"
     private const val TYPE_STRING_SET = "stringSet"
     private const val STRING_SET_SEPARATOR = "|||"
+
+    // Sensitive keys that should NOT be exported (security/privacy)
+    // These contain API keys, passwords, tokens, PIN hashes, etc.
+    private val SENSITIVE_KEYS = setOf(
+      // API Keys
+      "opensubtitles_api_key",
+      "opensubtitles_user_agent",
+      "subdl_api_key",
+      "ai_openai_api_key",
+      "ai_anthropic_api_key",
+      "ai_groq_api_key",
+      "ai_deepseek_api_key",
+      "ai_glm_api_key",
+      "ai_qwen_api_key",
+      "ai_siliconflow_api_key",
+      "ai_openrouter_api_key",
+      "ai_opencode_api_key",
+      "ai_together_api_key",
+      "ai_custom_asr_api_key",
+      "online_asr_api_key",
+      "ai_custom_translation_api_key",
+      "ai_deepl_api_key",
+      // Proxy/Network
+      "download_proxy_password",
+      "download_proxy_username",
+      "webdav_backup_path", // Contains credentials in URL sometimes
+      // Private folder
+      "private_folder_pin_hash",
+      // Custom ASR/Translation endpoints with keys
+      "ai_custom_asr_base_url",
+      "ai_custom_translation_base_url",
+      "ai_deepl_base_url",
+    )
+
+    // Sensitive key patterns (wildcard support)
+    private val SENSITIVE_KEY_PATTERNS = listOf(
+      "ai_subtitle_model_config_*",
+    )
+
+    private fun isSensitiveKey(key: String): Boolean {
+      if (key in SENSITIVE_KEYS) return true
+      for (pattern in SENSITIVE_KEY_PATTERNS) {
+        if (pattern.endsWith("*")) {
+          val prefix = pattern.substring(0, pattern.length - 1)
+          if (key.startsWith(prefix)) return true
+        } else if (key == pattern) {
+          return true
+        }
+      }
+      return false
+    }
+
+    /** Theme editor overrides, excluded when "include theme" is off. */
+    private fun isThemeKey(key: String): Boolean =
+      key.startsWith("theme_editor_")
   }
 
 
@@ -72,6 +129,47 @@ class SettingsManager(
       }
     }
 
+  /**
+   * Writes a settings export into the folder selected for automatic backups,
+   * named with a timestamp, then prunes older files beyond [keepCount].
+   */
+  suspend fun runAutoBackup(): Result<Uri> =
+    withContext(Dispatchers.IO) {
+      try {
+        val folderUri = backupPreferences.autoBackupFolderUri.get()
+        if (folderUri.isBlank()) return@withContext Result.failure(Exception("No backup folder configured"))
+
+        val tree = DocumentFile.fromTreeUri(context, Uri.parse(folderUri))
+          ?: return@withContext Result.failure(Exception("Cannot access backup folder"))
+        if (!tree.canWrite()) return@withContext Result.failure(Exception("Backup folder is not writable"))
+
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+        val file = tree.createFile("text/xml", "tplayer_backup_$stamp.xml")
+          ?: return@withContext Result.failure(Exception("Failed to create backup file"))
+
+        context.contentResolver.openOutputStream(file.uri)?.use { stream ->
+          writeSettingsToXml(stream)
+        } ?: return@withContext Result.failure(Exception("Failed to open backup output stream"))
+
+        pruneOldBackups(tree, backupPreferences.autoBackupKeepCount.get())
+        backupPreferences.lastBackupTime.set(System.currentTimeMillis())
+
+        Result.success(file.uri)
+      } catch (e: Exception) {
+        Result.failure(e)
+      }
+    }
+
+  private fun pruneOldBackups(
+    tree: DocumentFile,
+    keepCount: Int,
+  ) {
+    val backups = tree.listFiles()
+      .filter { it.isFile && (it.name ?: "").startsWith("tplayer_backup_") }
+      .sortedByDescending { it.name }
+    backups.drop(keepCount.coerceAtLeast(1)).forEach { it.delete() }
+  }
+
 
   private suspend fun writeSettingsToXml(outputStream: OutputStream): ExportStats {
     val serializer: XmlSerializer = Xml.newSerializer()
@@ -90,9 +188,14 @@ class SettingsManager(
     val exportedKeys = mutableListOf<String>()
 
     serializer.startTag(null, TAG_PREFERENCES)
-    val allPreferences = preferenceStore.getAll()
-    for ((key, value) in allPreferences) {
-      if (value != null) {
+    if (backupPreferences.includePreferences.get()) {
+      // Theme editor overrides are part of the appearance block; both are
+      // controlled by includePreferences / includeTheme respectively.
+      val includeTheme = backupPreferences.includeTheme.get()
+      val allPreferences = preferenceStore.getAll()
+      for ((key, value) in allPreferences) {
+        if (value == null || isSensitiveKey(key)) continue
+        if (!includeTheme && isThemeKey(key)) continue
         writePreference(serializer, key, value)
         exportedCount++
         exportedKeys.add("pref:$key")
@@ -102,14 +205,16 @@ class SettingsManager(
 
     serializer.startTag(null, TAG_DATABASE)
 
-    val networkConnections = database.networkConnectionDao().getAllConnectionsList()
-    serializer.startTag(null, TAG_NETWORK_CONNECTIONS)
-    networkConnections.forEach { connection ->
-      writeNetworkConnection(serializer, connection)
-      exportedCount++
-      exportedKeys.add("network:${connection.name}")
+    if (backupPreferences.includeNetworkConnections.get()) {
+      val networkConnections = database.networkConnectionDao().getAllConnectionsList()
+      serializer.startTag(null, TAG_NETWORK_CONNECTIONS)
+      networkConnections.forEach { connection ->
+        writeNetworkConnection(serializer, connection)
+        exportedCount++
+        exportedKeys.add("network:${connection.name}")
+      }
+      serializer.endTag(null, TAG_NETWORK_CONNECTIONS)
     }
-    serializer.endTag(null, TAG_NETWORK_CONNECTIONS)
 
     serializer.endTag(null, TAG_DATABASE)
 
@@ -310,3 +415,4 @@ class SettingsManager(
     val exportedKeys: List<String>,
   )
 }
+

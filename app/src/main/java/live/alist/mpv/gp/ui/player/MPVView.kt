@@ -147,8 +147,51 @@ class MPVView(
     // Anime4K shader initialization (MUST be in initOptions, not after file load!)
     applyAnime4KShaders()
 
+    setupPlugins()
     setupSubtitlesOptions()
     setupAudioOptions()
+  }
+
+  /**
+   * Applies plugin / Lua script preferences (P2-4).
+   *
+   * MPV loads scripts placed in <files-dir>/scripts automatically. This method:
+   * - disables script loading entirely when plugins are turned off
+   * - adds extra user script search directories
+   * - injects custom script-opts (key=value lines)
+   */
+  private fun setupPlugins() {
+    try {
+      if (!advancedPreferences.pluginsEnabled.get()) {
+        MPVLib.setOptionString("load-scripts", "no")
+        MPVLib.setOptionString("load-auto-profiles", "no")
+        return
+      }
+
+      // Extra script directories (one per line), relative entries resolved against filesDir
+      val extraDirs =
+        advancedPreferences.scriptSearchDirs
+          .get()
+          .lineSequence()
+          .map { it.trim() }
+          .filter { it.isNotEmpty() }
+          .map { path ->
+            if (path.startsWith("/")) path else "${context.filesDir.path}/$path"
+          }.toList()
+
+      val bundledDir = "${context.filesDir.path}/scripts"
+      val allDirs = (listOf(bundledDir) + extraDirs).joinToString(";")
+      MPVLib.setOptionString("script-search-dirs", allDirs)
+
+      // Custom script-opts: merge into the script-opts folder file MPV reads automatically
+      val customOpts = advancedPreferences.scriptOpts.get().trim()
+      if (customOpts.isNotEmpty()) {
+        val optsDir = java.io.File(context.filesDir, "script-opts").apply { mkdirs() }
+        java.io.File(optsDir, "custom.conf").writeText(customOpts)
+      }
+    } catch (e: Exception) {
+      android.util.Log.e("MPVView", "Error applying plugin options", e)
+    }
   }
 
   override fun observeProperties() {

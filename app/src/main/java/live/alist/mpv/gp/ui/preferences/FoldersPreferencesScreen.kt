@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -33,9 +34,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,9 +56,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import live.alist.mpv.gp.R
 import live.alist.mpv.gp.domain.media.model.VideoFolder
 import live.alist.mpv.gp.preferences.AppearancePreferences
+import live.alist.mpv.gp.preferences.BrowserPreferences
 import live.alist.mpv.gp.preferences.FoldersPreferences
 import live.alist.mpv.gp.preferences.preference.collectAsState
 import live.alist.mpv.gp.presentation.Screen
@@ -69,6 +79,7 @@ object FoldersPreferencesScreen : Screen {
   @Composable
   override fun Content() {
     val preferences = koinInject<FoldersPreferences>()
+    val browserPreferences = koinInject<BrowserPreferences>()
     val backstack = LocalBackStack.current
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -141,6 +152,20 @@ object FoldersPreferencesScreen : Screen {
 
           Spacer(modifier = Modifier.height(16.dp))
         }
+
+        // Folder Filtering Section
+        if (!selectionState.isInSelectionMode) {
+          FolderFilteringSection(browserPreferences = browserPreferences)
+          Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        // Blacklist Section
+        Text(
+          text = stringResource(R.string.pref_folders_blacklist),
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.Bold,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
 
         if (blacklistedFolders.isEmpty()) {
           Box(
@@ -261,6 +286,196 @@ object FoldersPreferencesScreen : Screen {
         },
       )
     }
+  }
+}
+
+@Composable
+private fun FolderFilteringSection(browserPreferences: BrowserPreferences) {
+  val includeHiddenFolders by browserPreferences.includeHiddenFolders.collectAsState()
+  val includeNoMediaFolders by browserPreferences.includeNoMediaFolders.collectAsState()
+  val useWhitelist by browserPreferences.useWhitelist.collectAsState()
+  val scanMinDurationSeconds by browserPreferences.scanMinDurationSeconds.collectAsState()
+  val scanMinSizeBytes by browserPreferences.scanMinSizeBytes.collectAsState()
+
+  var minDurationText by remember { mutableStateOf(scanMinDurationSeconds.toString()) }
+  var minSizeText by remember { mutableStateOf(formatSize(scanMinSizeBytes)) }
+
+  Card(
+    modifier = Modifier.fillMaxWidth(),
+    colors = CardDefaults.cardColors(
+      containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+    ),
+  ) {
+    Column(modifier = Modifier.padding(16.dp)) {
+      Text(
+        text = stringResource(R.string.pref_folders_filter_category),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+      )
+      Spacer(modifier = Modifier.height(16.dp))
+
+      // Include hidden folders
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column {
+          Text(
+            text = stringResource(R.string.pref_folders_include_hidden_title),
+            style = MaterialTheme.typography.bodyLarge,
+          )
+          Text(
+            text = stringResource(R.string.pref_folders_include_hidden_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        Switch(
+          checked = includeHiddenFolders,
+          onCheckedChange = { browserPreferences.includeHiddenFolders.set(it) },
+        )
+      }
+
+      Spacer(modifier = Modifier.height(12.dp))
+
+      // Include .nomedia folders
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column {
+          Text(
+            text = stringResource(R.string.pref_folders_include_nomedia_title),
+            style = MaterialTheme.typography.bodyLarge,
+          )
+          Text(
+            text = stringResource(R.string.pref_folders_include_nomedia_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        Switch(
+          checked = includeNoMediaFolders,
+          onCheckedChange = { browserPreferences.includeNoMediaFolders.set(it) },
+        )
+      }
+
+      Spacer(modifier = Modifier.height(12.dp))
+
+      // Use whitelist mode
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column {
+          Text(
+            text = stringResource(R.string.pref_folders_use_whitelist_title),
+            style = MaterialTheme.typography.bodyLarge,
+          )
+          Text(
+            text = stringResource(R.string.pref_folders_use_whitelist_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        Switch(
+          checked = useWhitelist,
+          onCheckedChange = { browserPreferences.useWhitelist.set(it) },
+        )
+      }
+
+      Spacer(modifier = Modifier.height(12.dp))
+
+      // Minimum video duration
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column {
+          Text(
+            text = stringResource(R.string.pref_folders_min_duration_title),
+            style = MaterialTheme.typography.bodyLarge,
+          )
+          Text(
+            text = stringResource(R.string.pref_folders_min_duration_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        TextField(
+          value = minDurationText,
+          onValueChange = { text ->
+            minDurationText = text
+            text.toIntOrNull()?.let { browserPreferences.scanMinDurationSeconds.set(it) }
+          },
+          modifier = Modifier.width(120.dp),
+          singleLine = true,
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+          textStyle = MaterialTheme.typography.bodyMedium,
+        )
+      }
+
+      Spacer(modifier = Modifier.height(12.dp))
+
+      // Minimum video file size
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column {
+          Text(
+            text = stringResource(R.string.pref_folders_min_size_title),
+            style = MaterialTheme.typography.bodyLarge,
+          )
+          Text(
+            text = stringResource(R.string.pref_folders_min_size_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        TextField(
+          value = minSizeText,
+          onValueChange = { text ->
+            minSizeText = text
+            parseSize(text)?.let { browserPreferences.scanMinSizeBytes.set(it) }
+          },
+          modifier = Modifier.width(120.dp),
+          singleLine = true,
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+          textStyle = MaterialTheme.typography.bodyMedium,
+        )
+      }
+    }
+  }
+}
+
+private fun formatSize(bytes: Long): String {
+  return when {
+    bytes >= 1024 * 1024 -> "${bytes / (1024 * 1024)} MB"
+    bytes >= 1024 -> "${bytes / 1024} KB"
+    else -> "$bytes B"
+  }
+}
+
+private fun parseSize(text: String): Long? {
+  val trimmed = text.trim().uppercase()
+  return try {
+    if (trimmed.endsWith("MB")) {
+      trimmed.removeSuffix("MB").trim().toLong() * 1024 * 1024
+    } else if (trimmed.endsWith("KB")) {
+      trimmed.removeSuffix("KB").trim().toLong() * 1024
+    } else if (trimmed.endsWith("B")) {
+      trimmed.removeSuffix("B").trim().toLong()
+    } else {
+      trimmed.toLong()
+    }
+  } catch (e: Exception) {
+    null
   }
 }
 

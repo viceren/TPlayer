@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import live.alist.mpv.gp.preferences.PlayerButton
@@ -36,6 +37,7 @@ import live.alist.mpv.gp.ui.player.Sheets
 import live.alist.mpv.gp.ui.player.VideoAspect
 import live.alist.mpv.gp.ui.player.controls.components.ControlsButton
 import live.alist.mpv.gp.ui.player.controls.components.ControlsGroup
+import live.alist.mpv.gp.ui.player.controls.rememberPlayerUiStyle
 import live.alist.mpv.gp.ui.theme.controlColor
 import live.alist.mpv.gp.ui.theme.spacing
 import dev.vivvvek.seeker.Segment
@@ -132,8 +134,8 @@ fun TopPlayerControlsPortrait(
                 text = mediaTitle ?: "",
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium,
-                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f, fill = false),
               )
@@ -163,6 +165,7 @@ fun BottomPlayerControlsPortrait(
   viewModel: PlayerViewModel,
   activity: PlayerActivity,
 ) {
+  val uiStyle = rememberPlayerUiStyle()
   Row(
     modifier = Modifier
       .fillMaxWidth()
@@ -190,7 +193,7 @@ fun BottomPlayerControlsPortrait(
           activity = activity,
           decoder = decoder,
           playbackSpeed = playbackSpeed,
-          buttonSize = 48.dp,
+          buttonSize = uiStyle.scaled(48.dp),
         )
       }
     }

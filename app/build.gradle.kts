@@ -191,6 +191,12 @@ dependencies {
   implementation(libs.compose.prefs)
 
   implementation(libs.accompanist.permissions)
+  implementation("androidx.mediarouter:mediarouter:1.6.0")
+implementation("androidx.media:media:1.6.0")
+implementation("androidx.media2:media2-session:1.2.1")
+
+  // 字幕翻译：ML Kit 离线翻译（59 种语言，需按需下载语言包）
+  implementation("com.google.mlkit:translate:17.0.3")
 
   implementation(libs.room.runtime)
   ksp(libs.room.compiler)

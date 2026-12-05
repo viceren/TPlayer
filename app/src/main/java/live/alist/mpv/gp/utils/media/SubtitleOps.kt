@@ -37,6 +37,7 @@ object SubtitleOps : KoinComponent {
     videoFilePath: String,
     videoFileName: String,
     networkConnectionId: Long = -1L,
+    loadAllInDirectory: Boolean = false,
   ) = withContext(Dispatchers.IO) {
     try {
       // Skip file descriptor URIs (these don't have a parent directory concept)
@@ -48,7 +49,7 @@ object SubtitleOps : KoinComponent {
       // Check if this is a network file with connection ID (SMB/FTP/WebDAV via proxy)
       if (networkConnectionId != -1L) {
         // For network files, scan the directory using network client
-        autoloadNetworkFileSubtitles(videoFilePath, videoFileName, networkConnectionId)
+        autoloadNetworkFileSubtitles(videoFilePath, videoFileName, networkConnectionId, loadAllInDirectory)
         return@withContext
       }
 
@@ -61,10 +62,10 @@ object SubtitleOps : KoinComponent {
           return@withContext
         }
         // For network streams, try to load subtitles with common extensions
-        autoloadNetworkSubtitles(videoFilePath, videoFileName)
+        autoloadNetworkSubtitles(videoFilePath, videoFileName, loadAllInDirectory)
       } else {
         // For local files, scan the directory
-        autoloadLocalSubtitles(videoFilePath, videoFileName)
+        autoloadLocalSubtitles(videoFilePath, videoFileName, loadAllInDirectory)
       }
     } catch (e: Exception) {
       Log.e(TAG, "Error loading subtitles", e)
@@ -79,6 +80,7 @@ object SubtitleOps : KoinComponent {
     videoFilePath: String,
     videoFileName: String,
     networkConnectionId: Long,
+    loadAllInDirectory: Boolean,
   ) {
     try {
       Log.d(TAG, "Autoloading subtitles for network file: $videoFilePath")
@@ -111,11 +113,11 @@ object SubtitleOps : KoinComponent {
 
       val files = filesResult.getOrNull() ?: emptyList()
       
-      // Filter for subtitle files that match the video base name
+      // Filter for subtitle files
       val subtitles = files.filter { file ->
         !file.isDirectory &&
           isSubtitleFile(file.name) &&
-          file.name.substringBeforeLast('.').startsWith(baseName, ignoreCase = true)
+          (loadAllInDirectory || file.name.substringBeforeLast('.').startsWith(baseName, ignoreCase = true))
       }
 
       if (subtitles.isEmpty()) {
@@ -183,6 +185,7 @@ object SubtitleOps : KoinComponent {
   private suspend fun autoloadLocalSubtitles(
     videoFilePath: String,
     videoFileName: String,
+    loadAllInDirectory: Boolean,
   ) {
     val videoFile = File(videoFilePath)
     val videoDirectory = videoFile.parentFile ?: return
@@ -192,7 +195,7 @@ object SubtitleOps : KoinComponent {
       videoDirectory.listFiles()?.filter { file ->
         file.isFile &&
           isSubtitleFile(file.name) &&
-          file.nameWithoutExtension.startsWith(baseName, ignoreCase = true)
+          (loadAllInDirectory || file.nameWithoutExtension.startsWith(baseName, ignoreCase = true))
       } ?: emptyList()
 
     if (subtitles.isNotEmpty()) {
@@ -211,7 +214,11 @@ object SubtitleOps : KoinComponent {
   private suspend fun autoloadNetworkSubtitles(
     videoFilePath: String,
     videoFileName: String,
+    loadAllInDirectory: Boolean,
   ) {
+    // For network streams (HTTP/FTP), we can't list directory contents
+    // So we try common extensions based on the base name
+    // loadAllInDirectory is not applicable for direct network streams
     // Get base name without extension
     val baseName = videoFileName.substringBeforeLast('.')
 

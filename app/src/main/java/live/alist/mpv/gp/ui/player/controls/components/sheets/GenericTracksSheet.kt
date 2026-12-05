@@ -1,6 +1,7 @@
 package live.alist.mpv.gp.ui.player.controls.components.sheets
 
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import live.alist.mpv.gp.R
@@ -45,6 +47,7 @@ fun <T> GenericTracksSheet(
   
   PlayerSheet(onDismissRequest, customMaxWidth = customMaxWidth) {
     Column(modifier) {
+      SheetHandle()
       header()
       LazyColumn(state = listState) {
         items(tracks) {
@@ -55,6 +58,24 @@ fun <T> GenericTracksSheet(
         }
       }
     }
+  }
+}
+
+/** 底部面板顶部拖动条（NeoPlayer 风格） */
+@Composable
+fun SheetHandle(modifier: Modifier = Modifier) {
+  androidx.compose.foundation.layout.Box(
+    modifier = modifier
+      .fillMaxWidth()
+      .padding(vertical = 10.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    androidx.compose.foundation.layout.Box(
+      Modifier
+        .size(width = 36.dp, height = 4.dp)
+        .clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
+        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)),
+    )
   }
 }
 

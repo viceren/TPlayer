@@ -371,8 +371,19 @@ enum class AppTheme(
 
   /**
    * Get the light color scheme for this theme
+   *
+   * Optional [overridePrimary] / [overrideSecondary] / [overrideTertiary] come from the
+   * theme editor (P2-5) and replace the theme's own accents while keeping every
+   * derived container/surface color consistent.
    */
-  fun getLightColorScheme(): ColorScheme {
+  fun getLightColorScheme(
+    overridePrimary: Color? = null,
+    overrideSecondary: Color? = null,
+    overrideTertiary: Color? = null,
+  ): ColorScheme {
+    val primaryLight = overridePrimary ?: this.primaryLight
+    val secondaryLight = overrideSecondary ?: this.secondaryLight
+    val tertiaryLight = overrideTertiary ?: this.tertiaryLight
     val surfaceTint = primaryLight.copy(alpha = 0.05f).compositeOver(backgroundLight)
     return lightColorScheme(
       primary = primaryLight,
@@ -412,21 +423,31 @@ enum class AppTheme(
 
   /**
    * Get the dark color scheme for this theme
+   *
+   * The overrides are provided as the light-variant accents (same semantic as the
+   * theme definitions), and are lightened automatically for dark surfaces.
    */
-  fun getDarkColorScheme(): ColorScheme {
+  fun getDarkColorScheme(
+    overridePrimary: Color? = null,
+    overrideSecondary: Color? = null,
+    overrideTertiary: Color? = null,
+  ): ColorScheme {
+    val primaryDark = overridePrimary?.lighten(0.45f) ?: this.primaryDark
+    val secondaryDark = overrideSecondary?.lighten(0.45f) ?: this.secondaryDark
+    val tertiaryDark = overrideTertiary?.lighten(0.45f) ?: this.tertiaryDark
     val surfaceTint = primaryDark.copy(alpha = 0.05f).compositeOver(backgroundDark)
     return darkColorScheme(
       primary = primaryDark,
-      onPrimary = primaryLight.darken(0.5f),
-      primaryContainer = primaryLight.darken(0.3f),
+      onPrimary = primaryDark.darken(0.75f),
+      primaryContainer = primaryDark.darken(0.3f),
       onPrimaryContainer = primaryDark.lighten(0.1f),
       secondary = secondaryDark,
-      onSecondary = secondaryLight.darken(0.5f),
-      secondaryContainer = secondaryLight.darken(0.3f),
+      onSecondary = secondaryDark.darken(0.75f),
+      secondaryContainer = secondaryDark.darken(0.3f),
       onSecondaryContainer = secondaryDark.lighten(0.1f),
       tertiary = tertiaryDark,
-      onTertiary = tertiaryLight.darken(0.5f),
-      tertiaryContainer = tertiaryLight.darken(0.3f),
+      onTertiary = tertiaryDark.darken(0.75f),
+      tertiaryContainer = tertiaryDark.darken(0.3f),
       onTertiaryContainer = tertiaryDark.lighten(0.1f),
       error = Color(0xFFFFB4AB),
       onError = Color(0xFF690005),
@@ -454,18 +475,25 @@ enum class AppTheme(
   /**
    * Get the AMOLED (pure black) color scheme for this theme
    */
-  fun getAmoledColorScheme(): ColorScheme = getDarkColorScheme().copy(
-    background = Color.Black,
-    surface = Color.Black,
-    surfaceVariant = primaryDark.copy(alpha = 0.08f).compositeOver(Color(0xFF1A1A1A)),
-    surfaceContainer = Color(0xFF0A0A0A),
-    surfaceContainerLow = Color(0xFF050505),
-    surfaceContainerLowest = Color.Black,
-    surfaceContainerHigh = primaryDark.copy(alpha = 0.05f).compositeOver(Color(0xFF151515)),
-    surfaceContainerHighest = primaryDark.copy(alpha = 0.08f).compositeOver(Color(0xFF1F1F1F)),
-    surfaceDim = Color.Black,
-    surfaceBright = primaryDark.copy(alpha = 0.06f).compositeOver(Color(0xFF2A2A2A)),
-  )
+  fun getAmoledColorScheme(
+    overridePrimary: Color? = null,
+    overrideSecondary: Color? = null,
+    overrideTertiary: Color? = null,
+  ): ColorScheme {
+    val primaryDark = overridePrimary?.lighten(0.45f) ?: this.primaryDark
+    return getDarkColorScheme(overridePrimary, overrideSecondary, overrideTertiary).copy(
+      background = Color.Black,
+      surface = Color.Black,
+      surfaceVariant = primaryDark.copy(alpha = 0.08f).compositeOver(Color(0xFF1A1A1A)),
+      surfaceContainer = Color(0xFF0A0A0A),
+      surfaceContainerLow = Color(0xFF050505),
+      surfaceContainerLowest = Color.Black,
+      surfaceContainerHigh = primaryDark.copy(alpha = 0.05f).compositeOver(Color(0xFF151515)),
+      surfaceContainerHighest = primaryDark.copy(alpha = 0.08f).compositeOver(Color(0xFF1F1F1F)),
+      surfaceDim = Color.Black,
+      surfaceBright = primaryDark.copy(alpha = 0.06f).compositeOver(Color(0xFF2A2A2A)),
+    )
+  }
 }
 
 // Extension functions for color manipulation

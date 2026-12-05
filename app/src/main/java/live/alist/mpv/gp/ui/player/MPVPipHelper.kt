@@ -90,17 +90,34 @@ class MPVPipHelper(
     PictureInPictureParams
       .Builder()
       .apply {
-        getVideoAspectRatio()?.let { aspectRatio ->
-          setAspectRatio(aspectRatio)
-          setSourceRectHint(calculateSourceRect(aspectRatio))
+        // Apply aspect ratio preference
+        val aspectRatio = getPipAspectRatio()
+        aspectRatio?.let {
+          setAspectRatio(it)
+          setSourceRectHint(calculateSourceRect(it))
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-          setAutoEnterEnabled(playerPreferences.autoPiPOnNavigation.get())
+          setAutoEnterEnabled(playerPreferences.pipAutoEnterOnHome.get())
         }
+
+        // Note: setAllowResize and setAllowMove are not available in Android SDK
+        // These features require Android 14+ (API 34) and are not yet in the public SDK
+        // They are available via reflection or hidden APIs, but we'll skip for compatibility
 
         setActions(createPipActions())
       }.build()
+
+  private fun getPipAspectRatio(): Rational? {
+    // Use video's native aspect ratio if preferred, otherwise use fixed ratio
+    val pipAspectRatio = playerPreferences.pipAspectRatio.get()
+    return when (pipAspectRatio) {
+      PlayerPreferences.PipAspectRatio.Video -> getVideoAspectRatio()
+      PlayerPreferences.PipAspectRatio.Fixed16_9 -> Rational(16, 9)
+      PlayerPreferences.PipAspectRatio.Fixed4_3 -> Rational(4, 3)
+      PlayerPreferences.PipAspectRatio.Square -> Rational(1, 1)
+    }
+  }
 
   private fun getVideoAspectRatio(): Rational? {
     val width = MPVLib.getPropertyInt("video-out-params/dw") ?: 0

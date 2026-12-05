@@ -222,7 +222,7 @@ class FolderListViewModel(
           try {
             // Get all videos in this folder
             val videos = live.alist.mpv.gp.repository.MediaFileRepository
-              .getVideosInFolder(getApplication(), folder.bucketId)
+              .getVideosInFolder(getApplication(), folder.bucketId, browserPreferences)
 
             // Count new unplayed videos
             val newCount = videos.count { video ->
@@ -330,6 +330,7 @@ class FolderListViewModel(
         val fastFolders = live.alist.mpv.gp.repository.MediaFileRepository
           .getAllVideoFoldersFast(
             context = getApplication(),
+            browserPrefs = browserPreferences,
             onProgress = { count ->
               // Only show progress if we don't have existing data (silent refresh)
               if (!hasExistingData) {

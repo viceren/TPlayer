@@ -1,6 +1,7 @@
 package live.alist.mpv.gp.ui.player.controls.components.sheets
 
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -66,6 +67,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 @Composable
 fun FrameNavigationSheet(
@@ -179,7 +181,7 @@ fun FrameNavigationSheet(
         coroutineScope.launch {
           isSnapshotLoading = true
           try {
-            takeSnapshot(context, includeSubtitlesInSnapshot)
+            takeSnapshot(context, includeSubtitlesInSnapshot, playerPreferences)
           } finally {
             isSnapshotLoading = false
           }
@@ -245,7 +247,6 @@ private fun FrameNavigationCard(
   var userSliderPosition by remember { mutableFloatStateOf(0f) }
   var isSeeking by remember { mutableStateOf(false) }
   val videoProgress = if (duration > 0) pos / duration else 0f
-
   val seekbarProgress =
     if (isSeeking) {
       userSliderPosition
@@ -595,6 +596,7 @@ private fun IncludeSubsToggle(
 private suspend fun takeSnapshot(
   context: Context,
   includeSubtitles: Boolean,
+  playerPreferences: PlayerPreferences,
 ) {
   withContext(Dispatchers.IO) {
     try {
@@ -604,19 +606,29 @@ private suspend fun takeSnapshot(
       // - MANAGE_EXTERNAL_STORAGE (Android 11+, provides full file access)
       // Permissions are handled at the app level before reaching player functionality.
 
+      val format = playerPreferences.screenshotFormat.get()
+      val jpegQuality = playerPreferences.screenshotJpegQuality.get()
+      val pngCompression = playerPreferences.screenshotPngCompression.get()
+      val webpLossless = playerPreferences.screenshotWebpLossless.get()
+      val filenameTemplate = playerPreferences.screenshotFilenameTemplate.get()
+
       // Generate filename with timestamp
       val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-      val filename = "mpv_snapshot_$timestamp.png"
+      val videoTitle = MPVLib.getPropertyString("media-title") ?: "video"
+      val filename = filenameTemplate
+        .replace("{timestamp}", timestamp)
+        .replace("{title}", videoTitle.replace(Regex("[^a-zA-Z0-9._-]"), "_"))
+        .replace("{counter}", System.currentTimeMillis().toString()) + ".${format.extension}"
 
       // Create a temporary file first
       val tempFile = File(context.cacheDir, filename)
 
-      // Take screenshot using MPV to temp file, with or without subtitles
-      if (includeSubtitles) {
-        MPVLib.command("screenshot-to-file", tempFile.absolutePath, "subtitles")
-      } else {
-        MPVLib.command("screenshot-to-file", tempFile.absolutePath, "video")
-      }
+      // Build MPV screenshot command with format options
+      val screenshotFlags = buildScreenshotFlags(includeSubtitles, format, jpegQuality, pngCompression, webpLossless)
+      // Insert the file path at position 1 (after "screenshot-to-file")
+      val fullCommand = screenshotFlags.toMutableList()
+      fullCommand.add(1, tempFile.absolutePath)
+      MPVLib.command(*fullCommand.toTypedArray())
 
       // Wait a bit for MPV to finish writing the file
       delay(200)
@@ -635,7 +647,7 @@ private suspend fun takeSnapshot(
         val contentValues =
           android.content.ContentValues().apply {
             put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, filename)
-            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, format.mimeType)
             put(
               android.provider.MediaStore.Images.Media.RELATIVE_PATH,
               "${android.os.Environment.DIRECTORY_PICTURES}/mpvSnaps",
@@ -673,7 +685,8 @@ private suspend fun takeSnapshot(
                 context,
                 context.getString(R.string.player_sheets_frame_navigation_snapshot_saved),
                 Toast.LENGTH_SHORT,
-              ).show()
+              )
+              .show()
           }
         } else {
           throw Exception("Failed to create MediaStore entry")
@@ -702,7 +715,7 @@ private suspend fun takeSnapshot(
         android.media.MediaScannerConnection.scanFile(
           context,
           arrayOf(destFile.absolutePath),
-          arrayOf("image/png"),
+          arrayOf(format.mimeType),
           null,
         )
 
@@ -712,7 +725,8 @@ private suspend fun takeSnapshot(
               context,
               context.getString(R.string.player_sheets_frame_navigation_snapshot_saved),
               Toast.LENGTH_SHORT,
-            ).show()
+            )
+            .show()
         }
       }
     } catch (e: Exception) {
@@ -721,4 +735,39 @@ private suspend fun takeSnapshot(
       }
     }
   }
+}
+
+private fun buildScreenshotFlags(
+  includeSubtitles: Boolean,
+  format: PlayerPreferences.ScreenshotFormat,
+  jpegQuality: Int,
+  pngCompression: Int,
+  webpLossless: Boolean,
+): List<String> {
+  val flags = mutableListOf<String>()
+  flags.add("screenshot-to-file")
+  // Source type
+  flags.add(if (includeSubtitles) "subtitles" else "video")
+  
+  // Format-specific options
+  when (format) {
+    PlayerPreferences.ScreenshotFormat.JPEG -> {
+      flags.add("jpeg")
+      flags.add("quality=$jpegQuality")
+    }
+    PlayerPreferences.ScreenshotFormat.PNG -> {
+      flags.add("png")
+      flags.add("compression=$pngCompression")
+    }
+    PlayerPreferences.ScreenshotFormat.WEBP -> {
+      flags.add("webp")
+      if (webpLossless) {
+        flags.add("lossless")
+      } else {
+        flags.add("quality=$jpegQuality")
+      }
+    }
+  }
+  
+  return flags
 }

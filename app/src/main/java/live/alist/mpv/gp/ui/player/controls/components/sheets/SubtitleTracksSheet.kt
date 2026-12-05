@@ -1,15 +1,24 @@
 package live.alist.mpv.gp.ui.player.controls.components.sheets
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import live.alist.mpv.gp.R
 import live.alist.mpv.gp.ui.player.TrackNode
@@ -33,6 +42,10 @@ fun SubtitlesSheet(
   onOpenSubtitleDelay: () -> Unit,
   onRemoveSubtitle: (Int) -> Unit,
   onOpenOnlineSearch: () -> Unit,
+  onOpenAiSubtitle: () -> Unit = {},
+  onOpenTranslation: () -> Unit = {},
+  onToggleBilingual: () -> Unit = {},
+  onToggleRealtime: () -> Unit = {},
   onDismissRequest: () -> Unit,
   modifier: Modifier = Modifier
 ) {
@@ -59,20 +72,17 @@ fun SubtitlesSheet(
     tracks = items,
     onDismissRequest = onDismissRequest,
     header = {
-      AddTrackRow(
-        stringResource(R.string.player_sheets_add_ext_sub),
-        onAddSubtitle,
-        actions = {
-          IconButton(onClick = onOpenOnlineSearch) {
-            Icon(Icons.Default.Search, null)
-          }
-          IconButton(onClick = onOpenSubtitleSettings) {
-            Icon(Icons.Default.Palette, null)
-          }
-          IconButton(onClick = onOpenSubtitleDelay) {
-            Icon(Icons.Default.MoreTime, null)
-          }
-        },
+      SubtitleSheetHeader(
+        trackCount = tracks.size,
+        onAddSubtitle = onAddSubtitle,
+        onOpenOnlineSearch = onOpenOnlineSearch,
+        onOpenAiSubtitle = onOpenAiSubtitle,
+        onOpenTranslation = onOpenTranslation,
+        onToggleBilingual = onToggleBilingual,
+        onToggleRealtime = onToggleRealtime,
+        onOpenSubtitleSettings = onOpenSubtitleSettings,
+        onOpenSubtitleDelay = onOpenSubtitleDelay,
+        onDismissRequest = onDismissRequest,
       )
     },
     track = { item ->
@@ -112,10 +122,162 @@ fun SubtitlesSheet(
       }
     },
     footer = {
-      Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
+      if (tracks.isEmpty()) {
+        EmptySubtitlesState()
+      } else {
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
+      }
     },
     modifier = modifier,
   )
+}
+
+/**
+ * 字幕面板头部：标题栏 + 胶囊操作行，对齐 NeoPlayer 的字幕面板。
+ */
+@Composable
+private fun SubtitleSheetHeader(
+  trackCount: Int,
+  onAddSubtitle: () -> Unit,
+  onOpenOnlineSearch: () -> Unit,
+  onOpenAiSubtitle: () -> Unit,
+  onOpenTranslation: () -> Unit,
+  onToggleBilingual: () -> Unit,
+  onToggleRealtime: () -> Unit,
+  onOpenSubtitleSettings: () -> Unit,
+  onOpenSubtitleDelay: () -> Unit,
+  onDismissRequest: () -> Unit,
+) {
+  Column(
+    modifier = Modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+  ) {
+    // 标题栏
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = MaterialTheme.spacing.medium)
+        .padding(top = MaterialTheme.spacing.extraSmall),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Icon(
+        Icons.Default.Subtitles,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.size(26.dp),
+      )
+      Spacer(Modifier.width(MaterialTheme.spacing.smaller))
+      Text(
+        text = stringResource(R.string.player_sheets_subtitles_title),
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+      Spacer(Modifier.width(MaterialTheme.spacing.smaller))
+      // 数量胶囊
+      Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+      ) {
+        Text(
+          text = stringResource(R.string.player_sheets_subtitles_count, trackCount),
+          style = MaterialTheme.typography.labelMedium,
+          modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+      }
+      Spacer(Modifier.weight(1f))
+      IconButton(onClick = onOpenSubtitleSettings) {
+        Icon(Icons.Default.Palette, contentDescription = null,
+          tint = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      IconButton(onClick = onOpenSubtitleDelay) {
+        Icon(Icons.Default.MoreTime, contentDescription = null,
+          tint = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      IconButton(onClick = onDismissRequest) {
+        Icon(Icons.Default.Close, contentDescription = null,
+          tint = MaterialTheme.colorScheme.onSurface)
+      }
+    }
+
+    // 胶囊操作行
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .horizontalScroll(rememberScrollState())
+        .padding(horizontal = MaterialTheme.spacing.medium),
+      horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      SubtitleChip(Icons.Default.Add, stringResource(R.string.player_sheets_add_ext_sub), onAddSubtitle)
+      SubtitleChip(Icons.Default.Search, stringResource(R.string.player_sheets_online_subtitles), onOpenOnlineSearch)
+      SubtitleChip(Icons.Default.AutoAwesome, stringResource(R.string.player_sheets_ai_subtitles), onOpenAiSubtitle)
+      SubtitleChip(Icons.Default.GTranslate, stringResource(R.string.player_sheets_translate_subtitles), onOpenTranslation)
+      SubtitleChip(Icons.Default.Translate, stringResource(R.string.bilingual_toggle), onToggleBilingual)
+      SubtitleChip(Icons.Default.RecordVoiceOver, stringResource(R.string.realtime_toggle), onToggleRealtime)
+      Spacer(Modifier.width(MaterialTheme.spacing.extraSmall))
+    }
+
+    Spacer(Modifier.height(MaterialTheme.spacing.extraSmall))
+  }
+}
+
+@Composable
+private fun SubtitleChip(
+  icon: ImageVector,
+  label: String,
+  onClick: () -> Unit,
+) {
+  Surface(
+    onClick = onClick,
+    shape = RoundedCornerShape(50),
+    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
+    ) {
+      Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+  }
+}
+
+@Composable
+private fun EmptySubtitlesState() {
+  Column(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(vertical = MaterialTheme.spacing.larger),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
+  ) {
+    Icon(
+      Icons.Default.SubtitlesOff,
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+      modifier = Modifier.size(56.dp),
+    )
+    Text(
+      text = stringResource(R.string.player_sheets_no_subtitles),
+      style = MaterialTheme.typography.titleMedium,
+      fontWeight = FontWeight.Bold,
+      color = MaterialTheme.colorScheme.onSurface,
+    )
+    Text(
+      text = stringResource(R.string.player_sheets_no_subtitles_hint),
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+  }
 }
 
 @Composable
@@ -128,14 +290,66 @@ fun SubtitleTrackRow(
   modifier: Modifier = Modifier,
 ) {
   Row(
-    modifier = modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.extraSmall),
+    modifier = modifier
+      .fillMaxWidth()
+      .clickable(onClick = onToggle)
+      .heightIn(min = 52.dp)
+      .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.extraSmall),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
   ) {
-    Checkbox(checked = isSelected, onCheckedChange = { onToggle() })
-    Text(title, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
+    Icon(
+      Icons.Default.Subtitles,
+      contentDescription = null,
+      tint = if (isSelected) MaterialTheme.colorScheme.primary
+      else MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.size(22.dp),
+    )
+    Text(
+      title,
+      fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+      color = if (isSelected) MaterialTheme.colorScheme.primary
+      else MaterialTheme.colorScheme.onSurface,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      modifier = Modifier.weight(1f),
+    )
     if (isExternal) {
-      IconButton(onClick = onRemove) { Icon(Icons.Default.Delete, contentDescription = null) }
+      IconButton(onClick = onRemove) {
+        Icon(
+          Icons.Default.Delete,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
+    SelectionCircle(isSelected)
+  }
+}
+
+/** 右侧圆形勾选指示（NeoPlayer 样式） */
+@Composable
+private fun SelectionCircle(selected: Boolean) {
+  Box(
+    modifier = Modifier
+      .size(28.dp)
+      .clip(CircleShape)
+      .then(
+        if (selected) {
+          Modifier.background(MaterialTheme.colorScheme.primary)
+        } else {
+          Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
+        },
+      ),
+    contentAlignment = Alignment.Center,
+  ) {
+    if (selected) {
+      Icon(
+        Icons.Default.Check,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onPrimary,
+        modifier = Modifier.size(18.dp),
+      )
     }
   }
 }

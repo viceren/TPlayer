@@ -38,6 +38,9 @@ import androidx.lifecycle.lifecycleScope
 import live.alist.mpv.gp.database.entities.PlaybackStateEntity
 import live.alist.mpv.gp.databinding.PlayerLayoutBinding
 import live.alist.mpv.gp.domain.playbackstate.repository.PlaybackStateRepository
+import android.widget.Toast
+import live.alist.mpv.gp.domain.ai.AiSubtitleTranscriber
+import live.alist.mpv.gp.domain.ai.OnlineAsrClient
 import live.alist.mpv.gp.preferences.AdvancedPreferences
 import live.alist.mpv.gp.preferences.AudioPreferences
 import live.alist.mpv.gp.preferences.BrowserPreferences
@@ -46,6 +49,7 @@ import live.alist.mpv.gp.preferences.SubtitlesPreferences
 import live.alist.mpv.gp.ui.player.controls.PlayerControls
 import live.alist.mpv.gp.ui.theme.MpvexTheme
 import live.alist.mpv.gp.utils.history.RecentlyPlayedOps
+import live.alist.mpv.gp.utils.media.AudioOps
 import live.alist.mpv.gp.utils.media.HttpUtils
 import live.alist.mpv.gp.utils.media.SubtitleOps
 import live.alist.mpv.gp.utils.storage.FileTypeUtils
@@ -117,6 +121,20 @@ class PlayerActivity :
    * Preferences for player settings.
    */
   private val playerPreferences: PlayerPreferences by inject()
+
+  /**
+   * Cast manager for Chromecast / media-route devices.
+   */
+  private val castManager: CastManager by inject()
+
+  /**
+   * 实时字幕：识别器与控制器（按需创建）。
+   */
+  private val aiSubtitleTranscriber: AiSubtitleTranscriber by inject()
+  private val liveSubtitleController by lazy {
+    LiveSubtitleController(this, aiSubtitleTranscriber)
+  }
+  private var liveSubtitleAdded = false
 
   /**
    * Preferences for audio settings.
@@ -336,6 +354,7 @@ class PlayerActivity :
 
     setupMPV()
     MediaPlaybackService.createNotificationChannel(this)
+    castManager.attach(this)
     setupAudio()
     setupBackPressHandler()
     setupPlayerControls()
@@ -593,6 +612,8 @@ class PlayerActivity :
       cleanupAudio()
       cleanupReceivers()
       releaseMediaSession()
+      runCatching { castManager.release() }
+      runCatching { liveSubtitleController.release() }
     }.onFailure { e ->
       Log.e(TAG, "Error during onDestroy", e)
     }
@@ -901,6 +922,79 @@ class PlayerActivity :
       Log.d(TAG, "No MPV directory configured, using preferences fallback")
       copyMPVConfigFromPreferences()
     }
+
+    // Plugins: apply bundled-script toggle and custom script search dirs (P2-4)
+    applyPluginPreferences(tree)
+  }
+
+  /**
+   * Applies plugin/script related preferences to the prepared internal files.
+   *
+   * - When plugins are disabled, the internal scripts folder is cleared so MPV loads nothing.
+   * - When bundled scripts are disabled, non-user scripts that ship with the app are removed
+   *   (kept disabled flag is expressed via script-opts so updates can restore them).
+   * - Extra user script directories configured in preferences point at real directories and
+   *   are injected via the "script-search-dirs" option by [MPVView.initOptions].
+   */
+  private fun applyPluginPreferences(userTree: DocumentFile?) {
+    runCatching {
+      val scriptsDir = File(filesDir, "scripts")
+      val pluginsEnabled = advancedPreferences.pluginsEnabled.get()
+
+      if (!pluginsEnabled) {
+        scriptsDir.listFiles()?.forEach { it.delete() }
+        Log.d(TAG, "Plugins disabled - cleared scripts folder")
+        return@runCatching
+      }
+
+      scriptsDir.mkdirs()
+
+      if (!advancedPreferences.enableBundledScripts.get()) {
+        // Disable bundled scripts via script-opts (MPV skips them with enabled=no)
+        val bundledOptsFile = File(filesDir, "script-opts/script-opts.conf")
+        val current = if (bundledOptsFile.exists()) bundledOptsFile.readText() else ""
+        if (!current.contains("stats-enabled")) {
+          File(filesDir, "script-opts").mkdirs()
+          bundledOptsFile.appendText(
+            buildString {
+              if (current.isNotBlank() && !current.endsWith("\n")) append('\n')
+              append("stats-enabled=no")
+              append('\n')
+            },
+          )
+        }
+        Log.d(TAG, "Bundled scripts disabled via script-opts")
+      }
+
+      // Sync user-provided scripts from the MPV directory if available
+      if (userTree != null) {
+        copyUserScripts(userTree, scriptsDir)
+      }
+    }.onFailure { e ->
+      Log.e(TAG, "Error applying plugin preferences", e)
+    }
+  }
+
+  /**
+   * Copies *.lua files from scripts/ (case-insensitive) of the user's MPV directory
+   * into the internal scripts folder used by MPV.
+   */
+  private fun copyUserScripts(tree: DocumentFile, scriptsDir: File) {
+    val scriptsSubdir = findSubdirCaseInsensitive(tree, "scripts") ?: return
+    var count = 0
+    scriptsSubdir.listFiles().forEach { file ->
+      if (!file.isFile) return@forEach
+      val name = file.name ?: return@forEach
+      if (!name.lowercase().endsWith(".lua")) return@forEach
+
+      runCatching {
+        contentResolver.openInputStream(file.uri)?.use { input ->
+          File(scriptsDir, name).outputStream().use { output -> input.copyTo(output) }
+          count++
+        }
+      }.onFailure { e -> Log.e(TAG, "Error syncing script: $name", e) }
+    }
+    if (count > 0) Log.d(TAG, "Synced $count user script(s)")
   }
 
   // ==================== Config Files Sync ====================
@@ -1745,6 +1839,7 @@ class PlayerActivity :
 
     viewModel.unpause()
 
+    // Autoload subtitles
     if (subtitlesPreferences.autoloadMatchingSubtitles.get()) {
       lifecycleScope.launch {
         // For network files played via proxy (SMB/WebDAV/FTP), use the original network file path
@@ -1757,6 +1852,7 @@ class PlayerActivity :
             videoFilePath = networkFilePath,
             videoFileName = fileName,
             networkConnectionId = networkConnectionId,
+            loadAllInDirectory = subtitlesPreferences.autoloadAllSubtitlesInDirectory.get(),
           )
         } else {
           // Regular file or direct network stream
@@ -1765,6 +1861,35 @@ class PlayerActivity :
             SubtitleOps.autoloadSubtitles(
               videoFilePath = filePath,
               videoFileName = fileName,
+              loadAllInDirectory = subtitlesPreferences.autoloadAllSubtitlesInDirectory.get(),
+            )
+          }
+        }
+      }
+    }
+
+    // Autoload audio tracks
+    if (audioPreferences.autoloadMatchingAudio.get()) {
+      lifecycleScope.launch {
+        // For network files played via proxy (SMB/WebDAV/FTP), use the original network file path
+        val networkFilePath = intent.getStringExtra("network_file_path")
+        val networkConnectionId = intent.getLongExtra("network_connection_id", -1L)
+
+        if (networkFilePath != null && networkConnectionId != -1L) {
+          AudioOps.autoloadAudio(
+            videoFilePath = networkFilePath,
+            videoFileName = fileName,
+            networkConnectionId = networkConnectionId,
+            loadAllInDirectory = audioPreferences.autoloadAllAudioInDirectory.get(),
+          )
+        } else {
+          // Regular file or direct network stream
+          val filePath = parsePathFromIntent(intent)
+          if (filePath != null) {
+            AudioOps.autoloadAudio(
+              videoFilePath = filePath,
+              videoFileName = fileName,
+              loadAllInDirectory = audioPreferences.autoloadAllAudioInDirectory.get(),
             )
           }
         }
@@ -2666,6 +2791,57 @@ class PlayerActivity :
    * Releases MediaSession resources.
    * Called during activity cleanup.
    */
+  /**
+   * 切换实时字幕：播放中按固定窗口抽取音频并识别，增量写入字幕文件。
+   */
+  fun toggleRealtimeSubtitles() {
+    if (liveSubtitleController.isRunning) {
+      liveSubtitleController.stop()
+      Toast.makeText(this, "Realtime subtitles stopped", Toast.LENGTH_SHORT).show()
+      return
+    }
+    val uri = playlist.getOrNull(playlistIndex)
+    if (uri == null) {
+      Toast.makeText(this, "No media playing", Toast.LENGTH_SHORT).show()
+      return
+    }
+    val online = if (subtitlesPreferences.asrMode.get() == SubtitlesPreferences.AsrMode.Online) {
+      OnlineAsrClient.Config(
+        baseUrl = subtitlesPreferences.onlineAsrBaseUrl.get(),
+        apiKey = subtitlesPreferences.onlineAsrApiKey.get(),
+        model = subtitlesPreferences.onlineAsrModel.get(),
+        language = subtitlesPreferences.onlineAsrLanguage.get(),
+      ).takeIf { it.isValid() }
+    } else {
+      null
+    }
+    if (subtitlesPreferences.asrMode.get() == SubtitlesPreferences.AsrMode.Online && online == null) {
+      Toast.makeText(this, "Configure online ASR first", Toast.LENGTH_SHORT).show()
+      return
+    }
+
+    liveSubtitleAdded = false
+    liveSubtitleController.onFileUpdated = { file ->
+      if (!liveSubtitleAdded) {
+        runCatching { MPVLib.command("sub-add", file.absolutePath, "select", "Live") }
+        liveSubtitleAdded = true
+      } else {
+        runCatching { MPVLib.command("sub-reload") }
+      }
+    }
+    liveSubtitleController.onError = { msg ->
+      Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+    liveSubtitleController.start(
+      scope = lifecycleScope,
+      videoUri = uri,
+      modelId = subtitlesPreferences.aiSubtitleModel.get(),
+      onlineConfig = online,
+      windowSeconds = subtitlesPreferences.realtimeSubtitleWindowSeconds.get(),
+    )
+    Toast.makeText(this, "Realtime subtitles started", Toast.LENGTH_SHORT).show()
+  }
+
   private fun releaseMediaSession() {
     if (!mediaSessionInitialized) return
     runCatching {

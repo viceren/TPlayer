@@ -60,13 +60,18 @@ object FolderViewScanner {
      * Get all video folders for folder list view
      * Only shows folders with immediate video children (not recursive)
      */
-    suspend fun getAllVideoFolders(context: Context): List<VideoFolder> = withContext(Dispatchers.IO) {
+    suspend fun getAllVideoFolders(
+        context: Context,
+        filterConfig: FileFilterUtils.FilterConfig = FileFilterUtils.FilterConfig.DEFAULT
+    ): List<VideoFolder> = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         
-        // Return cached data if still valid
-        cachedFolderList?.let { cached ->
-            if (now - cacheTimestamp < CACHE_TTL_MS) {
-                return@withContext cached
+        // Return cached data if still valid (only for default config)
+        if (filterConfig == FileFilterUtils.FilterConfig.DEFAULT) {
+            cachedFolderList?.let { cached ->
+                if (now - cacheTimestamp < CACHE_TTL_MS) {
+                    return@withContext cached
+                }
             }
         }
         
@@ -74,10 +79,10 @@ object FolderViewScanner {
         val allFolders = mutableMapOf<String, FolderData>()
         
         // Step 1: Scan MediaStore (fast, covers most cases)
-        scanMediaStoreImmediateChildren(context, allFolders)
+        scanMediaStoreImmediateChildren(context, allFolders, filterConfig)
         
         // Step 2: Scan external volumes via filesystem (USB OTG, SD cards)
-        scanExternalVolumes(context, allFolders)
+        scanExternalVolumes(context, allFolders, filterConfig)
         
         // Convert to VideoFolder list
         val result = allFolders.values.map { data ->
@@ -92,9 +97,11 @@ object FolderViewScanner {
             )
         }.sortedBy { it.name.lowercase(Locale.getDefault()) }
         
-        // Update cache
-        cachedFolderList = result
-        cacheTimestamp = now
+        // Update cache (only for default config)
+        if (filterConfig == FileFilterUtils.FilterConfig.DEFAULT) {
+            cachedFolderList = result
+            cacheTimestamp = now
+        }
         
         result
     }
@@ -104,7 +111,8 @@ object FolderViewScanner {
      */
     private fun scanMediaStoreImmediateChildren(
         context: Context,
-        folders: MutableMap<String, FolderData>
+        folders: MutableMap<String, FolderData>,
+        filterConfig: FileFilterUtils.FilterConfig
     ) {
         val projection = arrayOf(
             MediaStore.Video.Media.DATA,
@@ -140,6 +148,16 @@ object FolderViewScanner {
                     val duration = cursor.getLong(durationColumn)
                     val dateModified = cursor.getLong(dateColumn)
                     
+                    // Apply duration filter
+                    if (FileFilterUtils.shouldSkipVideoByDuration(duration, filterConfig)) {
+                        continue
+                    }
+                    
+                    // Apply size filter
+                    if (filterConfig.scanMinSizeBytes > 0 && size < filterConfig.scanMinSizeBytes) {
+                        continue
+                    }
+                    
                     videosByFolder.getOrPut(folderPath) { mutableListOf() }.add(
                         VideoInfo(size, duration, dateModified)
                     )
@@ -147,6 +165,12 @@ object FolderViewScanner {
                 
                 // Build folder data - only count immediate children videos
                 for ((folderPath, videos) in videosByFolder) {
+                    // Skip folder if it should be filtered
+                    val folderFile = File(folderPath)
+                    if (FileFilterUtils.shouldSkipFolder(folderFile, filterConfig)) {
+                        continue
+                    }
+                    
                     var totalSize = 0L
                     var totalDuration = 0L
                     var lastModified = 0L
@@ -168,7 +192,7 @@ object FolderViewScanner {
                     
                     folders[folderPath] = FolderData(
                         path = folderPath,
-                        name = File(folderPath).name,
+                        name = folderFile.name,
                         videoCount = videos.size,
                         totalSize = totalSize,
                         totalDuration = totalDuration,
@@ -187,7 +211,8 @@ object FolderViewScanner {
      */
     private fun scanExternalVolumes(
         context: Context,
-        folders: MutableMap<String, FolderData>
+        folders: MutableMap<String, FolderData>,
+        filterConfig: FileFilterUtils.FilterConfig
     ) {
         try {
             val externalVolumes = StorageVolumeUtils.getExternalStorageVolumes(context)
@@ -207,7 +232,7 @@ object FolderViewScanner {
                     continue
                 }
                 
-                scanDirectoryRecursive(volumeDir, folders, maxDepth = 20)
+                scanDirectoryRecursive(volumeDir, folders, maxDepth = 20, filterConfig = filterConfig)
             }
         } catch (e: Exception) {
             Log.e(TAG, "External volume scan error", e)
@@ -221,7 +246,8 @@ object FolderViewScanner {
         directory: File,
         folders: MutableMap<String, FolderData>,
         maxDepth: Int,
-        currentDepth: Int = 0
+        currentDepth: Int = 0,
+        filterConfig: FileFilterUtils.FilterConfig = FileFilterUtils.FilterConfig.DEFAULT
     ) {
         if (currentDepth >= maxDepth) return
         if (!directory.exists() || !directory.canRead() || !directory.isDirectory) return
@@ -236,13 +262,17 @@ object FolderViewScanner {
                 try {
                     when {
                         file.isDirectory -> {
-                            if (!FileFilterUtils.shouldSkipFolder(file)) {
+                            if (!FileFilterUtils.shouldSkipFolder(file, filterConfig)) {
                                 subdirectories.add(file)
                             }
                         }
                         file.isFile -> {
                             val extension = file.extension.lowercase(Locale.getDefault())
                             if (FileTypeUtils.VIDEO_EXTENSIONS.contains(extension)) {
+                                // Apply size filter
+                                if (filterConfig.scanMinSizeBytes > 0 && file.length() < filterConfig.scanMinSizeBytes) {
+                                    continue
+                                }
                                 videoFiles.add(file)
                             }
                         }
@@ -283,7 +313,7 @@ object FolderViewScanner {
             
             // Recurse into subdirectories
             for (subdir in subdirectories) {
-                scanDirectoryRecursive(subdir, folders, maxDepth, currentDepth + 1)
+                scanDirectoryRecursive(subdir, folders, maxDepth, currentDepth + 1, filterConfig)
             }
         } catch (e: Exception) {
             Log.w(TAG, "Error scanning: ${directory.absolutePath}", e)

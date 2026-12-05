@@ -264,6 +264,14 @@
   <string name="pref_about_donate_upi">UPI</string>
   <string name="pref_about_donate_upi_id" translatable="false">aadiinarvekar@upi</string>
   <string name="player_sheets_add_ext_sub">Add external subtitles</string>
+  <!-- NeoPlayer style subtitle sheet -->
+  <string name="player_sheets_subtitles_title">Subtitles</string>
+  <string name="player_sheets_subtitles_count">%d subtitles</string>
+  <string name="player_sheets_online_subtitles">Online subtitles</string>
+  <string name="player_sheets_ai_subtitles">AI subtitles</string>
+  <string name="player_sheets_translate_subtitles">Translate</string>
+  <string name="player_sheets_no_subtitles">No subtitles available</string>
+  <string name="player_sheets_no_subtitles_hint">Add local or network subtitles using the buttons above</string>
   <string name="player_sheets_add_ext_audio">Add external audio tracks</string>
   <string name="player_sheets_tracks_off">Off</string>
   <string name="player_sheets_track_title_w_lang" translatable="false">#%d: %s (%s)</string>
@@ -405,7 +413,7 @@
   <string name="pref_player_use_precise_seeking">Use precise seeking</string>
   <!-- Folders Preferences -->
   <string name="pref_folders_title">Folders</string>
-  <string name="pref_folders_summary">Manage folder blacklist</string>
+  <string name="pref_folders_summary">Manage folder blacklist and filtering</string>
   <string name="pref_folders_empty_title">No blacklisted folders</string>
   <string name="pref_folders_empty_message">Tap the button below to add folders you want to hide from the folder list</string>
   <string name="pref_folders_add_folder">Add Folder to Blacklist</string>
@@ -417,6 +425,401 @@
   <string name="pref_folders_clear_all_confirm_message">This will remove all folders from the blacklist. You can add them back later.</string>
   <string name="pref_folders_blacklist">Blacklist</string>
   <string name="pref_folders_blacklisted">Folder(s) blacklisted</string>
+
+  <!-- Folder Filtering Preferences -->
+  <string name="pref_folders_filter_category">Folder Filtering</string>
+  <string name="pref_folders_include_hidden_title">Include hidden folders</string>
+  <string name="pref_folders_include_hidden_summary">Show folders starting with a dot (.) in the folder list</string>
+  <string name="pref_folders_include_nomedia_title">Include .nomedia folders</string>
+  <string name="pref_folders_include_nomedia_summary">Show folders containing a .nomedia file (which normally hides them from media scanners)</string>
+  <string name="pref_folders_use_whitelist_title">Use whitelist mode</string>
+  <string name="pref_folders_use_whitelist_summary">Only show folders explicitly added to the whitelist (blacklist becomes whitelist)</string>
+  <string name="pref_folders_min_duration_title">Minimum video duration</string>
+  <string name="pref_folders_min_duration_summary">Hide videos shorter than this duration (in seconds, 0 = no limit)</string>
+  <string name="pref_folders_min_size_title">Minimum video file size</string>
+  <string name="pref_folders_min_size_summary">Hide videos smaller than this size (in bytes, 0 = no limit)</string>
+  <string name="pref_folders_min_size_unit_mb">MB</string>
+  <string name="pref_folders_min_size_unit_kb">KB</string>
+  <string name="pref_folders_min_size_unit_bytes">Bytes</string>
+
+  <!-- Audio/Subtitle Auto-load Preferences -->
+  <string name="pref_audio_autoload_category">External Audio Auto-load</string>
+  <string name="pref_audio_autoload_enabled_title">Auto-load matching audio tracks</string>
+  <string name="pref_audio_autoload_enabled_summary">Automatically load audio files in the same directory that match the video filename</string>
+  <string name="pref_audio_autoload_all_title">Load all audio tracks in directory</string>
+  <string name="pref_audio_autoload_all_summary">Load ALL audio files in the video directory, not just matching ones</string>
+
+  <string name="pref_subtitle_autoload_category">External Subtitle Auto-load</string>
+  <string name="pref_subtitle_autoload_enabled_title">Auto-load matching subtitles</string>
+  <string name="pref_subtitle_autoload_enabled_summary">Automatically load subtitle files in the same directory that match the video filename</string>
+  <string name="pref_subtitle_autoload_all_title">Load all subtitles in directory</string>
+  <string name="pref_subtitle_autoload_all_summary">Load ALL subtitle files in the video directory, not just matching ones</string>
+
+  <!-- Screenshot Preferences -->
+  <string name="pref_screenshot_category">Screenshot</string>
+  <string name="pref_screenshot_format_title">Format</string>
+  <string name="pref_screenshot_format_summary">Image format for screenshots</string>
+  <string name="pref_screenshot_format_png">PNG (lossless)</string>
+  <string name="pref_screenshot_format_jpeg">JPEG</string>
+  <string name="pref_screenshot_format_webp">WebP</string>
+  <string name="pref_screenshot_jpeg_quality_title">JPEG Quality</string>
+  <string name="pref_screenshot_jpeg_quality_summary">JPEG compression quality (1-100)</string>
+  <string name="pref_screenshot_png_compression_title">PNG Compression</string>
+  <string name="pref_screenshot_png_compression_summary">PNG compression level (0-9, lower = faster but larger)</string>
+  <string name="pref_screenshot_webp_lossless_title">WebP Lossless</string>
+  <string name="pref_screenshot_webp_lossless_summary">Use lossless WebP compression</string>
+  <string name="pref_screenshot_filename_template_title">Filename Template</string>
+  <string name="pref_screenshot_filename_template_summary">Template for screenshot filenames. Use {timestamp} for date/time, {title} for video title, {counter} for incrementing number</string>
+  <string name="pref_screenshot_include_subtitles_title">Include Subtitles</string>
+  <string name="pref_screenshot_include_subtitles_summary">Include subtitles in screenshots</string>
+
+  <!-- Skip Intro/Outro Preferences -->
+  <string name="pref_skip_intro_outro_category">Skip Intro/Outro</string>
+  <string name="pref_skip_intro_enabled_title">Skip Intro</string>
+  <string name="pref_skip_intro_enabled_summary">Automatically skip the first N seconds of each video</string>
+  <string name="pref_skip_intro_duration_title">Intro Skip Duration</string>
+  <string name="pref_skip_intro_duration_summary">Number of seconds to skip at the beginning (default: 90s)</string>
+  <string name="pref_skip_outro_enabled_title">Skip Outro</string>
+  <string name="pref_skip_outro_enabled_summary">Automatically skip the last N seconds of each video</string>
+  <string name="pref_skip_outro_duration_title">Outro Skip Duration</string>
+  <string name="pref_skip_outro_duration_summary">Number of seconds to skip at the end (default: 60s)</string>
+  <string name="pref_skip_intro_outro_per_folder_title">Remember Per Folder</string>
+  <string name="pref_skip_intro_outro_per_folder_summary">Remember skip settings per folder and apply them to all videos in that folder</string>
+
+  <!-- Exit Confirmation Preferences -->
+  <string name="pref_exit_confirmation_category">Exit Confirmation</string>
+  <string name="pref_exit_confirmation_enabled_title">Confirm Exit</string>
+  <string name="pref_exit_confirmation_enabled_summary">Show confirmation dialog when exiting the player via back button</string>
+  <string name="pref_exit_confirmation_on_back_title">Confirm on Back Button</string>
+  <string name="pref_exit_confirmation_on_back_summary">Require confirmation when pressing back button to exit player</string>
+
+  <!-- Auto-play Next on Unlock Preferences -->
+  <string name="pref_auto_play_next_category">Auto-play Next</string>
+  <string name="pref_auto_play_next_on_unlock_title">Play Next on Unlock</string>
+  <string name="pref_auto_play_next_on_unlock_summary">Automatically play the next video when device is unlocked (if video was playing before lock)</string>
+
+  <!-- Gesture Details Preferences -->
+  <string name="pref_gesture_details_category">Gesture Details</string>
+  <string name="pref_gesture_vertical_slider_width_title">Vertical Slider Width</string>
+  <string name="pref_gesture_vertical_slider_width_summary">Width of the vertical slider areas (brightness/volume) in dp</string>
+  <string name="pref_gesture_show_seek_time_title">Show Seek Time</string>
+  <string name="pref_gesture_show_seek_time_summary">Display time preview when seeking horizontally</string>
+  <string name="pref_gesture_swipe_to_dismiss_title">Swipe to Dismiss</string>
+  <string name="pref_gesture_swipe_to_dismiss_summary">Swipe down/up to close player and return to browser</string>
+  <string name="pref_gesture_pinch_to_zoom_title">Pinch to Zoom</string>
+  <string name="pref_gesture_pinch_to_zoom_summary">Enable pinch-to-zoom gesture for video scaling</string>
+
+  <!-- Home Tab / Navigation Preferences -->
+  <string name="pref_nav_category">Navigation</string>
+  <string name="pref_show_home_tab_title">Show Home Tab</string>
+  <string name="pref_show_home_tab_summary">Show or hide the Home tab in the bottom navigation</string>
+  <string name="pref_default_tab_title">Default Tab</string>
+  <string name="pref_default_tab_summary">Select which tab to show when the app starts</string>
+  <string name="pref_default_tab_home">Home</string>
+  <string name="pref_default_tab_browser">Browser</string>
+  <string name="pref_default_tab_search">Search</string>
+  <string name="pref_default_tab_settings">Settings</string>
+  <string name="pref_bottom_nav_order_title">Bottom Navigation Order</string>
+  <string name="pref_bottom_nav_order_summary">Comma-separated list of tab IDs (home,browser,search,settings)</string>
+  <string name="pref_bottom_nav_icon_only_title">Icon Only Mode</string>
+  <string name="pref_bottom_nav_icon_only_summary">Show only icons in bottom navigation without text labels</string>
+
+  <!-- P1-1: Playback Enhancements -->
+  <string name="pref_playback_enhancement_category">Playback Enhancements</string>
+  <string name="pref_preferred_audio_codec_title">Preferred Audio Codec</string>
+  <string name="pref_preferred_audio_codec_summary">Preferred audio codec (leave empty for auto). Example: aac, ac3, opus, flac</string>
+  <string name="pref_preferred_subtitle_codec_title">Preferred Subtitle Codec</string>
+  <string name="pref_preferred_subtitle_codec_summary">Preferred subtitle codec (leave empty for auto). Example: srt, ass, vtt</string>
+  <string name="pref_sub_delay_step_title">Subtitle Delay Step</string>
+  <string name="pref_sub_delay_step_summary">Step size for subtitle delay adjustment (seconds)</string>
+  <string name="pref_audio_delay_step_title">Audio Delay Step</string>
+  <string name="pref_audio_delay_step_summary">Step size for audio delay adjustment (seconds)</string>
+  <string name="pref_speed_step_title">Speed Step</string>
+  <string name="pref_speed_step_summary">Step size for playback speed adjustment</string>
+  <string name="pref_show_speed_in_percent_title">Show Speed as Percentage</string>
+  <string name="pref_show_speed_in_percent_summary">Display playback speed as percentage (e.g., 150%) instead of multiplier (e.g., 1.5x)</string>
+  <string name="pref_keep_aspect_ratio_title">Keep Aspect Ratio</string>
+  <string name="pref_keep_aspect_ratio_summary">Maintain video aspect ratio when resizing/zooming</string>
+  <string name="pref_rotate_on_orientation_change_title">Rotate on Orientation Change</string>
+  <string name="pref_rotate_on_orientation_change_summary">Automatically rotate video when device orientation changes</string>
+  <string name="pref_sleep_timer_title">Sleep Timer</string>
+  <string name="pref_sleep_timer_summary">Automatically stop playback after specified time</string>
+  <string name="pref_sleep_timer_duration_title">Sleep Timer Duration</string>
+  <string name="pref_sleep_timer_duration_summary">Duration in minutes before stopping playback</string>
+
+  <!-- P1-2: Decoder/Network/Equalizer/Playlist -->
+  <string name="pref_decoder_category">Decoder</string>
+  <string name="pref_hw_decoding_codec_title">HW Decoding Codec</string>
+  <string name="pref_hw_decoding_codec_summary">Specific hardware decoding codec (empty for auto). Options: mediacodec, mediacodec-copy</string>
+  <string name="pref_equalizer_category">Audio Equalizer</string>
+  <string name="pref_equalizer_enabled_title">Enable Equalizer</string>
+  <string name="pref_equalizer_enabled_summary">Enable 10-band graphic equalizer</string>
+  <string name="pref_equalizer_preamp_title">Preamp Gain</string>
+  <string name="pref_equalizer_preamp_summary">Global gain adjustment before equalizer (-20 to +20 dB)</string>
+  <string name="pref_network_category">Network</string>
+  <string name="pref_network_buffer_size_title">Network Buffer Size</string>
+  <string name="pref_network_buffer_size_summary">Buffer size in KB for network streams</string>
+  <string name="pref_network_buffer_duration_title">Network Buffer Duration</string>
+  <string name="pref_network_buffer_duration_summary">Target buffer duration in seconds</string>
+  <string name="pref_network_timeout_title">Network Timeout</string>
+  <string name="pref_network_timeout_summary">Connection timeout in seconds</string>
+  <string name="pref_network_user_agent_title">User Agent</string>
+  <string name="pref_network_user_agent_summary">HTTP User-Agent string for network requests</string>
+  <string name="pref_playlist_category">Playlist</string>
+  <string name="pref_repeat_mode_title">Repeat Mode</string>
+  <string name="pref_repeat_mode_summary">Playlist repeat behavior</string>
+  <string name="pref_repeat_mode_off">Off</string>
+  <string name="pref_repeat_mode_one">Repeat One</string>
+  <string name="pref_repeat_mode_all">Repeat All</string>
+  <string name="pref_shuffle_enabled_title">Shuffle</string>
+  <string name="pref_shuffle_enabled_summary">Randomize playlist order</string>
+  <string name="pref_autoplay_next_title">Autoplay Next</string>
+  <string name="pref_autoplay_next_summary">Automatically play next video in playlist</string>
+
+  <!-- P1-3: Private Folder / Font Management -->
+  <string name="pref_private_folder_category">Private Folder</string>
+  <string name="pref_private_folder_enabled_title">Enable Private Folder</string>
+  <string name="pref_private_folder_enabled_summary">Hide videos in a password-protected folder</string>
+  <string name="pref_private_folder_path_title">Private Folder Path</string>
+  <string name="pref_private_folder_path_summary">Select folder to protect (will be hidden from media scan)</string>
+  <string name="pref_private_folder_timeout_title">Auto-lock Timeout</string>
+  <string name="pref_private_folder_timeout_summary">Minutes before auto-locking the private folder</string>
+  <string name="pref_font_management_category">Font Management</string>
+  <string name="pref_font_dir_title">Custom Font Directory</string>
+  <string name="pref_font_dir_summary">Directory to store downloaded subtitle fonts</string>
+  <string name="pref_auto_download_fonts_title">Auto-download Fonts</string>
+  <string name="pref_auto_download_fonts_summary">Automatically download missing subtitle fonts</string>
+  <string name="pref_preferred_font_language_title">Preferred Font Language</string>
+  <string name="pref_preferred_font_language_summary">Language for auto-downloaded fonts (e.g., zh, ja, ko)</string>
+
+  <!-- P1-4: Online Subtitle Search / Language / Accessibility -->
+  <string name="pref_online_subtitle_category">Online Subtitle Search</string>
+  <string name="pref_opensubtitles_api_key_title">OpenSubtitles API Key</string>
+  <string name="pref_opensubtitles_api_key_summary">API key for OpenSubtitles.org (register at opensubtitles.com)</string>
+  <string name="pref_opensubtitles_user_agent_title">OpenSubtitles User Agent</string>
+  <string name="pref_opensubtitles_user_agent_summary">User agent string for OpenSubtitles API</string>
+  <string name="pref_opensubtitles_languages_title">OpenSubtitles Languages</string>
+  <string name="pref_opensubtitles_languages_summary">Preferred languages for OpenSubtitles search</string>
+  <string name="pref_auto_search_online_subtitles_title">Auto-search Online Subtitles</string>
+  <string name="pref_auto_search_online_subtitles_summary">Automatically search online subtitles when playing a video</string>
+  <string name="pref_max_online_subtitle_results_title">Max Online Results</string>
+  <string name="pref_max_online_subtitle_results_summary">Maximum number of online subtitle results to show</string>
+  <string name="pref_preferred_subtitle_provider_title">Preferred Subtitle Provider</string>
+  <string name="pref_preferred_subtitle_provider_summary">Preferred provider for online subtitle search</string>
+
+  <string name="pref_language_category">Language</string>
+  <string name="pref_ui_language_title">UI Language</string>
+  <string name="pref_ui_language_summary">App interface language (empty = system default)</string>
+
+  <string name="pref_accessibility_category">Accessibility</string>
+  <string name="pref_talkback_support_title">TalkBack Support</string>
+  <string name="pref_talkback_support_summary">Optimize for screen readers</string>
+  <string name="pref_high_contrast_title">High Contrast Mode</string>
+  <string name="pref_high_contrast_summary">Increase contrast for better visibility</string>
+  <string name="pref_large_text_title">Large Text</string>
+  <string name="pref_large_text_summary">Increase text size across the app</string>
+
+  <!-- P2: Portrait Playback UI Optimizations -->
+  <string name="pref_portrait_playback_category">Portrait Playback</string>
+  <string name="pref_portrait_immersive_mode_title">Immersive Mode</string>
+  <string name="pref_portrait_immersive_mode_summary">Hide system bars for full-screen portrait playback</string>
+  <string name="pref_portrait_controls_auto_hide_title">Auto-hide Controls</string>
+  <string name="pref_portrait_controls_auto_hide_summary">Automatically hide controls after timeout</string>
+  <string name="pref_portrait_controls_position_title">Controls Position</string>
+  <string name="pref_portrait_controls_position_summary">Where to show playback controls in portrait mode</string>
+  <string name="pref_portrait_controls_top">Top</string>
+  <string name="pref_portrait_controls_bottom">Bottom</string>
+  <string name="pref_portrait_controls_floating">Floating</string>
+  <string name="pref_portrait_gesture_seek_sensitivity_title">Seek Sensitivity</string>
+  <string name="pref_portrait_gesture_seek_sensitivity_summary">Horizontal swipe sensitivity for seeking</string>
+  <string name="pref_portrait_gesture_volume_sensitivity_title">Volume Sensitivity</string>
+  <string name="pref_portrait_gesture_volume_sensitivity_summary">Vertical swipe sensitivity for volume (right side)</string>
+  <string name="pref_portrait_gesture_brightness_sensitivity_title">Brightness Sensitivity</string>
+  <string name="pref_portrait_gesture_brightness_sensitivity_summary">Vertical swipe sensitivity for brightness (left side)</string>
+  <string name="pref_portrait_show_seek_time_title">Show Seek Time</string>
+  <string name="pref_portrait_show_seek_time_summary">Display time preview when seeking</string>
+  <string name="pref_portrait_double_tap_seek_title">Double-tap to Seek</string>
+  <string name="pref_portrait_double_tap_seek_summary">Double-tap left/right to seek backward/forward</string>
+  <string name="pref_portrait_swipe_to_dismiss_title">Swipe to Dismiss</string>
+  <string name="pref_portrait_swipe_to_dismiss_summary">Swipe down to close player in portrait mode</string>
+
+  <!-- P2: Picture-in-Picture Enhancements -->
+  <string name="pref_pip_category">Picture-in-Picture</string>
+  <string name="pref_pip_auto_enter_on_home_title">Auto-enter on Home</string>
+  <string name="pref_pip_auto_enter_on_home_summary">Automatically enter PiP when pressing home button</string>
+  <string name="pref_pip_resize_enabled_title">Enable Resize</string>
+  <string name="pref_pip_resize_enabled_summary">Allow pinch-to-resize in PiP mode</string>
+  <string name="pref_pip_move_enabled_title">Enable Move</string>
+  <string name="pref_pip_move_enabled_summary">Allow drag-to-move in PiP mode</string>
+  <string name="pref_pip_aspect_ratio_title">PiP Aspect Ratio</string>
+  <string name="pref_pip_aspect_ratio_summary">Aspect ratio for PiP window</string>
+  <string name="pref_pip_aspect_video">Video Native</string>
+  <string name="pref_pip_aspect_16_9">16:9</string>
+  <string name="pref_pip_aspect_4_3">4:3</string>
+  <string name="pref_pip_aspect_square">1:1</string>
+
+  <!-- P2: Cast/Remote Playback -->
+  <string name="pref_cast_category">Cast / Remote Playback</string>
+  <string name="pref_cast_enabled_title">Enable Cast</string>
+  <string name="pref_cast_enabled_summary">Allow casting to Chromecast and other devices</string>
+  <string name="pref_cast_auto_connect_title">Auto-connect</string>
+  <string name="pref_cast_auto_connect_summary">Automatically connect to last used Cast device</string>
+  <string name="pref_cast_show_controls_title">Show Cast Controls</string>
+  <string name="pref_cast_show_controls_summary">Show Cast button in player controls</string>
+
+  <!-- P2: Developer Options -->
+  <string name="pref_developer_category">Developer Options</string>
+  <string name="pref_developer_mode_title">Developer Mode</string>
+  <string name="pref_developer_mode_summary">Enable advanced debugging features</string>
+  <string name="pref_show_debug_overlay_title">Debug Overlay</string>
+  <string name="pref_show_debug_overlay_summary">Show FPS, memory, and network stats overlay</string>
+  <string name="pref_log_level_title">Log Level</string>
+  <string name="pref_log_level_summary">Minimum log level to output</string>
+  <string name="pref_log_verbose">Verbose</string>
+  <string name="pref_log_debug">Debug</string>
+  <string name="pref_log_info">Info</string>
+  <string name="pref_log_warn">Warn</string>
+  <string name="pref_log_error">Error</string>
+  <string name="pref_enable_performance_metrics_title">Performance Metrics</string>
+  <string name="pref_enable_performance_metrics_summary">Collect and display performance metrics</string>
+
+  <!-- P2: Plugins / Lua Scripts -->
+  <string name="pref_plugins_category">Plugins / Scripts</string>
+  <string name="pref_plugins_enabled_title">Enable Plugins</string>
+  <string name="pref_plugins_enabled_summary">Load MPV Lua scripts from the scripts folders</string>
+  <string name="pref_enable_bundled_scripts_title">Bundled Scripts</string>
+  <string name="pref_enable_bundled_scripts_summary">Load scripts bundled with the app (e.g. stats, thumbnails)</string>
+  <string name="pref_script_search_dirs_title">Extra Script Directories</string>
+  <string name="pref_script_search_dirs_summary">Additional folders scanned for .lua scripts, one per line</string>
+  <string name="pref_script_opts_title">Script Options</string>
+  <string name="pref_script_opts_summary">Passed to MPV as script-opts (key=value, one per line)</string>
+  <string name="pref_plugins_apply_hint">Changes to scripts take effect the next time playback starts</string>
+
+  <!-- P2: Theme Editor -->
+  <string name="pref_theme_editor_title">Theme Editor</string>
+  <string name="pref_theme_editor_category">Custom Colors</string>
+  <string name="pref_theme_editor_enabled_title">Use Custom Colors</string>
+  <string name="pref_theme_editor_enabled_summary">Override the selected theme\'s accent colors</string>
+  <string name="pref_theme_editor_primary">Primary Color</string>
+  <string name="pref_theme_editor_secondary">Secondary Color</string>
+  <string name="pref_theme_editor_tertiary">Tertiary Color</string>
+  <string name="pref_theme_editor_preview">Preview</string>
+  <string name="pref_theme_editor_manage_category">Manage</string>
+  <string name="pref_theme_editor_export_title">Export Theme</string>
+  <string name="pref_theme_editor_export_summary">Save current colors to a JSON file</string>
+  <string name="pref_theme_editor_import_title">Import Theme</string>
+  <string name="pref_theme_editor_import_summary">Load colors from a JSON file</string>
+  <string name="pref_theme_editor_reset_title">Reset to Defaults</string>
+  <string name="pref_theme_editor_reset_summary">Restore built-in accent colors</string>
+  <string name="pref_theme_editor_exported">Theme exported</string>
+  <string name="pref_theme_editor_imported">Theme imported</string>
+
+  <!-- P2: Backup & Restore -->
+  <string name="pref_backup_category">Backup &amp; Restore</string>
+  <string name="pref_backup_contents_category">Backup Contents</string>
+  <string name="pref_backup_include_preferences_title">Preferences</string>
+  <string name="pref_backup_include_preferences_summary">Include all app preferences</string>
+  <string name="pref_backup_include_network_title">Network Connections</string>
+  <string name="pref_backup_include_network_summary">Include SMB / WebDAV / FTP connections</string>
+  <string name="pref_backup_include_playlists_title">Playlists</string>
+  <string name="pref_backup_include_playlists_summary">Include saved playlists (experimental)</string>
+  <string name="pref_backup_include_local_storage_title">Local Storage Entries</string>
+  <string name="pref_backup_include_local_storage_summary">Include local folder entries (experimental)</string>
+  <string name="pref_backup_include_mpv_config_title">MPV Configuration</string>
+  <string name="pref_backup_include_mpv_config_summary">Include mpv.conf and input.conf</string>
+  <string name="pref_backup_include_theme_title">Theme Colors</string>
+  <string name="pref_backup_include_theme_summary">Include custom theme editor colors</string>
+  <string name="pref_auto_backup_category">Automatic Backup</string>
+  <string name="pref_auto_backup_enabled_title">Enable Auto Backup</string>
+  <string name="pref_auto_backup_enabled_summary">Periodically save a backup to the selected folder</string>
+  <string name="pref_auto_backup_folder_title">Backup Folder</string>
+  <string name="pref_auto_backup_folder_summary">Folder where automatic backups are stored</string>
+  <string name="pref_auto_backup_interval_title">Backup Interval</string>
+  <string name="pref_auto_backup_interval_summary">How often an automatic backup is created</string>
+  <string name="pref_auto_backup_interval_daily">Daily</string>
+  <string name="pref_auto_backup_interval_weekly">Weekly</string>
+  <string name="pref_auto_backup_interval_monthly">Monthly</string>
+  <string name="pref_auto_backup_keep_title">Backups to Keep</string>
+  <string name="pref_auto_backup_keep_summary">Older backups beyond this count are deleted</string>
+  <string name="pref_auto_backup_now_title">Back Up Now</string>
+  <string name="pref_auto_backup_now_summary">Create a backup immediately</string>
+
+  <!-- P2: Log export -->
+  <string name="pref_advanced_save_logs_title">Save Logs to File</string>
+  <string name="pref_advanced_save_logs_summary">Write device info and logcat to a text file</string>
+
+  <!-- P2: Player UI style (NeoPlayer M3E / Liquid Glass) -->
+  <string name="pref_appearance_category_player_ui">Player Interface</string>
+  <string name="pref_player_controls_scale_title">Control Size</string>
+  <string name="pref_player_controls_scale_summary">Scale player buttons and icons</string>
+  <string name="pref_player_panel_alpha_title">Panel Opacity</string>
+  <string name="pref_player_panel_alpha_summary">Transparency of player panels and buttons</string>
+  <string name="pref_liquid_glass_title">Liquid Glass</string>
+  <string name="pref_liquid_glass_summary">Frosted glass with a subtle highlight edge</string>
+  <string name="pref_controls_anim_style_title">Controls Animation</string>
+  <string name="pref_animation_speed_title">Animation Speed</string>
+  <string name="pref_animation_speed_summary">Multiplier applied to player UI animations</string>
+  <string name="pref_m3e_preset_title">M3 Expressive Style</string>
+  <string name="pref_m3e_preset_summary">Visual density of player controls</string>
+  <string name="pref_controls_anim_cinematic">Cinematic</string>
+  <string name="pref_controls_anim_standard">Standard</string>
+  <string name="pref_controls_anim_none">None</string>
+  <string name="pref_m3e_preset_minimalist">Minimalist</string>
+  <string name="pref_m3e_preset_balanced">Balanced</string>
+  <string name="pref_m3e_preset_expressive">Expressive</string>
+
+  <!-- P2: Subtitle Translation -->
+  <string name="pref_ai_transcription_category">AI Voice Transcription</string>
+  <string name="pref_ai_transcription_model_title">Recognition Model</string>
+  <string name="pref_ai_transcription_format_title">Output Format</string>
+  <string name="pref_ai_transcription_format_summary">File format of generated subtitles</string>
+  <string name="pref_ai_transcription_status_title">Model Status</string>
+  <string name="pref_ai_transcription_status_downloaded">Downloaded · %1$d MB of %2$d MB</string>
+  <string name="pref_ai_transcription_status_missing">Not downloaded · about %1$d MB</string>
+  <string name="pref_ai_transcription_download">Download</string>
+  <string name="pref_ai_transcription_delete">Delete</string>
+  <string name="pref_translation_category">Subtitle Translation</string>
+  <!-- P2: Bilingual / Realtime / Online ASR -->
+  <string name="pref_bilingual_category">Bilingual Subtitles</string>
+  <string name="pref_bilingual_enabled_title">Bilingual Subtitles</string>
+  <string name="pref_bilingual_enabled_summary">Show two subtitle tracks at once</string>
+  <string name="pref_bilingual_order_title">Display Order</string>
+  <string name="pref_bilingual_original_first">Original on top</string>
+  <string name="pref_bilingual_translation_first">Translation on top</string>
+  <string name="pref_realtime_category">Realtime Subtitles</string>
+  <string name="pref_realtime_enabled_title">Realtime Subtitles</string>
+  <string name="pref_realtime_enabled_summary">Transcribe while playing and show subtitles with a short delay</string>
+  <string name="pref_realtime_window_title">Recognition Window</string>
+  <string name="pref_realtime_window_summary">Audio length processed per pass (seconds)</string>
+  <string name="pref_asr_mode_title">Recognition Mode</string>
+  <string name="pref_asr_mode_local">On-device (offline)</string>
+  <string name="pref_asr_mode_online">Online (OpenAI-compatible)</string>
+  <string name="pref_online_asr_base_url_title">API Base URL</string>
+  <string name="pref_online_asr_api_key_title">API Key</string>
+  <string name="pref_online_asr_model_title">Model</string>
+  <string name="pref_online_asr_language_title">Language Hint</string>
+  <string name="pref_online_asr_language_summary">Leave empty for auto-detect</string>
+  <string name="bilingual_toggle">Bilingual</string>
+  <string name="realtime_toggle">Realtime</string>
+  <string name="pref_translation_engine_title">Translation Engine</string>
+  <string name="pref_translation_engine_summary">Service used to translate subtitle text</string>
+  <string name="pref_translation_engine_mlkit">ML Kit (Offline)</string>
+  <string name="pref_translation_engine_google">Google Translate</string>
+  <string name="pref_translation_engine_bing">Bing Translator</string>
+  <string name="pref_translation_target_language_title">Target Language</string>
+  <string name="pref_translation_target_language_summary">Language to translate subtitles into</string>
+  <string name="pref_auto_translate_on_import_title">Auto-translate Imported Subtitles</string>
+  <string name="pref_auto_translate_on_import_summary">Translate new subtitles right after they are added</string>
+  <string name="pref_translation_batch_size_title">Batch Size</string>
+  <string name="pref_translation_batch_size_summary">Number of subtitle lines sent per request</string>
+  <string name="translate_subtitle_title">Translate Subtitles</string>
+  <string name="translate_start">Translate</string>
+  <string name="translate_downloading_model">Downloading language pack…</string>
+  <string name="translate_progress">Translating %1$d / %2$d</string>
+  <string name="translate_done">Translation complete</string>
+  <string name="translate_failed">Translation failed: %s</string>
+  <string name="translate_no_subtitle">No subtitle loaded</string>
+  <string name="translate_language_pack_hint">ML Kit needs a one-time language pack download</string>
   <!-- M3U Playlist Strings -->
   <string name="pref_subtitles_searching">Searching…</string>
   <string name="pref_subtitles_found">%d subtitles found</string>
@@ -506,6 +909,26 @@
   <string name="hello_world">Hello world</string>
   <!-- M3U Playlist Strings -->
   <string name="playlist_add_m3u_title">Add M3U Playlist</string>
+  <!-- AI 语音转字幕（本地离线） -->
+  <string name="ai_subtitles">AI Subtitles</string>
+  <string name="ai_sub_dialog_title">AI Speech-to-Subtitle</string>
+  <string name="ai_sub_model">Model</string>
+  <string name="ai_sub_format">Format</string>
+  <string name="ai_sub_download">Download</string>
+  <string name="ai_sub_downloading">Downloading %1$s (%2$d%%)</string>
+  <string name="ai_sub_downloaded">Downloaded</string>
+  <string name="ai_sub_start">Start</string>
+  <string name="ai_sub_running">Generating subtitles in background…</string>
+  <string name="ai_sub_channel_name">AI Subtitle Generation</string>
+  <string name="ai_sub_channel_desc">Keeps on-device AI subtitle transcription running in the background</string>
+  <string name="ai_sub_default_title">Media</string>
+  <string name="ai_sub_preparing">Preparing recognition…</string>
+  <string name="ai_sub_extracting">Extracting audio chunk %1$d/%2$d</string>
+  <string name="ai_sub_transcribing">Transcribing chunk %1$d/%2$d</string>
+  <string name="ai_sub_done_title">Subtitles generated</string>
+  <string name="ai_sub_done_text">Subtitles for %1$s are ready</string>
+  <string name="ai_sub_failed_title">Subtitle generation failed</string>
+  <string name="ai_sub_failed">Subtitle generation failed</string>
   <string name="playlist_add_m3u_description">Enter the URL of an M3U playlist file</string>
   <string name="playlist_url_label">Playlist URL</string>
   <string name="playlist_url_placeholder">https://example.com/playlist.m3u</string>

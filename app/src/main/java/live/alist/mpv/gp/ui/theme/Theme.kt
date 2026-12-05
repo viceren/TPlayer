@@ -34,7 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asImageBitmap
@@ -209,11 +209,22 @@ private fun ThemeTransitionContent(content: @Composable () -> Unit) {
 @Composable
 fun MpvexTheme(content: @Composable () -> Unit) {
     val preferences = koinInject<AppearancePreferences>()
+    val themeEditor = koinInject<live.alist.mpv.gp.preferences.ThemeEditorPreferences>()
     val darkMode by preferences.darkMode.collectAsState()
     val amoledMode by preferences.amoledMode.collectAsState()
     val appTheme by preferences.appTheme.collectAsState()
     val darkTheme = isSystemInDarkTheme()
     val context = LocalContext.current
+
+    // Custom accent overrides from the theme editor (P2-5)
+    val themeEditorEnabled by themeEditor.enabled.collectAsState()
+    val customPrimary by themeEditor.primaryColor.collectAsState()
+    val customSecondary by themeEditor.secondaryColor.collectAsState()
+    val customTertiary by themeEditor.tertiaryColor.collectAsState()
+
+    val overridePrimary = if (themeEditorEnabled) Color(customPrimary) else null
+    val overrideSecondary = if (themeEditorEnabled) Color(customSecondary) else null
+    val overrideTertiary = if (themeEditorEnabled) Color(customTertiary) else null
 
     val useDarkTheme = when (darkMode) {
         DarkMode.Dark -> true
@@ -239,11 +250,35 @@ fun MpvexTheme(content: @Composable () -> Unit) {
                 }
                 useDarkTheme -> dynamicDarkColorScheme(context)
                 else -> dynamicLightColorScheme(context)
+            }.let { scheme ->
+                // Dynamic scheme already derives containers from the seed; simply swap accents
+                if (overridePrimary != null) {
+                    scheme.copy(
+                        primary = overridePrimary,
+                        secondary = overrideSecondary ?: scheme.secondary,
+                        tertiary = overrideTertiary ?: scheme.tertiary,
+                    )
+                } else {
+                    scheme
+                }
             }
         }
-        useDarkTheme && amoledMode -> appTheme.getAmoledColorScheme()
-        useDarkTheme -> appTheme.getDarkColorScheme()
-        else -> appTheme.getLightColorScheme()
+        useDarkTheme && amoledMode ->
+            appTheme.getAmoledColorScheme(
+                overridePrimary = overridePrimary,
+                overrideSecondary = overrideSecondary,
+                overrideTertiary = overrideTertiary,
+            )
+        useDarkTheme -> appTheme.getDarkColorScheme(
+            overridePrimary = overridePrimary,
+            overrideSecondary = overrideSecondary,
+            overrideTertiary = overrideTertiary,
+        )
+        else -> appTheme.getLightColorScheme(
+            overridePrimary = overridePrimary,
+            overrideSecondary = overrideSecondary,
+            overrideTertiary = overrideTertiary,
+        )
     }
 
     // Provide theme transition state first, OUTSIDE MaterialTheme

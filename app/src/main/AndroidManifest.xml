@@ -23,6 +23,8 @@
         android:name="android.hardware.usb.host"
         android:required="false" />
 
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
     <application
         android:name=".App"
         android:appCategory="video"
@@ -271,6 +273,13 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </service>
+
+        <!-- AI 语音转字幕前台服务（本地离线识别，分块转写全程通知） -->
+        <service
+            android:name=".domain.ai.AiSubtitleService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <receiver
             android:name="androidx.media.session.MediaButtonReceiver"

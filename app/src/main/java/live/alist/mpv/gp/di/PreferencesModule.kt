@@ -4,6 +4,7 @@ import live.alist.mpv.gp.database.MpvExDatabase
 import live.alist.mpv.gp.preferences.AdvancedPreferences
 import live.alist.mpv.gp.preferences.AppearancePreferences
 import live.alist.mpv.gp.preferences.AudioPreferences
+import live.alist.mpv.gp.preferences.BackupPreferences
 import live.alist.mpv.gp.preferences.BrowserPreferences
 import live.alist.mpv.gp.preferences.DecoderPreferences
 import live.alist.mpv.gp.preferences.FoldersPreferences
@@ -11,6 +12,7 @@ import live.alist.mpv.gp.preferences.GesturePreferences
 import live.alist.mpv.gp.preferences.PlayerPreferences
 import live.alist.mpv.gp.preferences.SettingsManager
 import live.alist.mpv.gp.preferences.SubtitlesPreferences
+import live.alist.mpv.gp.preferences.ThemeEditorPreferences
 import live.alist.mpv.gp.preferences.preference.AndroidPreferenceStore
 import live.alist.mpv.gp.preferences.preference.PreferenceStore
 import org.koin.android.ext.koin.androidContext
@@ -31,5 +33,11 @@ val PreferencesModule =
     singleOf(::AdvancedPreferences)
     single { BrowserPreferences(get(), androidContext()) }
     singleOf(::FoldersPreferences)
+    singleOf(::BackupPreferences)
     singleOf(::SettingsManager)
+    single {
+      ThemeEditorPreferences(get()).also { prefs ->
+        ThemeEditorPreferences.appContext = androidContext()
+      }
+    }
   }
