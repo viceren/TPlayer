@@ -20,8 +20,10 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 -dontobfuscate
--keep,allowoptimization class is.xyz.mpv.** { public protected *; }
--keep,allowoptimization class net.mediaarea.mediainfo.lib.** { public protected *; }
+# mpv / MediaInfo 的 JNI 会反向调用 Java 成员，R8 看不到这类引用；
+# 不能开 allowoptimization，否则可能裁剪掉 native 回调的方法/字段。
+-keep class is.xyz.mpv.** { *; }
+-keep class net.mediaarea.mediainfo.lib.** { *; }
 
 # sherpa-onnx JNI 直接按字段名读取配置对象，并通过构造器创建识别结果；
 # R8 即使不混淆也可能裁剪“仅被 native 访问”的字段，必须完整保留。
@@ -34,6 +36,25 @@
 -keepclasseswithmembernames class * {
     native <methods>;
 }
+
+# kotlinx.serialization：保留生成的 $$serializer 与 Companion.serializer()，
+# 避免 R8 裁剪后 reified decodeFromString/encodeToString 在 release 包运行时失败。
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.AnnotationsKt
+-keepclassmembers class kotlinx.serialization.json.** {
+    *** Companion;
+}
+-keepclasseswithmembers class kotlinx.serialization.json.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class com.viceren.tplayer.**$$serializer { *; }
+-keepclassmembers class com.viceren.tplayer.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.viceren.tplayer.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
 -dontwarn org.xmlpull.v1.**
 -dontnote org.xmlpull.v1.**
 -dontwarn org.slf4j.impl.StaticLoggerBinder
