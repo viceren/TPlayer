@@ -57,7 +57,14 @@ class LibavAudioExtractor(private val context: Context?) {
             return failures.takeIf { it.isNotEmpty() }?.joinToString("; ")
         }
 
-        /** 原生库是否可用（加载失败或 probe 失败返回 false） */
+        /**
+         * 原生库是否可用（加载失败或 probe 失败返回 false）。
+         *
+         * 注意：libavaudioext.so 的 nativeProbe 会校验 ffmpeg 主版本，原始要求 libavcodec /
+         * libavformat 主版本均为 63；本工程通过 mpv AAR 打包的是 ffmpeg 62（Lavf 62.10.101），
+         * 因此已对该 .so 中两处 `cmp wN, #0x3f` 的立即数打补丁改为 62（0x3e）。
+         * 升级 / 替换该 .so 或 ffmpeg 版本时需要重新核对这一校验。
+         */
         fun isAvailable(): Boolean {
             available?.let { return it }
             var reason: String? = null
