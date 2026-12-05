@@ -56,7 +56,9 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
   val preferences = koinInject<SubtitlesPreferences>()
 
   var mode by remember { mutableIntStateOf(2) }
-  var added by remember(state.videoUri) { mutableStateOf(false) }
+  // added 存放在服务状态里：面板会随控制区自动隐藏而销毁重建，
+  // 用 remember 会丢失，导致重复 sub-add。
+  val added = state.liveTrackAdded
   // 双语时临时缩小字号并上移，结束后恢复用户设置
   var savedFontSize by remember { mutableStateOf<String?>(null) }
   var savedSubPos by remember { mutableStateOf<String?>(null) }
@@ -145,7 +147,7 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
     val justAdded = !added
     if (justAdded) {
       runCatching { MPVLib.command("sub-add", target.absolutePath, "select", "AI") }
-      added = true
+      AiSubtitleService.markLiveTrackAdded()
     } else {
       runCatching { MPVLib.command("sub-reload") }
     }
@@ -161,16 +163,20 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
   val translationFirst = preferences.bilingualOrder.get() ==
     SubtitlesPreferences.BilingualOrder.TranslationFirst
   LaunchedEffect(mode, state.liveSid, state.originalProgress, state.translationProgress, translationFirst) {
+    val liveSid = state.liveSid
+    // 无论哪种模式，主轨都必须指向 AI 实时轨；控制区重建或切换成品字幕
+    // 都会把 sid 改掉，这里持续纠正，否则画面看不到字幕。
+    if (liveSid >= 0) {
+      runCatching { MPVLib.setPropertyInt("sid", liveSid) }
+    }
     if (mode != 2) {
       runCatching { MPVLib.setPropertyString("secondary-sid", "no") }
       return@LaunchedEffect
     }
-    val liveSid = state.liveSid
     val transSid = findSubtitleIdByName("AI-Trans")
     if (liveSid < 0 || transSid < 0) return@LaunchedEffect
     // 主字幕固定为 AI 实时轨（当前模式的内容），译文轨作为次字幕叠加
     runCatching {
-      MPVLib.setPropertyInt("sid", liveSid)
       MPVLib.setPropertyInt("secondary-sid", transSid)
       MPVLib.setPropertyString("secondary-sub-visibility", "yes")
       MPVLib.setPropertyInt("secondary-sub-pos", if (translationFirst) 0 else 100)

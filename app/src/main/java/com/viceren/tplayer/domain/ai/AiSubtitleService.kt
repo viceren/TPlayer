@@ -76,6 +76,9 @@ class AiSubtitleService : Service() {
             val videoUri: String = "",
             // 当前显示的 AI 实时轨在下拉框中的 sid，用于双语模式恢复
             val liveSid: Int = -1,
+            // 临时字幕轨是否已添加过。面板会随控制区反复销毁重建，
+            // 这个状态必须持久化，否则每次重建都会重复 sub-add 导致轨道错乱。
+            val liveTrackAdded: Boolean = false,
         )
 
         /** 实时面板添加字幕轨后记录 sid，供双语模式切换主/次轨 */
@@ -85,11 +88,28 @@ class AiSubtitleService : Service() {
             }
         }
 
+        /** 记录临时字幕轨已添加，避免面板重建后重复添加 */
+        fun markLiveTrackAdded() {
+            if (!_state.value.liveTrackAdded) {
+                _state.value = _state.value.copy(liveTrackAdded = true)
+            }
+        }
+
+        /** 轨道被移除后重置记录 */
+        fun clearLiveTrackAdded() {
+            if (_state.value.liveTrackAdded) {
+                _state.value = _state.value.copy(liveTrackAdded = false)
+            }
+        }
+
         private val _state = MutableStateFlow(State())
         val state: StateFlow<State> = _state.asStateFlow()
 
         fun resetState() {
-            _state.value = State()
+            // 保留临时轨标记：MPV 里的轨还在，清掉会导致下次重复添加
+            val keepAdded = _state.value.liveTrackAdded
+            val keepSid = _state.value.liveSid
+            _state.value = State(liveTrackAdded = keepAdded, liveSid = keepSid)
         }
 
         /** 界面消费完成事件后清除，避免下次打开对话框重复加载同一字幕 */
@@ -177,6 +197,7 @@ class AiSubtitleService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+
 
         val uriStr = intent?.getStringExtra(EXTRA_VIDEO_URI)
         if (uriStr.isNullOrBlank()) {

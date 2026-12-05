@@ -28,7 +28,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -511,6 +514,28 @@ class PlayerActivity :
         )
       }
     }
+    // AI 字幕实时面板独立于控制层：控制区会自动隐藏并销毁组合树，
+    // 把面板放在这里可保证生成期间始终挂着，字幕轨不会丢失。
+    binding.root.addView(
+      androidx.compose.ui.platform.ComposeView(this).apply {
+        setContent {
+          MpvexTheme {
+            androidx.compose.foundation.layout.Box(
+              modifier = Modifier.fillMaxSize(),
+              contentAlignment = androidx.compose.ui.Alignment.TopEnd,
+            ) {
+              com.viceren.tplayer.ui.player.controls.components.AiSubtitleLivePanel(
+                Modifier.padding(top = 72.dp, end = 12.dp),
+              )
+            }
+          }
+        }
+      },
+      androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(
+        androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.MATCH_PARENT,
+        androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.MATCH_PARENT,
+      ),
+    )
   }
 
   /**
@@ -2877,6 +2902,8 @@ class PlayerActivity :
       val id = MPVLib.getPropertyString("track-list/$i/id")?.toIntOrNull() ?: continue
       runCatching { MPVLib.command("sub-remove", id.toString()) }
     }
+    AiSubtitleService.clearLiveTrackAdded()
+    AiSubtitleService.updateLiveSid(-1)
   }
 
   private fun releaseMediaSession() {
