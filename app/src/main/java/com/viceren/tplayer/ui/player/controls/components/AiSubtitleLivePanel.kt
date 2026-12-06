@@ -99,9 +99,17 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
 
   DisposableEffect(Unit) {
     onDispose {
-      // 成品轨即将由 Activity 接管样式时不要恢复，避免弹回黑边区大字号
+      // 生成仍在进行或临时轨还在：恢复用户字幕偏好（面板重建后会重新应用画面内样式）；
+      // 生成已结束且临时轨被成品流程移除：样式由 Activity 的成品轨接管，不要恢复
       val s = AiSubtitleService.state.value
-      if (s.results == null && s.resultUri == null) restoreSubtitleStyle()
+      val liveTrackExists = runCatching {
+        val count = MPVLib.getPropertyString("track-list/count")?.toIntOrNull() ?: 0
+        (0 until count).any { i ->
+          MPVLib.getPropertyString("track-list/$i/external-filename")
+            ?.contains("ai_live_display") == true
+        }
+      }.getOrDefault(false)
+      if (liveTrackExists || s.running) restoreSubtitleStyle()
     }
   }
 
@@ -141,10 +149,18 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
     }
   }
 
+  // 选取第一个已有内容的文件：翻译批次完成前 combined/translated 还是空文件，
+  // 先回退显示原文，避免画面长时间无字幕
+  fun pickReady(vararg files: File?): File? =
+    files.filterNotNull().firstOrNull { it.isFile && it.length() > 0L }
+
+  // 双语成品（原文+译文两行）是否已就绪
+  val combinedReady = state.combinedFile?.let { it.isFile && it.length() > 0L } == true
+
   val source = when (mode) {
-    0 -> state.partialFile
-    1 -> state.translatedFile ?: state.partialFile
-    else -> state.combinedFile ?: state.translatedFile ?: state.partialFile
+    0 -> pickReady(state.partialFile)
+    1 -> pickReady(state.translatedFile, state.partialFile)
+    else -> pickReady(state.combinedFile, state.partialFile)
   }
 
   LaunchedEffect(source, state.originalProgress, state.translationProgress, state.translatedFile) {
@@ -178,7 +194,7 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
   // 顺序跟随偏好：译文在上时次字幕贴顶显示
   val translationFirst = preferences.bilingualOrder.get() ==
     SubtitlesPreferences.BilingualOrder.TranslationFirst
-  LaunchedEffect(mode, state.liveSid, state.originalProgress, state.translationProgress, translationFirst) {
+  LaunchedEffect(mode, state.liveSid, state.originalProgress, state.translationProgress, translationFirst, combinedReady) {
     val liveSid = state.liveSid
     // 无论哪种模式，主轨都必须指向 AI 实时轨；控制区重建或切换成品字幕
     // 都会把 sid 改掉，这里持续纠正，否则画面看不到字幕。
@@ -186,6 +202,11 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
       runCatching { MPVLib.setPropertyInt("sid", liveSid) }
     }
     if (mode != 2) {
+      runCatching { MPVLib.setPropertyString("secondary-sid", "no") }
+      return@LaunchedEffect
+    }
+    // 双语成品本身已含原文+译文两行，就绪后关闭次字幕，避免译文重复显示
+    if (combinedReady) {
       runCatching { MPVLib.setPropertyString("secondary-sid", "no") }
       return@LaunchedEffect
     }

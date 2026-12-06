@@ -98,7 +98,8 @@ class SubtitlesPreferences(
   val llmForceCpu = preferenceStore.getBoolean("ai_llm_force_cpu", false)
 
   // 双语字幕（原文 + 译文同时显示）
-  val bilingualSubtitlesEnabled = preferenceStore.getBoolean("bilingual_subtitles_enabled", false)
+  // 默认开启：翻译开启时同步显示原文+译文双行（对齐 Muum Player 观感），设置页可关闭
+  val bilingualSubtitlesEnabled = preferenceStore.getBoolean("bilingual_subtitles_enabled", true)
   val bilingualOrder = preferenceStore.getEnum("bilingual_order", BilingualOrder.OriginalFirst)
 
   // 语音识别方式：本地离线 / 在线（OpenAI 兼容，如 Groq Whisper）
