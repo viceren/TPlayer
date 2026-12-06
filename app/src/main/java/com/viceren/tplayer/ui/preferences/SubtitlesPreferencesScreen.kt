@@ -881,8 +881,9 @@ object SubtitlesPreferencesScreen : Screen {
 
                 PreferenceDivider()
 
-                // 当前所选模型的格式兼容性：1.25-bit 等自定义量化当前内核不支持，
-                // 选择前先探测给出明确警告，避免"已下载但不生效"。
+                // 当前所选模型的格式兼容性：预编译内核（llama.cpp PR #22836 + STQ1_0=42）
+                // 支持 1.25-bit；其他自定义/更新量化会在加载前探测并给出明确警告，
+                // 避免"已下载但不生效"。
                 val selectedFile = modelPath.takeIf { it.isNotBlank() }?.let { File(it) }
                 val selectedProbe = remember(modelPath) {
                     selectedFile?.takeIf { it.isFile }?.let { GgufProbe.probe(it) }
@@ -892,7 +893,7 @@ object SubtitlesPreferencesScreen : Screen {
                 if (selectedIncompatible) {
                   Text(
                     "当前模型（${selectedFile?.name}）使用了当前内核不支持的量化格式，" +
-                      "翻译不会生效；请在下方改用 Q4_K_M 模型。",
+                      "翻译不会生效；请在下方改用受支持的模型。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                   )

@@ -11,7 +11,8 @@ import java.io.File
 /**
  * 本地 GGUF 大模型翻译（自编译 llama.cpp JNI）。
  *
- * 默认模型：腾讯 Hy-MT2-1.8B Q4_K_M（约 1.1GB），也支持任意指令跟随的 GGUF 模型。
+ * 默认模型：腾讯 Hy-MT2-1.8B 1.25-bit（Muum 同款，约 440MB），
+ * 也支持任意指令跟随的 GGUF 模型（含 Q4_K_M / 7B 备选）。
  * 完全离线运行，并把前几行原文作为上下文一起送入模型，提升字幕连贯性。
  */
 class LlmTranslator(
@@ -179,14 +180,14 @@ class LlmTranslator(
       loadFailed = true
       return false
     }
-    // 加载前探测 GGUF 头：自定义量化（如 1.25-bit）超出内核支持的标准枚举，
-    // 提前失败并给出明确原因，而不是让原生层静默返回 0。
+    // 加载前探测 GGUF 头：超出预编译内核支持范围（llama.cpp PR #22836 + STQ1_0=42）的
+    // 张量类型提前失败并给出明确原因，而不是让原生层静默返回 0。
     GgufProbe.probe(File(path))?.let { p ->
       if (p.valid && !p.compatible) {
         Log.e(
           "LlmTranslator",
           "model format not supported: arch=${p.arch}, tensorTypes=${p.tensorTypes} " +
-            "(unsupported=${p.unsupportedTypes}); current kernel supports ggml 0..29 only",
+            "(unsupported=${p.unsupportedTypes}); kernel supports ${GgufProbe.SUPPORTED_TYPES}",
         )
         loadFailed = true
         return false

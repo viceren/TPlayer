@@ -85,7 +85,7 @@ class SubtitlesPreferences(
 
   // 本地大模型（GGUF）翻译
   val llmModelPath = preferenceStore.getString("ai_llm_model_path", "")
-  val llmModelName = preferenceStore.getString("ai_llm_model_name", "Hy-MT2-1.8B-Q4_K_M.gguf")
+  val llmModelName = preferenceStore.getString("ai_llm_model_name", "Hy-MT2-1.8B-1.25Bit.gguf")
   val llmContextLines = preferenceStore.getInt("ai_llm_context_lines", 3)
   val llmMaxTokens = preferenceStore.getInt("ai_llm_max_tokens", 512)
   // 默认按核心数取 (核心数 - 2)，骁龙 8 Elite（8 核）为 6 线程

@@ -7,10 +7,10 @@ import java.io.RandomAccessFile
  * GGUF 文件头探测：读取架构名与张量量化类型，用于在加载前判断
  * 当前 llama.cpp 内核是否支持该模型。
  *
- * 背景：Muum 的默认模型是 1.25-bit（BitNet 式自定义量化，约 2bpw），
- * Tencent 的 Hy-MT2-1.8B-1.25Bit.gguf 使用的张量类型超出标准 ggml 枚举，
- * 需要专用内核（Muum 自研 libmuum_hy_mt.so）。本项目的预编译 llama.cpp
- * 仅支持标准量化类型，加载这类模型会失败——探测可提前给出明确原因。
+ * 本机预编译内核基于 ggml-org/llama.cpp PR #22836（腾讯 STQ1_0 支持）分支，
+ * 并打了编号补丁：腾讯 Hy-MT 1.25-bit GGUF 落盘类型编号为 42（42B/256 权重，
+ * 1.3125 bpw），上游原编号为 42=Q2_0 / 43=STQ1_0，补丁将 42 映射为 STQ1_0，
+ * 所以 1.25-bit 模型可正常加载。内核支持的类型见 [SUPPORTED_TYPES]。
  *
  * 纯 Kotlin 实现，不依赖原生库；解析失败时返回 null（调用方按原流程尝试加载）。
  */
@@ -22,14 +22,25 @@ object GgufProbe {
         val arch: String,
         /** 文件中出现的张量类型编号集合 */
         val tensorTypes: Set<Int>,
-        /** 超出标准枚举、当前内核不支持的类型 */
+        /** 当前内核不支持的类型 */
         val unsupportedTypes: Set<Int>,
     ) {
         val compatible: Boolean get() = valid && unsupportedTypes.isEmpty()
     }
 
-    /** 标准 ggml 类型枚举上界（F32=0 .. IQ1_M=29）；≥30 为较新/自定义类型 */
-    private const val MAX_STANDARD_TYPE = 29
+    /**
+     * 预编译内核支持的 ggml 类型（PR #22836 + 42=STQ1_0 编号补丁）：
+     * 0/1/2/3 = F32/F16/Q4_0/Q4_1；6..15 = Q5_0..Q8_K；16..30 = IQ2_XXS..BF16；
+     * 34/35 = TQ1_0/TQ2_0；39/40 = MXFP4/NVFP4；41 = Q1_0；
+     * 42 = STQ1_0（腾讯 1.25-bit）；43 = Q2_0。
+     * 4/5 与 31..33/36..38 为已移除的历史类型，其余为新版/自定义类型。
+     */
+    val SUPPORTED_TYPES: Set<Int> = buildSet {
+        addAll(listOf(0, 1, 2, 3))
+        addAll(6..15)
+        addAll(16..30)
+        addAll(listOf(34, 35, 39, 40, 41, 42, 43))
+    }
 
     private val scalarSizes = mapOf(
         0 to 1, 1 to 1, 2 to 2, 3 to 2, 4 to 4, 5 to 4, 6 to 4, 7 to 1,
@@ -99,7 +110,7 @@ object GgufProbe {
                 pos += 4 + 8L // type + tensor-data offset
                 types.add(tt)
             }
-            val unsupported = types.filter { it > MAX_STANDARD_TYPE }.toSet()
+            val unsupported = types.filterNot { it in SUPPORTED_TYPES }.toSet()
             Probe(
                 valid = true,
                 arch = arch,

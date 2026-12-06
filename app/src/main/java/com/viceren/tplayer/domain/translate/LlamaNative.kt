@@ -1,10 +1,11 @@
 package com.viceren.tplayer.domain.translate
 
 /**
- * 自编译 llama.cpp 的 JNI 绑定（仅 arm64-v8a，armv8.7-a + dotprod + i8mm + fp16）。
+ * 自编译 llama.cpp 的 JNI 绑定（仅 arm64-v8a，baseline ARMv8-a，CPU-only）。
  *
- * 相比通用预编译库，这版开启了 i8mm 矩阵乘、Q4_0 运行时 repack、flash attention，
- * 更贴合骁龙 8 Elite Gen 5 的 Oryon 核心。
+ * 内核基于 ggml-org/llama.cpp PR #22836（腾讯 STQ1_0，即 1.25-bit 量化）分支，
+ * 并打了编号补丁（42=STQ1_0），可加载 Muum 同款 Hy-MT2-1.8B-1.25Bit.gguf。
+ * 详见 app/src/main/cpp/llama/llama_jni.cpp 头部注释。
  */
 object LlamaNative {
 

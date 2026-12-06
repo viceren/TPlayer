@@ -10,7 +10,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 /**
- * GGUF 头探测单测：覆盖标准 ggml 类型与越界自定义量化（1.25-bit 场景）。
+ * GGUF 头探测单测：覆盖标准 ggml 类型与越界/不支持量化（含 STQ1_0=42 的 1.25-bit 模型）。
  */
 class GgufProbeTest {
 
@@ -78,10 +78,29 @@ class GgufProbeTest {
     }
 
     @Test
-    fun `probe flags out-of-enum tensor type as unsupported`() {
-        // 42 号类型：模拟 1.25-bit 自定义量化（超出标准 0..29 枚举）
+    fun `probe flags unsupported tensor type`() {
+        // 44 号类型：超出预编译内核支持范围（llama.cpp PR #22836 + STQ1_0=42 之后的新类型）
         val f = writeGguf(
             tmp.newFile("custom.gguf"),
+            "hunyuan-dense",
+            listOf(
+                "token_embd.weight" to 44,
+                "blk.0.attn_q.weight" to 42,
+            ),
+        )
+        val probe = GgufProbe.probe(f)!!
+        assertTrue(probe.valid)
+        assertEquals("hunyuan-dense", probe.arch)
+        assertEquals(setOf(42, 44), probe.tensorTypes)
+        assertEquals(setOf(44), probe.unsupportedTypes)
+        assertFalse(probe.compatible)
+    }
+
+    @Test
+    fun `probe accepts STQ1_0 type 42 (Hy-MT one-point-two-five-bit)`() {
+        // 42 = STQ1_0（腾讯 1.25-bit）：编号补丁后内核支持，不再拦截
+        val f = writeGguf(
+            tmp.newFile("stq1.gguf"),
             "hunyuan-dense",
             listOf(
                 "token_embd.weight" to 42,
@@ -90,10 +109,26 @@ class GgufProbeTest {
         )
         val probe = GgufProbe.probe(f)!!
         assertTrue(probe.valid)
-        assertEquals("hunyuan-dense", probe.arch)
         assertEquals(setOf(42), probe.tensorTypes)
-        assertEquals(setOf(42), probe.unsupportedTypes)
-        assertFalse(probe.compatible)
+        assertTrue(probe.unsupportedTypes.isEmpty())
+        assertTrue(probe.compatible)
+    }
+
+    @Test
+    fun `probe accepts newer standard types`() {
+        val f = writeGguf(
+            tmp.newFile("newer.gguf"),
+            "llama",
+            listOf(
+                "token_embd.weight" to 30, // BF16
+                "blk.0.attn_q.weight" to 34, // TQ1_0
+                "blk.0.ffn_up.weight" to 39, // MXFP4
+                "blk.1.attn_q.weight" to 41, // Q1_0
+                "blk.1.ffn_up.weight" to 43, // Q2_0
+            ),
+        )
+        val probe = GgufProbe.probe(f)!!
+        assertTrue(probe.compatible)
     }
 
     @Test
