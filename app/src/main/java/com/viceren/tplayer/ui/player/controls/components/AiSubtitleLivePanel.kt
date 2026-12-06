@@ -59,33 +59,49 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
   // added 存放在服务状态里：面板会随控制区自动隐藏而销毁重建，
   // 用 remember 会丢失，导致重复 sub-add。
   val added = state.liveTrackAdded
-  // 双语时临时缩小字号并上移，结束后恢复用户设置
-  var savedFontSize by remember { mutableStateOf<String?>(null) }
-  var savedSubPos by remember { mutableStateOf<String?>(null) }
+  // 实时字幕统一显示在视频画面内（不进黑边区）并缩小字号，结束后恢复用户设置
+  var savedSubStyle by remember { mutableStateOf<Map<String, String>?>(null) }
+  // 被 AI 实时轨临时覆盖的字幕属性
+  val overridableProps = listOf(
+    "sub-font-size",
+    "sub-pos",
+    "sub-use-margins",
+    "secondary-sub-font-size",
+    "secondary-sub-use-margins",
+  )
 
   fun restoreSubtitleStyle() {
-    savedFontSize?.let { runCatching { MPVLib.setPropertyString("sub-font-size", it) } }
-    savedSubPos?.let { runCatching { MPVLib.setPropertyString("sub-pos", it) } }
-    savedFontSize = null
-    savedSubPos = null
+    savedSubStyle?.forEach { (key, value) ->
+      if (value.isNotEmpty()) runCatching { MPVLib.setPropertyString(key, value) }
+    }
+    savedSubStyle = null
   }
 
-  DisposableEffect(Unit) { onDispose { restoreSubtitleStyle() } }
-
-  LaunchedEffect(mode) {
-    if (mode != 2) {
-      restoreSubtitleStyle()
-      return@LaunchedEffect
+  fun applyLiveAiSubtitleStyle() {
+    if (savedSubStyle == null) {
+      savedSubStyle = overridableProps.associateWith { MPVLib.getPropertyString(it).orEmpty() }
     }
-    if (savedFontSize == null) savedFontSize = MPVLib.getPropertyString("sub-font-size")
-    if (savedSubPos == null) savedSubPos = MPVLib.getPropertyString("sub-pos")
-    val base = savedFontSize?.toFloatOrNull() ?: 55f
+    val base = savedSubStyle?.get("sub-font-size")?.toFloatOrNull() ?: 55f
+    // 与成品轨一致：用户字号的 60%（默认 55 → 33），上限 42、下限 18
+    val size = (base * 0.6f).toInt().coerceIn(18, 42).toString()
     runCatching {
-      MPVLib.setPropertyString(
-        "sub-font-size",
-        (base * 0.75f).coerceAtLeast(20f).toInt().toString(),
-      )
+      MPVLib.setPropertyString("sub-font-size", size)
       MPVLib.setPropertyString("sub-pos", "94")
+      // 字幕贴视频画面底部，不进黑边区
+      MPVLib.setPropertyString("sub-use-margins", "no")
+      MPVLib.setPropertyString("secondary-sub-font-size", size)
+      MPVLib.setPropertyString("secondary-sub-use-margins", "no")
+    }
+  }
+
+  // 原文 / 译文 / 双语三种模式都使用画面内样式
+  LaunchedEffect(mode, state.running) { applyLiveAiSubtitleStyle() }
+
+  DisposableEffect(Unit) {
+    onDispose {
+      // 成品轨即将由 Activity 接管样式时不要恢复，避免弹回黑边区大字号
+      val s = AiSubtitleService.state.value
+      if (s.results == null && s.resultUri == null) restoreSubtitleStyle()
     }
   }
 

@@ -2110,6 +2110,32 @@ class PlayerActivity :
   }
 
   /**
+   * AI 字幕专用显示样式：字幕压进视频画面内部（不进黑边区），字号适度缩小，
+   * 接近 Muum Player 的观感。实时轨与成品轨共用；
+   * 用户偏好在下次加载视频或通过设置页手动调整时恢复。
+   */
+  private fun applyAiSubtitlePlacement() {
+    // 不把字幕推入黑边：贴视频画面底部
+    MPVLib.setPropertyString("sub-scale-by-window", "no")
+    MPVLib.setPropertyString("sub-use-margins", "no")
+    MPVLib.setPropertyString("secondary-sub-scale-by-window", "no")
+    MPVLib.setPropertyString("secondary-sub-use-margins", "no")
+    // ASS 成品轨按 PlayRes 坐标定位，需忽略黑边约束并覆盖内嵌样式
+    runCatching { MPVLib.setPropertyString("sub-ass-override", "force") }
+    runCatching { MPVLib.setPropertyString("secondary-sub-ass-override", "force") }
+    runCatching { MPVLib.setOptionString("sub-ass-force-margins", "yes") }
+    runCatching { MPVLib.setPropertyString("sub-ass-force-margins", "yes") }
+    runCatching { MPVLib.setPropertyString("secondary-sub-ass-force-margins", "yes") }
+    // 字号：用户字号的 60%（默认 55 → 33），上限 42、下限 18
+    val aiFontSize = (subtitlesPreferences.fontSize.get() * 0.6f).toInt().coerceIn(18, 42)
+    MPVLib.setPropertyInt("sub-font-size", aiFontSize)
+    MPVLib.setPropertyInt("secondary-sub-font-size", aiFontSize)
+    // 略高于画面最下沿，避开播放控制条
+    MPVLib.setPropertyInt("sub-pos", 94)
+    Log.d(TAG, "Applied AI subtitle placement")
+  }
+
+  /**
    * Helper extension function to convert Int color to hex string for MPV
    */
   @OptIn(ExperimentalStdlibApi::class)
@@ -2893,9 +2919,13 @@ class PlayerActivity :
           !bilingual && results.translated != null -> results.translated
           else -> results.original
         }
+        // AI 字幕统一显示在视频画面内（不进黑边区），成品轨添加前先生效
+        applyAiSubtitlePlacement()
         viewModel.addSubtitle(selected, select = true, autoTranslate = false) {
           // 等成品轨加入 MPV 后再移除临时轨，避免出现无字幕的空窗
           removeLiveAiSubtitleTrack()
+          // 刷新轨道，使画面内样式对新添加的成品轨立即生效
+          runCatching { MPVLib.command("sub-reload") }
         }
 
         state.translationWarning?.let { warning ->
