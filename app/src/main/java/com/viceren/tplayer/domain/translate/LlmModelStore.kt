@@ -27,12 +27,15 @@ class LlmModelStore(
 ) {
     companion object {
         private const val TAG = "LlmModelStore"
-        const val DEFAULT_FILE_NAME = "Hy-MT2-1.8B-1.25Bit.gguf"
+        // 默认模型必须是当前 llama.cpp 内核支持的标准量化（K 系）。
+        // 1.25-bit（BitNet 式自定义量化）需要专用内核，本项目暂不支持，
+        // 仅保留在预设中供未来内核升级使用。
+        const val DEFAULT_FILE_NAME = "Hy-MT2-1.8B-Q4_K_M.gguf"
         private const val MIN_VALID_BYTES = 100L * 1024 * 1024
 
         private const val REPO_18B = "tencent/Hy-MT2-1.8B-GGUF"
         private const val REPO_7B = "tencent/Hy-MT2-7B-GGUF"
-        // Muum Player 默认模型：1.25-bit 量化，体积仅为 Q4 的 40%，质量接近
+        // Muum Player 默认模型：1.25-bit 量化，体积仅为 Q4 的 40%
         private const val REPO_18B_125 = "tencent/Hy-MT2-1.8B-1.25Bit-GGUF"
         private const val REVISION_18B_125 = "9df5c824a00a744fb0512a29c640466f4d97dfb0"
         const val SHA256_18B_125 =
@@ -65,22 +68,22 @@ class LlmModelStore(
 
         val PRESETS: List<Preset> = listOf(
             Preset(
-                id = "hy-mt2-1.8b-1.25bit",
-                fileName = "Hy-MT2-1.8B-1.25Bit.gguf",
-                displayName = "Hy-MT2-1.8B 1.25-bit（Muum 同款默认）",
-                approxBytes = EXACT_BYTES_18B_125,
-                minValidBytes = EXACT_BYTES_18B_125,
-                urls = urlsPinned(MS_REPO_18B_125, REPO_18B_125, REVISION_18B_125, "Hy-MT2-1.8B-1.25Bit.gguf"),
-                sha256 = SHA256_18B_125,
-                exactBytes = EXACT_BYTES_18B_125,
-            ),
-            Preset(
                 id = "hy-mt2-1.8b",
                 fileName = "Hy-MT2-1.8B-Q4_K_M.gguf",
                 displayName = "Hy-MT2-1.8B Q4_K_M",
                 approxBytes = 1_130_000_000L,
                 minValidBytes = 1_000_000_000L,
                 urls = urls(MS_REPO_18B, REPO_18B, "Hy-MT2-1.8B-Q4_K_M.gguf"),
+            ),
+            Preset(
+                id = "hy-mt2-1.8b-1.25bit",
+                fileName = "Hy-MT2-1.8B-1.25Bit.gguf",
+                displayName = "Hy-MT2-1.8B 1.25-bit（实验性·当前内核不支持）",
+                approxBytes = EXACT_BYTES_18B_125,
+                minValidBytes = EXACT_BYTES_18B_125,
+                urls = urlsPinned(MS_REPO_18B_125, REPO_18B_125, REVISION_18B_125, "Hy-MT2-1.8B-1.25Bit.gguf"),
+                sha256 = SHA256_18B_125,
+                exactBytes = EXACT_BYTES_18B_125,
             ),
             Preset(
                 id = "hy-mt2-7b",

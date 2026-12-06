@@ -179,6 +179,19 @@ class LlmTranslator(
       loadFailed = true
       return false
     }
+    // 加载前探测 GGUF 头：自定义量化（如 1.25-bit）超出内核支持的标准枚举，
+    // 提前失败并给出明确原因，而不是让原生层静默返回 0。
+    GgufProbe.probe(File(path))?.let { p ->
+      if (p.valid && !p.compatible) {
+        Log.e(
+          "LlmTranslator",
+          "model format not supported: arch=${p.arch}, tensorTypes=${p.tensorTypes} " +
+            "(unsupported=${p.unsupportedTypes}); current kernel supports ggml 0..29 only",
+        )
+        loadFailed = true
+        return false
+      }
+    }
     if (!LlamaNative.isAvailable()) {
       Log.e("LlmTranslator", "libtplayer_llm.so not available")
       loadFailed = true
