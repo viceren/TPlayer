@@ -825,6 +825,7 @@ object SubtitlesPreferencesScreen : Screen {
               var downloading by remember { mutableStateOf(false) }
               var downloadingPreset by remember { mutableStateOf<String?>(null) }
               var confirmPreset by remember { mutableStateOf<LlmModelStore.Preset?>(null) }
+              var managePreset by remember { mutableStateOf<LlmModelStore.Preset?>(null) }
               var progress by remember { mutableFloatStateOf(0f) }
               var error by remember { mutableStateOf<String?>(null) }
 
@@ -882,7 +883,9 @@ object SubtitlesPreferencesScreen : Screen {
                 LlmModelStore.PRESETS.forEachIndexed { index, preset ->
                   if (index > 0) PreferenceDivider()
                   val file = modelStore.fileFor(preset)
-                  val installed = modelPath == file.absolutePath && file.isFile
+                  // 已下载 = 文件存在；使用中 = 偏好指向该文件
+                  val installed = file.isFile && file.length() >= preset.minValidBytes
+                  val active = installed && modelPath == file.absolutePath
                   Preference(
                     title = { Text(preset.displayName) },
                     summary = {
@@ -893,8 +896,12 @@ object SubtitlesPreferencesScreen : Screen {
                         )
                         error != null && downloadingPreset == preset.id ->
                           Text(error!!, color = MaterialTheme.colorScheme.error)
+                        active -> Text(
+                          "使用中 · ${file.length() / (1024 * 1024)}MB",
+                          color = MaterialTheme.colorScheme.primary,
+                        )
                         installed -> Text(
-                          "已下载 · ${file.length() / (1024 * 1024)}MB · 点击删除",
+                          "已下载 ${file.length() / (1024 * 1024)}MB · 点击使用",
                           color = MaterialTheme.colorScheme.outline,
                         )
                         else -> Text(
@@ -905,14 +912,10 @@ object SubtitlesPreferencesScreen : Screen {
                     },
                     enabled = !downloading,
                     onClick = {
-                      if (installed) {
-                        modelStore.delete(preset.fileName)
-                        if (modelPath == file.absolutePath) preferences.llmModelPath.set("")
-                      } else if (preset.id == "hy-mt2-7b") {
-                        // 7B 体积大、内存占用高，下载前确认
-                        confirmPreset = preset
-                      } else {
-                        startDownload(preset)
+                      when {
+                        installed -> managePreset = preset
+                        preset.id == "hy-mt2-7b" -> confirmPreset = preset
+                        else -> startDownload(preset)
                       }
                     },
                   )
@@ -982,6 +985,44 @@ object SubtitlesPreferencesScreen : Screen {
                     TextButton(onClick = { confirmPreset = null }) {
                       Text(stringResource(R.string.generic_cancel))
                     }
+                  },
+                )
+              }
+
+              // 已下载模型的管理：切换使用 / 删除
+              managePreset?.let { preset ->
+                val file = modelStore.fileFor(preset)
+                val isActive = modelPath == file.absolutePath
+                AlertDialog(
+                  onDismissRequest = { managePreset = null },
+                  title = { Text(preset.displayName) },
+                  text = {
+                    Text(
+                      buildString {
+                        append("已下载 ${file.length() / (1024 * 1024)}MB")
+                        if (isActive) append("，当前正在使用")
+                      },
+                    )
+                  },
+                  confirmButton = {
+                    TextButton(onClick = {
+                      managePreset = null
+                      if (!isActive) {
+                        // 切换模型：更新偏好，翻译器下次调用时自动加载
+                        preferences.llmModelPath.set(file.absolutePath)
+                        preferences.llmModelName.set(file.name)
+                      }
+                    }) { Text("使用") }
+                  },
+                  dismissButton = {
+                    TextButton(onClick = {
+                      managePreset = null
+                      modelStore.delete(preset.fileName)
+                      if (isActive) {
+                        preferences.llmModelPath.set("")
+                        preferences.llmModelName.set("")
+                      }
+                    }) { Text("删除", color = MaterialTheme.colorScheme.error) }
                   },
                 )
               }
