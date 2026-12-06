@@ -217,7 +217,17 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
   val translationFirst = preferences.bilingualOrder.get() ==
     SubtitlesPreferences.BilingualOrder.TranslationFirst
   LaunchedEffect(mode, state.liveSid, state.originalProgress, state.translationProgress, translationFirst, combinedReady) {
-    val liveSid = state.liveSid
+    var liveSid = state.liveSid
+    // liveSid 只在实际取到后才纠正选中轨；轨道刚添加时 MPV 可能还没更新
+    // track-list（大文件/慢设备），此时周期性重试，避免 sid 永远为 -1
+    // 导致主字幕轨不被选中、画面无字幕。
+    var sidRetries = 0
+    while (liveSid < 0 && sidRetries < 20) {
+      if (sidRetries > 0) delay(500)
+      sidRetries++
+      rememberLiveSid()
+      liveSid = AiSubtitleService.state.value.liveSid
+    }
     // 无论哪种模式，主轨都必须指向 AI 实时轨；控制区重建或切换成品字幕
     // 都会把 sid 改掉，这里持续纠正，否则画面看不到字幕。
     // 重复 setPropertyInt("sid") 会让 MPV 重置字幕渲染导致闪烁，
@@ -336,6 +346,15 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
           style = MaterialTheme.typography.labelSmall,
           color = Color.White.copy(alpha = 0.7f),
         )
+        // 翻译进度在走但一条都没译出来：引擎/模型不可用，明确提示而不是
+        // 让用户看着"双语"模式干等（LLM 需先在设置里下载模型）
+        if (state.translatedCues == 0 && state.translationProgress > 0.05f) {
+          Text(
+            "译文尚未生效：请检查翻译引擎（本地 LLM 需先下载模型）",
+            style = MaterialTheme.typography.labelSmall,
+            color = Color(0xFFFFB74D),
+          )
+        }
       }
 
       Spacer(Modifier.height(6.dp))

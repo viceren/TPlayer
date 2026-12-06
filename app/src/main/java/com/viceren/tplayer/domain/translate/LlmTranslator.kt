@@ -16,6 +16,7 @@ import java.io.File
  */
 class LlmTranslator(
   private val preferences: SubtitlesPreferences,
+  private val context: android.content.Context,
 ) : SubtitleTranslator {
   private val mutex = Mutex()
 
@@ -41,7 +42,9 @@ class LlmTranslator(
   ): List<String> = withContext(Dispatchers.IO) {
     if (texts.isEmpty()) return@withContext emptyList()
     mutex.withLock {
-      if (!ensureLoaded()) return@withLock texts
+      // 模型不可用返回空串：调用方计入失败并回退原文，同时暴露失败，
+      // 而不是静默输出原文让人误以为翻译生效。
+      if (!ensureLoaded()) return@withLock List(texts.size) { "" }
       runCatching {
         translateInternal(texts, sourceLang, targetLang, context, after)
       }.getOrElse {
@@ -138,9 +141,35 @@ class LlmTranslator(
     return items.map { it.ifBlank { "" } }
   }
 
+  /** 在模型目录（filesDir/llm）中寻找可用的 GGUF：默认预设优先，其次按体积取最大。 */
+  private fun discoverModelFile(): File? {
+    val dir = File(context.filesDir, "llm")
+    if (!dir.isDirectory) return null
+    val defaultName = LlmModelStore.DEFAULT_FILE_NAME
+    val defaultFile = File(dir, defaultName)
+    if (defaultFile.isFile && defaultFile.length() >= 100L * 1024 * 1024) return defaultFile
+    return runCatching {
+      dir.listFiles { f -> f.isFile && f.name.endsWith(".gguf", true) }
+        ?.filter { it.length() >= 100L * 1024 * 1024 && it.name != defaultName }
+        ?.maxByOrNull { it.length() }
+    }.getOrNull()
+  }
+
   private fun ensureLoaded(): Boolean {
-    val path = preferences.llmModelPath.get()
+    var path = preferences.llmModelPath.get()
+    // 模型路径为空时自动发现：默认预设文件（如 1.25Bit）优先，其次是目录里
+    // 已下载的 GGUF（含旧版 Q4 模型）。避免"已下载模型但翻译不生效"。
     if (path.isBlank()) {
+      val discovered = discoverModelFile()
+      if (discovered != null) {
+        path = discovered.absolutePath
+        preferences.llmModelPath.set(path)
+        preferences.llmModelName.set(discovered.name)
+        Log.i("LlmTranslator", "auto-discovered model: ${discovered.name}")
+      }
+    }
+    if (path.isBlank()) {
+      Log.w("LlmTranslator", "no translation model configured or found")
       loadFailed = true
       return false
     }

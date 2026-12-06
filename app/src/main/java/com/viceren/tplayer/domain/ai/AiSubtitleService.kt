@@ -89,6 +89,8 @@ class AiSubtitleService : Service() {
             val videoUri: String = "",
             // 当前显示的 AI 实时轨在下拉框中的 sid，用于双语模式恢复
             val liveSid: Int = -1,
+            // 实际翻译成功的条数（与原文不同）；为 0 说明翻译引擎未生效
+            val translatedCues: Int = 0,
             // 临时字幕轨是否已添加过。面板会随控制区反复销毁重建，
             // 这个状态必须持久化，否则每次重建都会重复 sub-add 导致轨道错乱。
             val liveTrackAdded: Boolean = false,
@@ -397,6 +399,9 @@ class AiSubtitleService : Service() {
                                 val translatedText = displayCues.getOrNull(index)?.text.orEmpty()
                                 val text = when {
                                     translatedText.isBlank() -> cue.text
+                                    // 翻译引擎不可用/未真正翻译时会回退原文，
+                                    // 若译文与原文相同则只显示一行，避免"没有翻译"的重复观感
+                                    translatedText == cue.text -> cue.text
                                     translationFirst -> translatedText + "\n" + cue.text
                                     else -> cue.text + "\n" + translatedText
                                 }
@@ -410,6 +415,7 @@ class AiSubtitleService : Service() {
                             translatedFile = partialTranslated,
                             combinedFile = partialCombined,
                             translationProgress = lastFraction,
+                            translatedCues = translatedCueCount,
                         )
                         updateEta(overall)
                     }
@@ -571,6 +577,7 @@ class AiSubtitleService : Service() {
                     progress = 1f,
                     originalProgress = 1f,
                     translationProgress = if (translate) 1f else 0f,
+                    translatedCues = translatedCueCount,
                     etaMs = 0L,
                     resultUri = originalUri,
                     results = results,

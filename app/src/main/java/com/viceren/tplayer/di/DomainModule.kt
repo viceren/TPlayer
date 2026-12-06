@@ -35,7 +35,7 @@ val domainModule = module {
     single { MlKitTranslator() }
     single { GoogleTranslator(get()) }
     single { BingTranslator(get()) }
-    single { LlmTranslator(get()) }
+    single { LlmTranslator(get(), androidContext()) }
     single { LlmModelStore(androidContext(), get()) }
     single { SubtitleTranslationManager(get(), get(), get(), get()) }
 }
