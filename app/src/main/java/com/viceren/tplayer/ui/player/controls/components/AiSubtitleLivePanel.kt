@@ -56,9 +56,8 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
   val preferences = koinInject<SubtitlesPreferences>()
 
   var mode by remember { mutableIntStateOf(2) }
-  // added 存放在服务状态里：面板会随控制区自动隐藏而销毁重建，
+  // 临时轨是否已添加存放在服务状态里：面板会随控制区自动隐藏而销毁重建，
   // 用 remember 会丢失，导致重复 sub-add。
-  val added = state.liveTrackAdded
   // 实时字幕统一显示在视频画面内（不进黑边区）并缩小字号，结束后恢复用户设置
   var savedSubStyle by remember { mutableStateOf<Map<String, String>?>(null) }
   // 被 AI 实时轨临时覆盖的字幕属性
@@ -82,8 +81,9 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
       savedSubStyle = overridableProps.associateWith { MPVLib.getPropertyString(it).orEmpty() }
     }
     val base = savedSubStyle?.get("sub-font-size")?.toFloatOrNull() ?: 55f
-    // 与成品轨一致：用户字号的 60%（默认 55 → 33），上限 42、下限 18
-    val size = (base * 0.6f).toInt().coerceIn(18, 42).toString()
+    // 与成品轨一致：用户字号的 80%（默认 55 → 44），上限 50、下限 28，
+    // 明显小于默认大字号又不至于影响阅读
+    val size = (base * 0.8f).toInt().coerceIn(28, 50).toString()
     runCatching {
       MPVLib.setPropertyString("sub-font-size", size)
       MPVLib.setPropertyString("sub-pos", "94")
@@ -163,30 +163,52 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
     else -> pickReady(state.combinedFile, state.partialFile)
   }
 
-  LaunchedEffect(source, state.originalProgress, state.translationProgress, state.translatedFile) {
-    val src = source ?: return@LaunchedEffect
-    if (!src.isFile || src.length() == 0L) return@LaunchedEffect
-    val target = File(context.cacheDir, "ai_live_display.srt")
-    withContext(Dispatchers.IO) {
-      runCatching {
-        val tmp = File(context.cacheDir, "ai_live_display.tmp")
-        src.copyTo(tmp, overwrite = true)
-        if (target.exists()) target.delete()
-        tmp.renameTo(target)
+  // 边生成边写文件会高频更新进度回调；每个回调都复制文件 + sub-reload 会让
+  // MPV 反复重新解析整条字幕轨，表现为字幕持续闪烁。
+  // 改为固定间隔轮询文件长度：仅内容真正变化才刷新，mode 切换（source 变化）时立即生效。
+  LaunchedEffect(source) {
+    var lastLength = -1L
+    while (true) {
+      val src = source
+      val justAdded = !AiSubtitleService.state.value.liveTrackAdded
+      val ready = src != null && src.isFile && src.length() > 0L
+      val length = if (ready) src!!.length() else -1L
+      if (ready && (justAdded || length != lastLength)) {
+        val target = File(context.cacheDir, "ai_live_display.srt")
+        withContext(Dispatchers.IO) {
+          runCatching {
+            val tmp = File(context.cacheDir, "ai_live_display.tmp")
+            src.copyTo(tmp, overwrite = true)
+            if (target.exists()) target.delete()
+            tmp.renameTo(target)
+          }
+        }
+        if (target.isFile) {
+          if (justAdded) {
+            runCatching { MPVLib.command("sub-add", target.absolutePath, "select", "AI") }
+            AiSubtitleService.markLiveTrackAdded()
+            // 新增轨道后需要等 MPV 更新 track-list，再记录 sid 供双语模式选轨
+            withContext(Dispatchers.IO) {
+              delay(300)
+              rememberLiveSid()
+            }
+          } else {
+            runCatching { MPVLib.command("sub-reload") }
+          }
+        }
+        lastLength = length
+      } else if (length <= 0L) {
+        lastLength = -1L
       }
+      delay(1200)
     }
-    if (!target.isFile) return@LaunchedEffect
-    val justAdded = !added
-    if (justAdded) {
-      runCatching { MPVLib.command("sub-add", target.absolutePath, "select", "AI") }
-      AiSubtitleService.markLiveTrackAdded()
-    } else {
-      runCatching { MPVLib.command("sub-reload") }
-    }
-    // 新增轨道后需要等 MPV 更新 track-list，再记录 sid 供双语模式选轨
-    withContext(Dispatchers.IO) {
-      if (justAdded) delay(300)
-      rememberLiveSid()
+  }
+
+  /** 关闭译文次字幕（仅在已开启时写入，避免重复设置同一值触发重渲染） */
+  fun disableSecondarySubtitle() {
+    val current = runCatching { MPVLib.getPropertyInt("secondary-sid") }.getOrNull()
+    if (current != null && current > 0) {
+      runCatching { MPVLib.setPropertyString("secondary-sid", "no") }
     }
   }
 
@@ -198,38 +220,57 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
     val liveSid = state.liveSid
     // 无论哪种模式，主轨都必须指向 AI 实时轨；控制区重建或切换成品字幕
     // 都会把 sid 改掉，这里持续纠正，否则画面看不到字幕。
+    // 重复 setPropertyInt("sid") 会让 MPV 重置字幕渲染导致闪烁，
+    // 因此先读当前值，只有确实不同才写。
     if (liveSid >= 0) {
-      runCatching { MPVLib.setPropertyInt("sid", liveSid) }
+      val current = runCatching { MPVLib.getPropertyInt("sid") }.getOrNull()
+      if (current != liveSid) runCatching { MPVLib.setPropertyInt("sid", liveSid) }
     }
     if (mode != 2) {
-      runCatching { MPVLib.setPropertyString("secondary-sid", "no") }
+      disableSecondarySubtitle()
       return@LaunchedEffect
     }
     // 双语成品本身已含原文+译文两行，就绪后关闭次字幕，避免译文重复显示
     if (combinedReady) {
-      runCatching { MPVLib.setPropertyString("secondary-sid", "no") }
+      disableSecondarySubtitle()
       return@LaunchedEffect
     }
     val transSid = findSubtitleIdByName("AI-Trans")
     if (liveSid < 0 || transSid < 0) return@LaunchedEffect
     // 主字幕固定为 AI 实时轨（当前模式的内容），译文轨作为次字幕叠加
-    runCatching {
-      MPVLib.setPropertyInt("secondary-sid", transSid)
-      MPVLib.setPropertyString("secondary-sub-visibility", "yes")
-      MPVLib.setPropertyInt("secondary-sub-pos", if (translationFirst) 0 else 100)
+    val currentSecondary = runCatching { MPVLib.getPropertyInt("secondary-sid") }.getOrNull()
+    if (currentSecondary != transSid) {
+      runCatching {
+        MPVLib.setPropertyInt("secondary-sid", transSid)
+        MPVLib.setPropertyString("secondary-sub-visibility", "yes")
+        MPVLib.setPropertyInt("secondary-sub-pos", if (translationFirst) 0 else 100)
+      }
     }
   }
 
-  // 译文轨内容变化时刷新次字幕
-  LaunchedEffect(state.translatedFile, state.translationProgress) {
-    val transFile = state.translatedFile ?: return@LaunchedEffect
-    if (!transFile.isFile || transFile.length() == 0L) return@LaunchedEffect
-    if (findSubtitleIdByName("AI-Trans") < 0) {
-      withContext(Dispatchers.IO) {
-        runCatching { MPVLib.command("sub-add", transFile.absolutePath, "auto", "AI-Trans") }
+  // 译文轨仅在双语叠加阶段需要；同样按文件长度变化节流刷新，避免高频 sub-reload 闪烁
+  LaunchedEffect(mode, combinedReady) {
+    var lastTransLength = -1L
+    while (true) {
+      val needSecondary = mode == 2 && !combinedReady
+      if (!needSecondary) {
+        lastTransLength = -1L
+        delay(1200)
+        continue
       }
-    } else {
-      runCatching { MPVLib.command("sub-reload") }
+      val transFile = AiSubtitleService.state.value.translatedFile
+      val length = if (transFile != null && transFile.isFile) transFile.length() else -1L
+      if (length > 0L && length != lastTransLength) {
+        if (findSubtitleIdByName("AI-Trans") < 0) {
+          withContext(Dispatchers.IO) {
+            runCatching { MPVLib.command("sub-add", transFile!!.absolutePath, "auto", "AI-Trans") }
+          }
+        } else {
+          runCatching { MPVLib.command("sub-reload") }
+        }
+        lastTransLength = length
+      }
+      delay(1200)
     }
   }
 

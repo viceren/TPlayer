@@ -2126,8 +2126,8 @@ class PlayerActivity :
     runCatching { MPVLib.setOptionString("sub-ass-force-margins", "yes") }
     runCatching { MPVLib.setPropertyString("sub-ass-force-margins", "yes") }
     runCatching { MPVLib.setPropertyString("secondary-sub-ass-force-margins", "yes") }
-    // 字号：用户字号的 60%（默认 55 → 33），上限 42、下限 18
-    val aiFontSize = (subtitlesPreferences.fontSize.get() * 0.6f).toInt().coerceIn(18, 42)
+    // 字号：用户字号的 80%（默认 55 → 44），上限 50、下限 28
+    val aiFontSize = (subtitlesPreferences.fontSize.get() * 0.8f).toInt().coerceIn(28, 50)
     MPVLib.setPropertyInt("sub-font-size", aiFontSize)
     MPVLib.setPropertyInt("secondary-sub-font-size", aiFontSize)
     // 略高于画面最下沿，避开播放控制条
