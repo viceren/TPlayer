@@ -150,9 +150,11 @@ class AiSubtitleModelManager(
                                 onProgress(((otherBytes + written).toFloat() / total).coerceIn(0f, 0.999f))
                             }
                         )
-                        // Muum 同款强校验：声明了 SHA-256 的文件必须逐字节一致，
-                        // 防止镜像站缓存了不同版本的模型导致识别异常。
-                        if (f.sha256.isNotBlank() && !verifySha256(target, f.sha256)) {
+                        // 强校验只对锁定 commit 的 HuggingFace 源生效：
+                        // 国内镜像（ModelScope 等）为重传文件，字节未必与上游一致，
+                        // 对镜像仅做大小校验，避免下完 240MB 才被判失败。
+                        val strict = f.hfRevision.isNotBlank() && url.contains(f.hfRevision)
+                        if (strict && f.sha256.isNotBlank() && !verifySha256(target, f.sha256)) {
                             target.delete()
                             throw java.io.IOException("SHA-256 mismatch for ${f.name} from $url")
                         }

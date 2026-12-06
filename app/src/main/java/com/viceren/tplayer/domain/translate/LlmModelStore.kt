@@ -180,9 +180,9 @@ class LlmModelStore(
     suspend fun download(preset: Preset, onProgress: (Float) -> Unit): Result<File> =
         withContext(Dispatchers.IO) {
             val target = fileFor(preset)
-            if (target.isFile && target.length() >= preset.minValidBytes &&
-                verifySha256(target, preset)
-            ) {
+            // 已完整下载即跳过：强校验只在下文对锁定源生效，
+            // 镜像来源的既有文件按大小判定，避免反复重下。
+            if (target.isFile && target.length() >= preset.minValidBytes) {
                 onProgress(1f)
                 return@withContext Result.success(target)
             }
@@ -192,14 +192,16 @@ class LlmModelStore(
                 try {
                     currentCoroutineContext().ensureActive()
                     downloadWithResume(url, part, onProgress)
-                    if (preset.exactBytes > 0 && part.length() != preset.exactBytes) {
+                    // 强校验只对锁定 revision 的 HF 源生效；国内镜像为重传文件，
+                    // 字节未必与上游一致，仅做大小校验，避免下完才失败。
+                    val strict = preset.sha256.isNotBlank() && url.contains(REVISION_18B_125)
+                    if (strict && preset.exactBytes > 0 && part.length() != preset.exactBytes) {
                         throw IOException("Downloaded size ${part.length()} != ${preset.exactBytes}")
                     }
                     if (part.length() < preset.minValidBytes) {
                         throw IOException("Downloaded file is incomplete (${part.length()} bytes)")
                     }
-                    // Muum 同款强校验：字节与上游锁定值一致才发布，否则删除换源重下
-                    if (!verifySha256(part, preset)) {
+                    if (strict && !verifySha256(part, preset)) {
                         part.delete()
                         throw IOException("SHA-256 mismatch for ${preset.fileName} from $url")
                     }
