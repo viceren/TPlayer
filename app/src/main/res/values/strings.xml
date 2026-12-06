@@ -981,6 +981,8 @@
   <string name="ai_sub_failed_title">Subtitle generation failed</string>
   <string name="ai_sub_failed">Subtitle generation failed</string>
   <string name="ai_sub_translation_incomplete">Translation was incomplete; untranslated lines keep the original text</string>
+  <string name="ai_sub_no_speech_warning">No speech detected in recent chunks: check the audio track, ASR model and language settings</string>
+  <string name="ai_sub_no_speech_error">No speech was recognized: check the audio track, ASR model and language settings (audio RMS diagnostics are in logcat)</string>
   <string name="playlist_add_m3u_description">Enter the URL of an M3U playlist file</string>
   <string name="playlist_url_label">Playlist URL</string>
   <string name="playlist_url_placeholder">https://example.com/playlist.m3u</string>

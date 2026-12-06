@@ -91,6 +91,9 @@ class AiSubtitleService : Service() {
             val liveSid: Int = -1,
             // 实际翻译成功的条数（与原文不同）；为 0 说明翻译引擎未生效
             val translatedCues: Int = 0,
+            // 转写进行中但连续多块未产出字幕：大概率音轨无声/编码不支持/语种不匹配，
+            // 明确提示而不是让用户看着进度条干等
+            val noSpeechWarning: String? = null,
             // 临时字幕轨是否已添加过。面板会随控制区反复销毁重建，
             // 这个状态必须持久化，否则每次重建都会重复 sub-add 导致轨道错乱。
             val liveTrackAdded: Boolean = false,
@@ -341,15 +344,21 @@ class AiSubtitleService : Service() {
             var writtenTranslated = 0
             var writtenCombined = 0
             val startAt = System.currentTimeMillis()
+            // 连续空块计数：进度在走但一块字幕都没有时，说明抽音轨/识别侧出了问题
+            var emptyChunkStreak = 0
+            var chunksSeen = 0
 
             fun pushState(overall: Float, etaMs: Long) {
                 _state.value = _state.value.copy(progress = overall, etaMs = etaMs)
             }
 
-            fun updateEta(overall: Float) {
-                if (overall < 0.02f) return
+            fun updateEta(overall: Float, originalFraction: Float = overall) {
+                // ETA 以原文转写进度为基准：翻译在转写之后跟进，若把翻译进度算进去，
+                // 翻译未启动时 ETA 会虚胖一倍（用户看到"剩余 9:23"却没有任何进展）。
+                val base = originalFraction.takeIf { it > overall } ?: overall
+                if (base < 0.02f) return
                 val elapsed = System.currentTimeMillis() - startAt
-                val remain = (elapsed / overall * (1f - overall)).toLong()
+                val remain = (elapsed / base * (1f - base)).toLong()
                 pushState(overall, remain.coerceAtLeast(0L))
             }
 
@@ -416,8 +425,10 @@ class AiSubtitleService : Service() {
                             combinedFile = partialCombined,
                             translationProgress = lastFraction,
                             translatedCues = translatedCueCount,
+                            // 一旦有译文产出，说明音频/识别没问题，撤销无语音提示
+                            noSpeechWarning = null,
                         )
-                        updateEta(overall)
+                        updateEta(overall, _state.value.originalProgress)
                     }
                 }
             }
@@ -461,11 +472,13 @@ class AiSubtitleService : Service() {
                         } else {
                             p.fraction
                         }
-                        updateEta(overall)
+                        updateEta(overall, p.fraction)
                         updateNotification(p, overall)
                     },
                     onChunkCues = { newCues, fraction ->
+                        chunksSeen++
                         if (newCues.isNotEmpty()) {
+                            emptyChunkStreak = 0
                             // 上下文取本批之前的最后 3 条，保持翻译连贯
                             val context = allCues.takeLast(3).map { it.text }
                             allCues.addAll(newCues)
@@ -476,14 +489,42 @@ class AiSubtitleService : Service() {
                                 writtenOriginal += newCues.size
                             }
                             translationChannel?.trySend(CueBatch(newCues, context, fraction))
+                        } else {
+                            emptyChunkStreak++
+                        }
+                        if (chunksSeen % 10 == 0) {
+                            Log.i(
+                                "AiSubtitleService",
+                                "chunk $chunksSeen: cues=${newCues.size} total=${allCues.size} " +
+                                    "emptyStreak=$emptyChunkStreak elapsed=${System.currentTimeMillis() - startAt}ms",
+                            )
+                        }
+                        // 连续 15 块（约 60 秒音频）零产出且已经不是刚起步：
+                        // 大概率音轨无声/编码不支持/语种不匹配，直接给出可见提示
+                        if (emptyChunkStreak >= 15 && chunksSeen >= 20 &&
+                            _state.value.noSpeechWarning == null
+                        ) {
+                            Log.w(
+                                "AiSubtitleService",
+                                "no cues after $chunksSeen chunks (streak=$emptyChunkStreak) — " +
+                                    "音频可能无声或不被支持",
+                            )
+                            _state.value = _state.value.copy(
+                                noSpeechWarning = getString(R.string.ai_sub_no_speech_warning),
+                            )
                         }
                         val overall = if (translate) {
                             0.5f * fraction + 0.5f * _state.value.translationProgress
                         } else {
                             fraction
                         }
-                        _state.value = _state.value.copy(originalProgress = fraction)
-                        updateEta(overall)
+                        _state.value = _state.value.copy(
+                            originalProgress = fraction,
+                            noSpeechWarning = _state.value.noSpeechWarning?.let {
+                                if (allCues.isEmpty()) it else null
+                            },
+                        )
+                        updateEta(overall, fraction)
                     },
                 )
                 val value = result.getOrNull()
@@ -497,6 +538,15 @@ class AiSubtitleService : Service() {
                 // 等翻译把剩余批次处理完，保证最终译文文件完整
                 translationChannel?.close()
                 translationJob?.join()
+
+                // 一条字幕都没有：不能"成功"收场。给出具体原因，
+                // 而不是生成一个空 SRT 让用户以为功能坏了。
+                if (allCues.isEmpty()) {
+                    val reason = getString(R.string.ai_sub_no_speech_error)
+                    Log.w("AiSubtitleService", "transcribe finished with 0 cues: $reason")
+                    fail(title, reason)
+                    return@launch
+                }
 
                 val outFile = if (!outputPath.isNullOrBlank()) {
                     File(outputPath)

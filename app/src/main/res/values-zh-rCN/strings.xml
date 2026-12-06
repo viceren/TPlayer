@@ -909,6 +909,8 @@
   <string name="ai_sub_failed_title">字幕生成失败</string>
   <string name="ai_sub_failed">字幕生成失败</string>
   <string name="ai_sub_translation_incomplete">部分字幕翻译失败，未翻译的条目已保留原文</string>
+  <string name="ai_sub_no_speech_warning">已连续多块未识别到语音：请检查视频音轨、ASR 模型与语言设置</string>
+  <string name="ai_sub_no_speech_error">未识别到任何语音内容：请检查视频音轨、ASR 模型与语言设置（音频 RMS 诊断见 logcat）</string>
   <string name="playlist_add_m3u_description">输入 M3U 播放列表文件的 URL</string>
   <string name="playlist_url_label">播放列表 URL</string>
   <string name="playlist_url_placeholder">https://example.com/playlist.m3u</string>

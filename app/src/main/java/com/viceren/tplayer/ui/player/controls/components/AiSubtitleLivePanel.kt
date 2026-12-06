@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `is`.xyz.mpv.MPVLib
+import android.util.Log
 import com.viceren.tplayer.domain.ai.AiSubtitleService
 import com.viceren.tplayer.preferences.SubtitlesPreferences
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +66,7 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
     "sub-font-size",
     "sub-pos",
     "sub-use-margins",
+    "sub-visibility",
     "secondary-sub-font-size",
     "secondary-sub-use-margins",
   )
@@ -89,6 +91,9 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
       MPVLib.setPropertyString("sub-pos", "94")
       // 字幕贴视频画面底部，不进黑边区
       MPVLib.setPropertyString("sub-use-margins", "no")
+      // 用户可能手动关过字幕显示（sid=no / visibility=no），AI 实时轨必须显式打开，
+      // 否则轨加上了也看不见——这正是"有进度无字幕"的隐蔽原因之一
+      MPVLib.setPropertyString("sub-visibility", "yes")
       MPVLib.setPropertyString("secondary-sub-font-size", size)
       MPVLib.setPropertyString("secondary-sub-use-margins", "no")
     }
@@ -191,6 +196,10 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
             withContext(Dispatchers.IO) {
               delay(300)
               rememberLiveSid()
+              // 诊断：确认 MPV 真的收到了这条轨（排查"文件在写但画面无字幕"）
+              val count = runCatching { MPVLib.getPropertyString("track-list/count") }.getOrNull()
+              val sid = AiSubtitleService.state.value.liveSid
+              Log.i("AiSubtitleLivePanel", "live track added: file=${target.name} tracks=$count sid=$sid bytes=${target.length()}")
             }
           } else {
             runCatching { MPVLib.command("sub-reload") }
@@ -355,6 +364,26 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
             color = Color(0xFFFFB74D),
           )
         }
+        // 转写早已开始、译文还是 0 且一条都没译出来：本地 LLM 首次调用要加载
+        // 数百 MB 模型，这一步可能要好几分钟；明确告知而不是显示 0% 让人以为坏了
+        val startedFor = System.currentTimeMillis() - state.startedAtMs
+        if (state.translatedCues == 0 && state.translationProgress <= 0.001f &&
+            startedFor > 20_000L
+        ) {
+          Text(
+            "翻译引擎准备中（本地模型首次加载较慢）或未生效，请检查翻译设置",
+            style = MaterialTheme.typography.labelSmall,
+            color = Color(0xFFFFB74D),
+          )
+        }
+      }
+      // 转写在跑但连续多块没有字幕产出：音轨/模型/语种问题，提前暴露
+      state.noSpeechWarning?.let { warning ->
+        Text(
+          warning,
+          style = MaterialTheme.typography.labelSmall,
+          color = Color(0xFFFF8A80),
+        )
       }
 
       Spacer(Modifier.height(6.dp))

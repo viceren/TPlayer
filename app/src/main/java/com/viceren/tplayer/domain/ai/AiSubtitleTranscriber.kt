@@ -114,7 +114,9 @@ class AiSubtitleTranscriber(
                                     stage = "extract",
                                     chunkIndex = index + 1,
                                     chunkTotal = total,
-                                    fraction = 0.15f * (index + 1) / total,
+                                    // 与 onChunkCues 同一把尺（0..1 原始分块进度），
+                                    // 避免识别首块回来后进度条回跳
+                                    fraction = (index + 1).toFloat() / total,
                                 ),
                             )
                         }
@@ -135,9 +137,27 @@ class AiSubtitleTranscriber(
                                 stage = "transcribe",
                                 chunkIndex = chunk.index + 1,
                                 chunkTotal = total,
-                                fraction = 0.15f + 0.8f * chunk.index / total,
+                                fraction = (chunk.index + 1).toFloat() / total,
                             ),
                         )
+                        // 音频健康诊断：抽取到全零/近静音时，识别必然无结果。
+                        // 打点日志让"进度在走但没有字幕"可被 logcat 直接定位。
+                        if (chunk.index < 5 || chunk.index % 20 == 0) {
+                            val (rms, nonzero) = audioStats(chunk.samples)
+                            Log.i(
+                                TAG,
+                                "chunk ${chunk.index + 1}/$total [${chunk.fromMs}..${chunk.toMs}ms] " +
+                                    "samples=${chunk.samples.size} rms=${"%.4f".format(rms)} " +
+                                    "nonzero=${"%.2f".format(nonzero)}",
+                            )
+                            if (nonzero < 0.01f) {
+                                Log.w(
+                                    TAG,
+                                    "chunk ${chunk.index + 1} audio is silent (nonzero=$nonzero) — " +
+                                        "音轨选择/抽音轨/编码可能有问题",
+                                )
+                            }
+                        }
                         val chunkCues = s.recognizeWindow(chunk.samples, chunk.fromMs, chunk.toMs)
                         cues.addAll(chunkCues)
                         onChunkCues?.invoke(chunkCues, (chunk.index + 1).toFloat() / total)
@@ -178,6 +198,18 @@ class AiSubtitleTranscriber(
         val samples: FloatArray,
     )
 
+    /** 音频块统计：RMS 与非零采样占比。全零/近静音说明抽音轨本身出了问题。 */
+    private fun audioStats(samples: FloatArray): Pair<Float, Float> {
+        if (samples.isEmpty()) return 0f to 0f
+        var sumSq = 0.0
+        var nonzero = 0
+        for (s in samples) {
+            sumSq += s.toDouble() * s.toDouble()
+            if (s != 0f) nonzero++
+        }
+        return (Math.sqrt(sumSq / samples.size).toFloat()) to (nonzero.toFloat() / samples.size)
+    }
+
     /**
      * 复用的转写会话：持有一个已打开的音频提取器与识别器。
      *
@@ -191,6 +223,9 @@ class AiSubtitleTranscriber(
         val durationMs: Long,
     ) : java.lang.AutoCloseable {
 
+        /** 前若干个窗口输出诊断日志，之后静默，避免刷屏 */
+        private var debugWindowsLeft = 6
+
         /** Whisper 自身按 30 秒窗口建模，不再用 VAD 短切，避免破坏上下文与标点。 */
         val splitWithVad: Boolean get() = model.type != AiSubtitleModelType.WHISPER
 
@@ -199,6 +234,8 @@ class AiSubtitleTranscriber(
         /** 识别一块已抽取的音频；在线模式按整块上传。 */
         suspend fun recognizeWindow(samples: FloatArray, fromMs: Long, toMs: Long): List<SubtitleCue> {
             if (samples.isEmpty() || toMs <= fromMs) return emptyList()
+            val chunkDebug = debugWindowsLeft > 0
+            if (chunkDebug) debugWindowsLeft--
             if (onlineConfig != null) {
                 val text = SubtitlePostProcess.normalizeText(onlineAsr.transcribe(samples, onlineConfig).getOrNull().orEmpty())
                 return if (text.isEmpty()) emptyList() else SubtitlePostProcess.buildCuesForText(text, fromMs, toMs)
@@ -206,12 +243,21 @@ class AiSubtitleTranscriber(
             val rec = recognizer ?: return emptyList()
             val cues = mutableListOf<SubtitleCue>()
             if (splitWithVad) {
-                for (segment in splitSpeechSegments(samples)) {
+                val segments = splitSpeechSegments(samples)
+                // 采样点日志：定位"进度在走但没字幕"——区分没语音 / 有语音但识别为空
+                if (chunkDebug) {
+                    Log.i(TAG, "window [${fromMs}..${toMs}] vadSegments=${segments.size}")
+                }
+                for (segment in segments) {
                     currentCoroutineContext().ensureActive()
                     val segStartMs = fromMs + segment.first * 1000L / SAMPLE_RATE
                     val segEndMs = fromMs + segment.last * 1000L / SAMPLE_RATE
                     val result = recognizeSamples(rec, samples.copyOfRange(segment.first, segment.last))
-                    cues.addAll(SubtitlePostProcess.buildCues(result, segStartMs, segEndMs))
+                    val segCues = SubtitlePostProcess.buildCues(result, segStartMs, segEndMs)
+                    if (chunkDebug && segCues.isEmpty() && result.text.isNotBlank()) {
+                        Log.w(TAG, "segment [${segStartMs}..${segEndMs}] text dropped by post-process: '${result.text.take(40)}'")
+                    }
+                    cues.addAll(segCues)
                 }
             } else {
                 // 整块识别：Whisper 自行处理长音频，避免逐句切断
