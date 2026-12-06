@@ -681,9 +681,9 @@ class AiSubtitleTranscriber(
     private fun tsAss(ms: Long): String =
         String.format(java.util.Locale.US, "%d:%02d:%02d.%02d", ms / 3600000, (ms % 3600000) / 60000, (ms % 60000) / 1000, (ms % 1000) / 10)
 
-    fun buildSrt(cues: List<SubtitleCue>): String = buildString {
+    fun buildSrt(cues: List<SubtitleCue>, startIndex: Int = 0): String = buildString {
         cues.forEachIndexed { i, cue ->
-            append(i + 1).append('\n')
+            append(startIndex + i + 1).append('\n')
             append(tsSrt(cue.startMs)).append(" --> ").append(tsSrt(cue.endMs)).append('\n')
             append(cue.text).append("\n\n")
         }

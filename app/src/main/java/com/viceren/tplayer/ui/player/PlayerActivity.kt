@@ -2877,15 +2877,31 @@ class PlayerActivity :
 
   /**
    * 全局消费 AI 字幕成品：即使对话框已关闭，生成完成也会自动加载最终字幕，
-   * 并先移除边生成边显示的临时 AI 轨。
+   * 成品轨添加成功后再移除边生成边显示的临时 AI 轨。
    */
   private fun observeAiSubtitleResult() {
     lifecycleScope.launch {
       AiSubtitleService.state.collect { state ->
-        val uri = state.resultUri ?: return@collect
+        val results = state.results ?: state.resultUri?.let { AiSubtitleService.Results(it) }
+          ?: return@collect
         AiSubtitleService.consumeResult()
-        removeLiveAiSubtitleTrack()
-        viewModel.addSubtitle(uri, select = true, autoTranslate = false)
+
+        val bilingual = subtitlesPreferences.bilingualSubtitlesEnabled.get()
+        // 翻译不可用时回退原文，避免加载不存在的译文轨
+        val selected = when {
+          bilingual && results.combined != null -> results.combined
+          !bilingual && results.translated != null -> results.translated
+          else -> results.original
+        }
+        viewModel.addSubtitle(selected, select = true, autoTranslate = false) {
+          // 等成品轨加入 MPV 后再移除临时轨，避免出现无字幕的空窗
+          removeLiveAiSubtitleTrack()
+        }
+
+        state.translationWarning?.let { warning ->
+          AiSubtitleService.consumeTranslationWarning()
+          Toast.makeText(this@PlayerActivity, warning, Toast.LENGTH_LONG).show()
+        }
       }
     }
   }

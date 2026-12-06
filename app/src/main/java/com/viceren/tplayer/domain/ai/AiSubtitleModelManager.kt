@@ -41,10 +41,17 @@ class AiSubtitleModelManager(
         }
     }
 
-    /** 已下载总字节（用于显示部分下载状态） */
+    /** 已下载总字节（包含尚未完成的 .part，用于显示下载进度） */
     fun downloadedBytes(model: AiSubtitleModel): Long {
         val dir = AiSubtitleModels.modelDir(context, model)
-        return model.files.sumOf { f -> File(dir, f.name).let { if (it.exists()) it.length() else 0L } }
+        return model.files.sumOf { f ->
+            val target = File(dir, f.name)
+            if (target.exists() && target.length() >= f.minSize) {
+                target.length()
+            } else {
+                target.length() + partFile(target).length()
+            }
+        }
     }
 
     fun totalBytes(model: AiSubtitleModel): Long = model.files.sumOf { it.minSize }
@@ -53,6 +60,32 @@ class AiSubtitleModelManager(
         val dir = AiSubtitleModels.modelDir(context, model)
         dir.deleteRecursively()
     }
+
+    private fun partFile(target: File): File = File(target.parentFile, "${target.name}.part")
+
+    /** 断点续传元数据：记录来源和完整长度，防止跨镜像/跨版本错误追加。 */
+    private data class ResumeState(val url: String, val totalSize: Long)
+
+    private fun readResumeState(target: File): ResumeState? {
+        val meta = File(target.parentFile, "${target.name}.part.meta")
+        return runCatching {
+            val lines = meta.readLines()
+            val url = lines.getOrNull(0) ?: return null
+            val size = lines.getOrNull(1)?.toLongOrNull() ?: return null
+            ResumeState(url, size)
+        }.getOrNull()
+    }
+
+    private fun writeResumeState(target: File, state: ResumeState) {
+        val meta = File(target.parentFile, "${target.name}.part.meta")
+        meta.writeText("${state.url}\n${state.totalSize}")
+    }
+
+    private fun clearResumeState(target: File) {
+        File(target.parentFile, "${target.name}.part.meta").delete()
+    }
+
+    private fun File.lengthOrZero(): Long = if (isFile) length() else 0L
 
     /**
      * 下载模型。
@@ -77,7 +110,11 @@ class AiSubtitleModelManager(
                 }
                 // 顺序下载，其他文件均已完成；进度只统计“其他文件 + 当前文件落盘长度”
                 val otherBytes = model.files.sumOf { other ->
-                    if (other.name == f.name) 0L else File(dir, other.name).length()
+                    if (other.name == f.name) {
+                        0L
+                    } else {
+                        File(dir, other.name).length() + partFile(File(dir, other.name)).lengthOrZero()
+                    }
                 }
                 var lastError: Exception? = null
                 for (url in AiSubtitleModels.downloadUrls(f)) {
@@ -120,10 +157,14 @@ class AiSubtitleModelManager(
         onWritten: (Long) -> Unit = {}
     ) {
         target.parentFile?.mkdirs()
-        var existing = if (target.exists()) target.length() else 0L
-        if (existing >= expectedSize && expectedSize > 0) {
-            onWritten(existing)
-            return
+        val part = partFile(target)
+        var existing = part.lengthOrZero()
+        val resume = readResumeState(target)
+        // 只有同一 URL、同一完整长度的断点才允许追加；否则可能把不同版本拼在一起。
+        if (existing > 0 && (resume == null || resume.url != url)) {
+            existing = 0L
+            part.delete()
+            clearResumeState(target)
         }
 
         val request = Request.Builder()
@@ -132,30 +173,47 @@ class AiSubtitleModelManager(
             .build()
         downloadClient.newCall(request).execute().use { response ->
             if (response.code == 416) {
-                // Range 不满足：本地文件可能已完整；不完整则删旧文件重新下载
-                if (existing >= expectedSize) {
-                    onWritten(existing)
-                    return
-                }
-                target.delete()
-                existing = 0L
+                // 本地断点已超出服务端文件长度，删除后由下一候选源/重试重新下载。
+                part.delete()
+                clearResumeState(target)
                 throw java.io.IOException("HTTP 416 for $url")
             }
             if (!response.isSuccessful) throw java.io.IOException("HTTP ${response.code} for $url")
+
             val body = response.body
-            val append = response.code == 206 && existing > 0
-            // 206 时 Content-Length 是剩余字节，需要加上已有长度
             val contentLength = body.contentLength()
-            if (contentLength > 0) {
-                onTotalBytes(if (append) existing + contentLength else contentLength)
+            val append = response.code == 206 && existing > 0
+            val declaredTotal = if (response.code == 206) {
+                val range = HttpContentRangeParser.parse(response.header("Content-Range"))
+                    ?: throw java.io.IOException("Invalid Content-Range for $url")
+                if (append && range.start != existing) {
+                    throw java.io.IOException("Content-Range offset ${range.start} != $existing")
+                }
+                range.total
+            } else {
+                contentLength.takeIf { it > 0 }
             }
-            if (append && response.header("Content-Range") == null) {
-                // 个别 CDN 返回 206 但缺少 Content-Range，不能安全追加
-                throw java.io.IOException("Missing Content-Range for $url")
+            if (response.code == 200 && existing > 0) {
+                // 服务器忽略 Range：必须从头覆盖，不能继续追加。
+                existing = 0L
             }
-            RandomAccessFile(target, "rw").use { raf ->
+            if (append && resume != null && declaredTotal != null && resume.totalSize > 0 &&
+                declaredTotal != resume.totalSize
+            ) {
+                throw java.io.IOException("Remote file changed; restarting download: $url")
+            }
+            if (declaredTotal != null && declaredTotal < expectedSize) {
+                throw java.io.IOException("Remote size $declaredTotal is smaller than expected $expectedSize")
+            }
+            if (append && declaredTotal != null && existing > declaredTotal) {
+                throw java.io.IOException("Local resume offset exceeds remote file size")
+            }
+            if (declaredTotal != null) onTotalBytes(declaredTotal)
+            writeResumeState(target, ResumeState(url, declaredTotal ?: 0L))
+
+            RandomAccessFile(part, "rw").use { raf ->
                 raf.setLength(if (append) existing else 0)
-                if (raf.length() > 0) raf.seek(raf.length())
+                raf.seek(raf.length())
                 val buffer = ByteArray(256 * 1024)
                 var total = if (append) existing else 0L
                 val input = body.byteStream()
@@ -164,13 +222,29 @@ class AiSubtitleModelManager(
                     currentCoroutineContext().ensureActive()
                     raf.write(buffer, 0, count)
                     total += count
+                    if (declaredTotal != null && total > declaredTotal) {
+                        throw java.io.IOException("Downloaded bytes exceed declared file size: $total > $declaredTotal")
+                    }
                     onWritten(total)
                     count = input.read(buffer)
                 }
+                if (declaredTotal != null && total != declaredTotal) {
+                    throw java.io.IOException("Incomplete download: $total != $declaredTotal")
+                }
             }
         }
-        if (expectedSize > 0 && target.length() < expectedSize) {
-            throw java.io.IOException("Incomplete download: ${target.length()} < $expectedSize")
+
+        // 完整写入并核对长度后才发布正式文件，损坏的 .part 不会被识别为已下载。
+        if (part.length() < expectedSize) {
+            throw java.io.IOException("Incomplete model: ${part.length()} < $expectedSize")
         }
+        if (target.exists() && !target.delete()) {
+            throw java.io.IOException("Cannot replace old model: ${target.name}")
+        }
+        if (!part.renameTo(target)) {
+            throw java.io.IOException("Cannot publish downloaded model: ${target.name}")
+        }
+        clearResumeState(target)
+        onWritten(target.length())
     }
 }

@@ -64,8 +64,15 @@ class App : Application() {
    */
   private fun triggerMediaScanOnLaunch() {
     try {
+      // 全量扫描外部存储成本较高，限制为 6 小时一次；新增文件仍可由系统媒体库观察者发现。
+      val prefs = getSharedPreferences("app_startup", MODE_PRIVATE)
+      val now = System.currentTimeMillis()
+      val lastScan = prefs.getLong("last_full_media_scan_ms", 0L)
+      if (now - lastScan < 6 * 60 * 60 * 1000L) return
+      prefs.edit().putLong("last_full_media_scan_ms", now).apply()
+
       val externalStorage = android.os.Environment.getExternalStorageDirectory()
-      
+
       android.media.MediaScannerConnection.scanFile(
         this,
         arrayOf(externalStorage.absolutePath),

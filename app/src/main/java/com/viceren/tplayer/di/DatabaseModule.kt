@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.viceren.tplayer.BuildConfig
 import com.viceren.tplayer.database.MpvExDatabase
 import com.viceren.tplayer.database.repository.PlaybackStateRepositoryImpl
 import com.viceren.tplayer.database.repository.PlaylistRepository
@@ -475,7 +476,10 @@ val DatabaseModule =
         .databaseBuilder(context, MpvExDatabase::class.java, "mpvex.db")
         .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
         .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
-        .fallbackToDestructiveMigration(true) // Fallback if migration fails (last resort)
+        .apply {
+          // Debug 保留应急重建；Release 必须暴露迁移缺失，不能静默清空用户历史与收藏。
+          if (BuildConfig.DEBUG) fallbackToDestructiveMigration(true)
+        }
         .build()
     }
 

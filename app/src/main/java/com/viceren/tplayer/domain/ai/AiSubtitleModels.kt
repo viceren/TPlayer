@@ -20,7 +20,9 @@ data class AiSubtitleModel(
     val type: AiSubtitleModelType,
     val approxSizeMB: Int,
     val languages: String,
-    val files: List<ModelFile>
+    val files: List<ModelFile>,
+    // 模型可确定的源语言（ISO 639-1）；多语或自动检测模型为 null
+    val sourceLanguage: String? = null,
 ) {
     data class ModelFile(
         val name: String,
@@ -179,6 +181,7 @@ object AiSubtitleModels {
             type = AiSubtitleModelType.MOONSHINE,
             approxSizeMB = 124,
             languages = "英语",
+            sourceLanguage = "en",
             files = listOf(
                 AiSubtitleModel.ModelFile("tokens.txt", 50000, "csukuangfj/sherpa-onnx-moonshine-tiny-en-int8"),
                 AiSubtitleModel.ModelFile("preprocess.onnx", 5000000, "csukuangfj/sherpa-onnx-moonshine-tiny-en-int8"),
@@ -210,6 +213,7 @@ object AiSubtitleModels {
             type = AiSubtitleModelType.NEMO_CTC,
             approxSizeMB = 626,
             languages = "日语",
+            sourceLanguage = "ja",
             files = listOf(
                 AiSubtitleModel.ModelFile("model.int8.onnx", 650000000, "csukuangfj/sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8"),
                 AiSubtitleModel.ModelFile("tokens.txt", 20000, "csukuangfj/sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8")

@@ -91,6 +91,11 @@ android {
     buildConfig = true
   }
 
+  lint {
+    // 既有 Compose 资源读取等错误先纳入基线，后续只阻断新增 lint 错误
+    baseline = file("lint-baseline.xml")
+  }
+
   packaging {
     resources {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -184,6 +189,8 @@ dependencies {
 
   // 字幕翻译：ML Kit 离线翻译（59 种语言，需按需下载语言包）
   implementation("com.google.mlkit:translate:17.0.3")
+  // ML Kit 翻译在“自动检测源语言”时先识别语种，避免把日语等误当成英语
+  implementation("com.google.mlkit:language-id:17.0.6")
   // 本地大模型翻译（GGUF / llama.cpp）使用自编译 NDK 库，见 app/src/main/jniLibs/arm64-v8a
 
   implementation(libs.room.runtime)
@@ -208,6 +215,8 @@ dependencies {
   implementation(libs.nanohttpd)
   implementation(libs.lazycolumnscrollbar)
   implementation(libs.reorderable)
+
+  testImplementation("junit:junit:4.13.2")
 }
 
 /* ---------------- Git helpers ---------------- */

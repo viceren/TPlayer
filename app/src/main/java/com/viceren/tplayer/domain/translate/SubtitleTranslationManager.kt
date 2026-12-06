@@ -112,11 +112,7 @@ class SubtitleTranslationManager(
         "${sourceFile.nameWithoutExtension}.$targetLang." +
           (if (ext == "vtt" || ext == "ass") ext else "srt"),
       )
-      val text = when (ext) {
-        "vtt" -> buildVtt(outCues)
-        "ass", "ssa" -> buildAss(outCues, doc.assHeader)
-        else -> buildSrt(outCues)
-      }
+      val text = serialize(outCues, ext, doc.assHeader)
       out.writeText(text)
       onProgress(Progress("write", total, total))
       Result.success(out)
@@ -168,7 +164,27 @@ class SubtitleTranslationManager(
     }
   }
 
-  private fun buildVtt(cues: List<SubtitleCue>): String = buildString {
+  /** 按目标容器格式序列化；ASS 保留原文件头部样式。 */
+  fun serialize(
+    cues: List<SubtitleCue>,
+    format: String,
+    assHeader: String? = null,
+  ): String = SubtitleSerializer.serialize(cues, format, assHeader)
+}
+
+/** SRT / VTT / ASS 输出格式，独立于翻译引擎，便于本地单元测试。 */
+object SubtitleSerializer {
+    fun serialize(
+      cues: List<SubtitleCue>,
+      format: String,
+      assHeader: String? = null,
+    ): String = when (format.lowercase(Locale.US)) {
+      "vtt" -> buildVtt(cues)
+      "ass", "ssa" -> buildAss(cues, assHeader)
+      else -> buildSrt(cues)
+    }
+
+    private fun buildVtt(cues: List<SubtitleCue>): String = buildString {
     append("WEBVTT\n\n")
     cues.forEach { c ->
       append(tsVtt(c.startMs)).append(" --> ").append(tsVtt(c.endMs)).append('\n')

@@ -35,6 +35,7 @@ class LiveSubtitleController(
   private var job: Job? = null
   private var subtitleFile: File? = null
   private val cues = mutableListOf<SubtitleCue>()
+  private var writtenCueCount = 0
 
   /** 字幕文件首次生成或内容更新时回调（UI 负责 sub-add / sub-reload） */
   var onFileUpdated: ((File) -> Unit)? = null
@@ -52,6 +53,7 @@ class LiveSubtitleController(
   ) {
     stop()
     cues.clear()
+    writtenCueCount = 0
     val file = File(context.cacheDir, "live_sub_${System.currentTimeMillis()}.srt")
     runCatching { file.writeText("") }
     subtitleFile = file
@@ -66,21 +68,54 @@ class LiveSubtitleController(
         }
       try {
         var cursorMs = currentPositionMs()
+        var lastPositionMs = cursorMs
+        var lastWallMs = System.currentTimeMillis()
+        var wasPaused = isPaused()
+        val windowMs = windowSeconds.coerceIn(1, 30) * 1000L
         while (isActive) {
-          delay(windowSeconds.coerceIn(5, 30) * 1000L)
-          if (isPaused()) continue
+          // 短轮询用于及时发现暂停/seek；实际识别仍按窗口长度触发。
+          delay(500L)
+          val nowWallMs = System.currentTimeMillis()
+          val wallDelta = (nowWallMs - lastWallMs).coerceAtLeast(0L)
           val posMs = currentPositionMs()
-          if (posMs - cursorMs < 3_000L) continue
-          val toMs = (posMs - 400L).coerceAtLeast(cursorMs + 1_000L)
+          val paused = isPaused()
+
+          // 暂停、恢复或用户拖动进度后，旧游标已失去意义。直接从当前位置开始，
+          // 不补读暂停期间或 seek 跨越的几分钟音频。识别耗时很长时，播放位置也会
+          // 正常前进，因此用墙上时间估算合理位移，避免把识别期间的推进误判为 seek。
+          val expectedAdvance = if (wasPaused) 0L else wallDelta
+          val positionDelta = posMs - lastPositionMs
+          val seekJump = kotlin.math.abs(positionDelta - expectedAdvance) > 5_000L
+          if (seekJump || wasPaused != paused) {
+            cursorMs = (posMs - 300L).coerceAtLeast(0L)
+            lastPositionMs = posMs
+            lastWallMs = nowWallMs
+            wasPaused = paused
+            continue
+          }
+          lastPositionMs = posMs
+          lastWallMs = nowWallMs
+          if (paused) continue
+          if (posMs - cursorMs < windowMs) continue
+
+          // 识别速度跟不上播放时丢弃过期窗口，优先处理当前语音，避免越追越远。
+          if (posMs - cursorMs > windowMs * 3) {
+            cursorMs = (posMs - windowMs).coerceAtLeast(0L)
+          }
+          val toMs = (posMs - 300L).coerceAtLeast(cursorMs + 500L)
+          val fromMs = cursorMs
 
           runCatching {
-            val samples = opened.readWindow(cursorMs, toMs) ?: return@runCatching emptyList<SubtitleCue>()
-            opened.recognizeWindow(samples, cursorMs, toMs)
+            val samples = opened.readWindow(fromMs, toMs)
+              ?: return@runCatching emptyList<SubtitleCue>()
+            opened.recognizeWindow(samples, fromMs, toMs)
           }.onSuccess { newCues ->
             if (newCues.isNotEmpty()) {
               cues += newCues
-              runCatching { file.writeText(transcriber.buildSrt(cues)) }
-                .onFailure { Log.w(TAG, "write live subtitle failed: ${it.message}") }
+              runCatching {
+                file.appendText(transcriber.buildSrt(newCues, startIndex = writtenCueCount))
+                writtenCueCount += newCues.size
+              }.onFailure { Log.w(TAG, "write live subtitle failed: ${it.message}") }
               withContext(Dispatchers.Main) { onFileUpdated?.invoke(file) }
             }
           }.onFailure { e ->

@@ -2,6 +2,7 @@ package com.viceren.tplayer.domain.translate
 
 import android.util.Log
 import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.nl.languageid.LanguageIdentification
 import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
@@ -43,9 +44,26 @@ class MlKitTranslator(
   private val client: OkHttpClient? = null,
 ) : SubtitleTranslator {
   private val translators = mutableMapOf<String, Translator>()
+  private val languageIdentifier by lazy { LanguageIdentification.getClient() }
 
+  /** ML Kit 不支持的语言必须显式失败，不能静默替换成英语造成错译。 */
   private fun mlKitCode(lang: String): String =
-    TranslateLanguage.fromLanguageTag(lang) ?: TranslateLanguage.ENGLISH
+    TranslateLanguage.fromLanguageTag(lang.lowercase().substringBefore('-'))
+      ?: throw IllegalArgumentException("ML Kit unsupported language: $lang")
+
+  private suspend fun detectSourceLanguage(texts: List<String>): String {
+    val sample = texts.filter { it.isNotBlank() }.take(8).joinToString("\n")
+    if (sample.isBlank()) return "und"
+    val detected = suspendCancellableCoroutine<String> { cont ->
+      languageIdentifier.identifyLanguage(sample)
+        .addOnSuccessListener { code -> if (cont.isActive) cont.resume(code) }
+        .addOnFailureListener { e -> if (cont.isActive) cont.cancel(e) }
+    }
+    if (detected == "und") {
+      throw IllegalStateException("Cannot detect source language; please select it manually")
+    }
+    return detected
+  }
 
   private fun getOrCreate(sourceLang: String, targetLang: String): Translator {
     val src = mlKitCode(sourceLang)
@@ -62,6 +80,12 @@ class MlKitTranslator(
   }
 
   override suspend fun prepare(sourceLang: String, targetLang: String) {
+    if (sourceLang == "auto") {
+      // prepare 没有文本可用于识别；真正的语种检测在 translateBatch 中完成。
+      // 这里只校验目标语言，避免把 auto 当作非法源语言提前失败。
+      mlKitCode(targetLang)
+      return
+    }
     val translator = getOrCreate(sourceLang, targetLang)
     // 不限制 Wi-Fi，允许蜂窝网络下载语言包；失败由调用方处理
     val conditions = DownloadConditions.Builder().build()
@@ -80,7 +104,12 @@ class MlKitTranslator(
     context: List<String>,
   ): List<String> {
     if (texts.isEmpty()) return emptyList()
-    val translator = getOrCreate(sourceLang, targetLang)
+    val resolvedSource = if (sourceLang == "auto") {
+      detectSourceLanguage(texts).also { prepare(it, targetLang) }
+    } else {
+      sourceLang
+    }
+    val translator = getOrCreate(resolvedSource, targetLang)
     return texts.map { text ->
       // ML Kit 单条接口；空行直接返回避免请求
       if (text.isBlank()) {
@@ -98,6 +127,7 @@ class MlKitTranslator(
   override fun close() {
     translators.values.forEach { it.close() }
     translators.clear()
+    runCatching { languageIdentifier.close() }
   }
 }
 

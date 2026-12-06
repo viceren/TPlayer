@@ -37,6 +37,15 @@ import java.io.File
  */
 class AiSubtitleService : Service() {
 
+    /** 一次生成对应的原文/译文/双语成品，界面按设置选择加载哪一条 */
+    data class Results(
+        val original: Uri,
+        val translated: Uri? = null,
+        val combined: Uri? = null,
+        val format: String = "srt",
+        val translationIncomplete: Boolean = false,
+    )
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(com.viceren.tplayer.utils.locale.AppLocale.wrap(newBase))
     }
@@ -68,7 +77,11 @@ class AiSubtitleService : Service() {
             val partialFile: File? = null,
             val translatedFile: File? = null,
             val combinedFile: File? = null,
+            // resultUri 保留为原文结果，兼容已有调用；最终加载使用 results
             val resultUri: Uri? = null,
+            val results: Results? = null,
+            // 翻译未完整完成时提示界面保留原文，不能静默显示“翻译成功”
+            val translationWarning: String? = null,
             val error: String? = null,
             val startedAtMs: Long = 0L,
             val etaMs: Long = -1L,
@@ -114,8 +127,14 @@ class AiSubtitleService : Service() {
 
         /** 界面消费完成事件后清除，避免下次打开对话框重复加载同一字幕 */
         fun consumeResult() {
-            if (_state.value.resultUri != null) {
-                _state.value = _state.value.copy(resultUri = null)
+            if (_state.value.results != null || _state.value.resultUri != null) {
+                _state.value = _state.value.copy(resultUri = null, results = null)
+            }
+        }
+
+        fun consumeTranslationWarning() {
+            if (_state.value.translationWarning != null) {
+                _state.value = _state.value.copy(translationWarning = null)
             }
         }
 
@@ -127,37 +146,67 @@ class AiSubtitleService : Service() {
 
         private const val CACHE_PREFS = "ai_subtitle_cache"
 
-        /** 成品字幕缓存键：媒体 + 模型 + 语言 + 翻译设置，任一变化都重新生成。 */
+        /** 成品字幕缓存键：所有会改变输出内容或容器格式的设置都必须参与签名。 */
         fun cacheKey(
             videoUri: Uri,
             modelId: String,
             language: String,
             translate: Boolean,
             targetLang: String,
-        ): String = "$videoUri|$modelId|$language|$translate|$targetLang".hashCode().toString()
+            engine: String,
+            format: String,
+            bilingualOrder: String,
+            asrMode: String,
+            onlineAsrBaseUrl: String,
+            onlineAsrModel: String,
+        ): String = AiSubtitleCacheKey.create(
+            videoUri.toString(), modelId, language, translate, targetLang,
+            engine, format, bilingualOrder, asrMode, onlineAsrBaseUrl, onlineAsrModel,
+        )
 
-        /** 读取已缓存的成品字幕；文件已失效时自动移除记录。 */
-        fun cachedResultUri(context: Context, key: String): Uri? {
-            val prefs = context.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
-            val raw = prefs.getString(key, null) ?: return null
-            val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return null
-            val valid = if (uri.scheme == "file") {
+        private fun isUriReadable(context: Context, uri: Uri): Boolean {
+            return if (uri.scheme == "file") {
                 uri.path?.let { File(it).isFile } == true
             } else {
                 runCatching {
                     context.contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
                 }.getOrDefault(false)
             }
-            if (!valid) {
+        }
+
+        /** 读取已缓存的三种成品；任一必需文件失效时移除整条缓存。 */
+        fun cachedResults(context: Context, key: String): Results? {
+            val prefs = context.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+            val raw = prefs.getString(key, null) ?: return null
+            val parts = raw.split('\u001f')
+            if (parts.isEmpty()) return null
+            fun parse(index: Int): Uri? = parts.getOrNull(index)
+                ?.takeIf { it.isNotBlank() }
+                ?.let(Uri::parse)
+            val original = parse(0) ?: return null
+            val translated = parse(1)
+            val combined = parse(2)
+            val format = parts.getOrNull(3)?.ifBlank { "srt" } ?: "srt"
+            val incompleteTranslation = parts.getOrNull(4) == "1"
+            val allValid = listOfNotNull(original, translated, combined)
+                .all { isUriReadable(context, it) }
+            if (!allValid) {
                 prefs.edit().remove(key).apply()
                 return null
             }
-            return uri
+            return Results(original, translated, combined, format, incompleteTranslation)
         }
 
-        fun saveCachedResult(context: Context, key: String, uri: Uri) {
+        fun saveCachedResults(context: Context, key: String, results: Results) {
+            val value = listOf(
+                results.original.toString(),
+                results.translated?.toString().orEmpty(),
+                results.combined?.toString().orEmpty(),
+                results.format,
+                if (results.translationIncomplete) "1" else "0",
+            ).joinToString("\u001f")
             context.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
-                .edit().putString(key, uri.toString()).apply()
+                .edit().putString(key, value).apply()
         }
     }
 
@@ -226,16 +275,33 @@ class AiSubtitleService : Service() {
             val translate = prefs.translateDuringGeneration.get()
             val targetLang = prefs.translationTargetLanguage.get()
             val engine = prefs.translationEngine.get().name
-            val sourceLang = if (language == "auto") "auto" else language
+            val model = AiSubtitleModels.byId(modelId)
+            // 用户未指定语言时，使用已知模型语言；多语模型仍交给自动检测
+            val sourceLang = language.takeUnless { it == "auto" } ?: model.sourceLanguage ?: "auto"
+            val bilingualOrder = prefs.bilingualOrder.get().name
             val translationFirst =
                 prefs.bilingualOrder.get() ==
                     com.viceren.tplayer.preferences.SubtitlesPreferences.BilingualOrder.TranslationFirst
+            val asrMode = prefs.asrMode.get().name
+            val onlineBaseUrl = prefs.onlineAsrBaseUrl.get()
+            val onlineModel = prefs.onlineAsrModel.get()
             // 从中间位置开始的任务单独缓存在不同 key 上，避免命中整片结果
-            val cacheKey = cacheKey(videoUri, modelId, language, translate, targetLang) +
-                if (startMs > 0L) "@${startMs / 1000L}" else ""
+            val cacheKey = cacheKey(
+                videoUri = videoUri,
+                modelId = modelId,
+                language = language,
+                translate = translate,
+                targetLang = targetLang,
+                engine = engine,
+                format = format,
+                bilingualOrder = bilingualOrder,
+                asrMode = asrMode,
+                onlineAsrBaseUrl = onlineBaseUrl,
+                onlineAsrModel = onlineModel,
+            ) + if (startMs > 0L) "@${startMs / 1000L}" else ""
 
             // 已生成过同样的字幕：直接回填结果，避免重复转写与翻译。
-            cachedResultUri(this@AiSubtitleService, cacheKey)?.let { cached ->
+            cachedResults(this@AiSubtitleService, cacheKey)?.let { cached ->
                 _state.value = State(
                     stage = "done",
                     progress = 1f,
@@ -244,7 +310,13 @@ class AiSubtitleService : Service() {
                     etaMs = 0L,
                     translationEnabled = translate,
                     videoUri = uriStr,
-                    resultUri = cached,
+                    resultUri = cached.original,
+                    results = cached,
+                    translationWarning = if (cached.translationIncomplete) {
+                        getString(R.string.ai_sub_translation_incomplete)
+                    } else {
+                        null
+                    },
                 )
                 doneNotification(title)
                 return@launch
@@ -260,6 +332,9 @@ class AiSubtitleService : Service() {
 
             val allCues = mutableListOf<SubtitleCue>()
             val allTranslated = mutableListOf<SubtitleCue>()
+            // 翻译成功条数：用于识别“引擎返回空串/全部失败”，避免误生成完整译文
+            var translatedCueCount = 0
+            var translationFailureCount = 0
             var writtenOriginal = 0
             var writtenTranslated = 0
             var writtenCombined = 0
@@ -291,20 +366,35 @@ class AiSubtitleService : Service() {
                             merged += next.cues
                             lastFraction = next.fraction
                         }
-                        val translated = translationManager.translateCues(
+                        val translationResult = translationManager.translateCues(
                             cues = merged,
                             targetLang = targetLang,
                             engine = engine,
                             sourceLang = sourceLang,
                             context = batch.context,
-                        ).getOrDefault(merged)
-                        allTranslated.addAll(translated)
+                        )
+                        val translated = translationResult.getOrNull()
+                        // 单条翻译失败会返回空串；统一回退原文，避免导出空白字幕。
+                        val displayCues = merged.mapIndexed { index, source ->
+                            val output = translated?.getOrNull(index)?.text.orEmpty()
+                            if (output.isBlank()) source else source.copy(text = output)
+                        }
+                        translationFailureCount += merged.indices.count { index ->
+                            merged[index].text.isNotBlank() &&
+                                translated?.getOrNull(index)?.text.isNullOrBlank()
+                        }
+                        translatedCueCount += merged.indices.count { index ->
+                            val source = merged[index].text
+                            val output = displayCues[index].text
+                            source.isNotBlank() && output.isNotBlank() && output != source
+                        }
+                        allTranslated.addAll(displayCues)
                         runCatching {
-                            appendSrt(partialTranslated, translated, writtenTranslated)
-                            writtenTranslated += translated.size
+                            appendSrt(partialTranslated, displayCues, writtenTranslated)
+                            writtenTranslated += displayCues.size
                             // 双语轨：原文与译文合并成一条字幕，供播放器边生成边显示
                             val combined = merged.mapIndexed { index, cue ->
-                                val translatedText = translated.getOrNull(index)?.text.orEmpty()
+                                val translatedText = displayCues.getOrNull(index)?.text.orEmpty()
                                 val text = when {
                                     translatedText.isBlank() -> cue.text
                                     translationFirst -> translatedText + "\n" + cue.text
@@ -411,21 +501,70 @@ class AiSubtitleService : Service() {
                 outFile.writeBytes(value.bytes)
 
                 // 保存到视频同目录/下载目录，避免清缓存后丢失
-                val exportName = "${title.substringBeforeLast('.').ifBlank { "subtitle" }}.ai.${value.ext}"
+                val baseName = title.substringBeforeLast('.').ifBlank { "subtitle" }
+                val exportName = "$baseName.ai.${value.ext}"
                 val savedUri = SubtitleExportStore.saveBesideVideo(
                     this@AiSubtitleService, videoUri, exportName, value.bytes,
                 )
-                if (translate && allTranslated.isNotEmpty()) {
-                    val translatedName = "${title.substringBeforeLast('.').ifBlank { "subtitle" }}.ai.$targetLang.${value.ext}"
-                    SubtitleExportStore.saveBesideVideo(
-                        this@AiSubtitleService,
-                        videoUri,
-                        translatedName,
-                        translationManager.buildSrt(allTranslated).toByteArray(),
-                    )
+                val originalUri = savedUri ?: Uri.fromFile(outFile)
+
+                // 译文与原文按同一批次顺序追加；失败条目已回退为原文，因此索引一一对应。
+                val translatedCues = if (translate && translatedCueCount > 0) {
+                    allCues.indices.map { index ->
+                        allTranslated.getOrNull(index) ?: allCues[index]
+                    }
+                } else {
+                    null
                 }
-                val resultUri = savedUri ?: Uri.fromFile(outFile)
-                saveCachedResult(this@AiSubtitleService, cacheKey, resultUri)
+                val combinedCues = translatedCues?.let { translated ->
+                    allCues.indices.map { index ->
+                        val source = allCues[index]
+                        val translatedText = translated.getOrNull(index)?.text.orEmpty()
+                        if (translatedText.isBlank() || translatedText == source.text) {
+                            source
+                        } else {
+                            source.copy(
+                                text = if (translationFirst) {
+                                    translatedText + "\n" + source.text
+                                } else {
+                                    source.text + "\n" + translatedText
+                                },
+                            )
+                        }
+                    }
+                }
+
+                val translatedUri = translatedCues?.let { cues ->
+                    val bytes = translationManager.serialize(cues, value.ext).toByteArray(Charsets.UTF_8)
+                    val name = "$baseName.ai.$targetLang.${value.ext}"
+                    SubtitleExportStore.saveBesideVideo(this@AiSubtitleService, videoUri, name, bytes)
+                }
+                val combinedUri = combinedCues?.let { cues ->
+                    val bytes = translationManager.serialize(cues, value.ext).toByteArray(Charsets.UTF_8)
+                    val name = "$baseName.ai.bilingual.${value.ext}"
+                    SubtitleExportStore.saveBesideVideo(this@AiSubtitleService, videoUri, name, bytes)
+                }
+
+                val translationIncomplete = translate &&
+                    (translatedCueCount == 0 || translationFailureCount > 0)
+                val results = Results(
+                    original = originalUri,
+                    // 媒体库保存失败时仍可使用缓存目录中的临时成品
+                    translated = translatedUri ?: translatedCues?.let { cues ->
+                        writeCacheSubtitle("ai_translated_${System.currentTimeMillis()}.${value.ext}", cues, value.ext)
+                    },
+                    combined = combinedUri ?: combinedCues?.let { cues ->
+                        writeCacheSubtitle("ai_bilingual_${System.currentTimeMillis()}.${value.ext}", cues, value.ext)
+                    },
+                    format = value.ext,
+                    translationIncomplete = translationIncomplete,
+                )
+                saveCachedResults(this@AiSubtitleService, cacheKey, results)
+                val warning = if (translationIncomplete) {
+                    getString(R.string.ai_sub_translation_incomplete)
+                } else {
+                    null
+                }
                 _state.value = _state.value.copy(
                     running = false,
                     stage = "done",
@@ -433,7 +572,9 @@ class AiSubtitleService : Service() {
                     originalProgress = 1f,
                     translationProgress = if (translate) 1f else 0f,
                     etaMs = 0L,
-                    resultUri = resultUri,
+                    resultUri = originalUri,
+                    results = results,
+                    translationWarning = warning,
                 )
                 doneNotification(title)
             } catch (e: Exception) {
@@ -444,6 +585,13 @@ class AiSubtitleService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    /** 媒体库保存失败时的内部缓存兜底文件。 */
+    private fun writeCacheSubtitle(name: String, cues: List<SubtitleCue>, format: String): Uri {
+        val file = File(cacheDir, name)
+        file.writeText(translationManager.serialize(cues, format), Charsets.UTF_8)
+        return Uri.fromFile(file)
     }
 
     /** 追加写入 SRT：从 firstIndex+1 开始编号，保留已有内容。 */

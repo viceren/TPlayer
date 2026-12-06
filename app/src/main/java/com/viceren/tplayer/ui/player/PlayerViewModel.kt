@@ -233,14 +233,14 @@ class PlayerViewModel(
   private val volumeBoostCap by MPVLib.propInt["volume-max"].collectAsState(viewModelScope)
 
   init {
-    // Poll precise position only when playing
+    // 播放时约 24fps 刷新；暂停后降低到 4Hz，仍能反映用户拖动后的新位置。
     viewModelScope.launch {
       while (isActive) {
         val time = MPVLib.getPropertyDouble("time-pos")
         if (time != null) {
           _precisePosition.value = time.toFloat()
         }
-        delay(42) // ~24fps updates
+        delay(if (paused == true) 250L else 42L)
       }
     }
 
@@ -513,12 +513,27 @@ class PlayerViewModel(
     select: Boolean = true,
     silent: Boolean = false,
     autoTranslate: Boolean = true,
+    onAdded: (() -> Unit)? = null,
   ) {
     viewModelScope.launch(Dispatchers.IO) {
       val uriString = uri.toString()
       if (_externalSubtitles.contains(uriString)) {
-        android.util.Log.d("PlayerViewModel", "Subtitle already tracked, skipping: $uriString")
-        return@launch
+        android.util.Log.d("PlayerViewModel", "Subtitle already tracked, selecting: $uriString")
+        if (!select) {
+          withContext(Dispatchers.Main) { onAdded?.invoke() }
+          return@launch
+        }
+        // 重复生成命中缓存时不会再次 sub-add；必须重新选中已有轨，
+        // 否则调用方移除临时 AI 轨后画面可能没有字幕。
+        val mpvPath = uri.resolveUri(host.context) ?: uri.toString()
+        val trackId = findSubtitleTrackIdByPath(mpvPath)
+        if (trackId != null) {
+          MPVLib.setPropertyInt("sid", trackId)
+          withContext(Dispatchers.Main) { onAdded?.invoke() }
+          return@launch
+        }
+        // 记录还在但轨道已被移除（如切换媒体）：移除陈旧记录并重新添加
+        _externalSubtitles.remove(uriString)
       }
 
       runCatching {
@@ -550,6 +565,7 @@ class PlayerViewModel(
         mpvPathToUriMap[mpvPath] = uri.toString()
         
         MPVLib.command("sub-add", mpvPath, mode)
+        withContext(Dispatchers.Main) { onAdded?.invoke() }
 
         // Track external subtitle URI for persistence
         val uriString = uri.toString()
@@ -580,6 +596,19 @@ class PlayerViewModel(
         }
       }
     }
+  }
+
+  /** 按 MPV 外部字幕路径查找轨道 id；路径可能是 FD 链接或真实文件路径。 */
+  private fun findSubtitleTrackIdByPath(path: String): Int? {
+    val count = MPVLib.getPropertyString("track-list/count")?.toIntOrNull() ?: return null
+    for (index in 0 until count) {
+      if (MPVLib.getPropertyString("track-list/$index/type") != "sub") continue
+      val filename = MPVLib.getPropertyString("track-list/$index/external-filename") ?: continue
+      if (filename == path || filename.endsWith(path) || path.endsWith(filename)) {
+        return MPVLib.getPropertyString("track-list/$index/id")?.toIntOrNull()
+      }
+    }
+    return null
   }
 
   private fun scanLocalSubtitles(mediaTitle: String) {

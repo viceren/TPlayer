@@ -1290,7 +1290,7 @@ private fun AiSubtitlePreferencesCard(preferences: SubtitlesPreferences) {
         SliderPreference(
             value = realtimeWindow.toFloat(),
             onValueChange = { preferences.realtimeSubtitleWindowSeconds.set(it.toInt()) },
-            valueRange = 5f..30f,
+            valueRange = 1f..30f,
             sliderValue = realtimeWindow.toFloat(),
             onSliderValueChange = { preferences.realtimeSubtitleWindowSeconds.set(it.toInt()) },
             title = { Text(stringResource(R.string.pref_realtime_window_title)) },
