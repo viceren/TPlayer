@@ -99,6 +99,15 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
     }
   }
 
+  /** MPV 是否还保有 AI 实时轨（换文件/重载后旧轨可能已被丢弃） */
+  fun liveTrackExists(): Boolean = runCatching {
+    val count = MPVLib.getPropertyString("track-list/count")?.toIntOrNull() ?: 0
+    (0 until count).any { i ->
+      MPVLib.getPropertyString("track-list/$i/external-filename")
+        ?.contains("ai_live_display") == true
+    }
+  }.getOrDefault(false)
+
   // 原文 / 译文 / 双语三种模式都使用画面内样式
   LaunchedEffect(mode, state.running) { applyLiveAiSubtitleStyle() }
 
@@ -107,14 +116,7 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
       // 生成仍在进行或临时轨还在：恢复用户字幕偏好（面板重建后会重新应用画面内样式）；
       // 生成已结束且临时轨被成品流程移除：样式由 Activity 的成品轨接管，不要恢复
       val s = AiSubtitleService.state.value
-      val liveTrackExists = runCatching {
-        val count = MPVLib.getPropertyString("track-list/count")?.toIntOrNull() ?: 0
-        (0 until count).any { i ->
-          MPVLib.getPropertyString("track-list/$i/external-filename")
-            ?.contains("ai_live_display") == true
-        }
-      }.getOrDefault(false)
-      if (liveTrackExists || s.running) restoreSubtitleStyle()
+      if (liveTrackExists() || s.running) restoreSubtitleStyle()
     }
   }
 
@@ -178,18 +180,20 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
       val justAdded = !AiSubtitleService.state.value.liveTrackAdded
       val ready = src != null && src.isFile && src.length() > 0L
       val length = if (ready) src!!.length() else -1L
-      if (ready && (justAdded || length != lastLength)) {
+      // 轨道可能被 MPV 丢弃（换文件/重载），此时即使内容没变也要补挂，否则画面无字幕
+      val trackMissing = ready && !liveTrackExists()
+      if (ready && (justAdded || length != lastLength || trackMissing)) {
         val target = File(context.cacheDir, "ai_live_display.srt")
         withContext(Dispatchers.IO) {
           runCatching {
             val tmp = File(context.cacheDir, "ai_live_display.tmp")
-            src.copyTo(tmp, overwrite = true)
+            src!!.copyTo(tmp, overwrite = true)
             if (target.exists()) target.delete()
             tmp.renameTo(target)
           }
         }
         if (target.isFile) {
-          if (justAdded) {
+          if (justAdded || trackMissing) {
             runCatching { MPVLib.command("sub-add", target.absolutePath, "select", "AI") }
             AiSubtitleService.markLiveTrackAdded()
             // 新增轨道后需要等 MPV 更新 track-list，再记录 sid 供双语模式选轨

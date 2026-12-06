@@ -509,9 +509,11 @@ class AiSubtitleService : Service() {
                                 "no cues after $chunksSeen chunks (streak=$emptyChunkStreak) — " +
                                     "音频可能无声或不被支持",
                             )
-                            _state.value = _state.value.copy(
-                                noSpeechWarning = getString(R.string.ai_sub_no_speech_warning),
-                            )
+                            // 附上最近一块的音频/识别诊断，用户截图即可看到具体原因
+                            val diag = transcriber.lastChunkDiag
+                            val warning = getString(R.string.ai_sub_no_speech_warning) +
+                                if (diag.isNotBlank()) "（$diag）" else ""
+                            _state.value = _state.value.copy(noSpeechWarning = warning)
                         }
                         val overall = if (translate) {
                             0.5f * fraction + 0.5f * _state.value.translationProgress
@@ -542,7 +544,9 @@ class AiSubtitleService : Service() {
                 // 一条字幕都没有：不能"成功"收场。给出具体原因，
                 // 而不是生成一个空 SRT 让用户以为功能坏了。
                 if (allCues.isEmpty()) {
-                    val reason = getString(R.string.ai_sub_no_speech_error)
+                    val diag = transcriber.lastChunkDiag
+                    val reason = getString(R.string.ai_sub_no_speech_error) +
+                        if (diag.isNotBlank()) "（$diag）" else ""
                     Log.w("AiSubtitleService", "transcribe finished with 0 cues: $reason")
                     fail(title, reason)
                     return@launch
