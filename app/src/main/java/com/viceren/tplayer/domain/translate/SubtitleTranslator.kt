@@ -21,12 +21,16 @@ import kotlin.coroutines.resume
   /**
    * 批量翻译，返回与输入等长的结果列表。
    * 任一元素为空串时，调用方保留原文。
+   *
+   * [context] 前文 / [after] 后文：仅供理解语境的参考行（不翻译、不输出），
+   * 对齐 Muum Player 的 "Previous dialogue / Following dialogue" 上下文机制。
    */
   suspend fun translateBatch(
     texts: List<String>,
     sourceLang: String,
     targetLang: String,
     context: List<String> = emptyList(),
+    after: List<String> = emptyList(),
   ): List<String>
 
   /** 可能抛出异常前的准备（如 ML Kit 下载语言包） */
@@ -102,6 +106,7 @@ class MlKitTranslator(
     sourceLang: String,
     targetLang: String,
     context: List<String>,
+    after: List<String>,
   ): List<String> {
     if (texts.isEmpty()) return emptyList()
     val resolvedSource = if (sourceLang == "auto") {
@@ -156,6 +161,7 @@ class GoogleTranslator(
     sourceLang: String,
     targetLang: String,
     context: List<String>,
+    after: List<String>,
   ): List<String> = withContext(Dispatchers.IO) {
     if (texts.isEmpty()) return@withContext emptyList()
     // 用换行符把多行合并成一次请求，减少网络往返
@@ -261,6 +267,7 @@ class BingTranslator(
     sourceLang: String,
     targetLang: String,
     context: List<String>,
+    after: List<String>,
   ): List<String> = withContext(Dispatchers.IO) {
     if (texts.isEmpty()) return@withContext emptyList()
     val a = ensureAuth()

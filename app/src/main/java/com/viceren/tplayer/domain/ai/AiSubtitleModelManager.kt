@@ -63,6 +63,28 @@ class AiSubtitleModelManager(
 
     private fun partFile(target: File): File = File(target.parentFile, "${target.name}.part")
 
+    /**
+     * 计算文件 SHA-256（小写十六进制）。
+     *
+     * 对齐 Muum Player 的模型校验：声明了哈希值的文件必须逐字节一致，
+     * 否则删除重下，避免镜像缓存的不同版本模型造成识别异常。
+     */
+    private fun verifySha256(file: File, expected: String): Boolean {
+        if (expected.isBlank()) return true
+        if (!file.isFile || file.length() == 0L) return false
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(256 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        return actual.equals(expected.lowercase(), ignoreCase = true)
+    }
+
     /** 断点续传元数据：记录来源和完整长度，防止跨镜像/跨版本错误追加。 */
     private data class ResumeState(val url: String, val totalSize: Long)
 
@@ -128,6 +150,12 @@ class AiSubtitleModelManager(
                                 onProgress(((otherBytes + written).toFloat() / total).coerceIn(0f, 0.999f))
                             }
                         )
+                        // Muum 同款强校验：声明了 SHA-256 的文件必须逐字节一致，
+                        // 防止镜像站缓存了不同版本的模型导致识别异常。
+                        if (f.sha256.isNotBlank() && !verifySha256(target, f.sha256)) {
+                            target.delete()
+                            throw java.io.IOException("SHA-256 mismatch for ${f.name} from $url")
+                        }
                         lastError = null
                         break
                     } catch (ce: CancellationException) {

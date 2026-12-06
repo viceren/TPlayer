@@ -76,20 +76,32 @@ class SubtitleTranslationManager(
       val total = translatable.size
       val translatedTexts = ArrayList<String>(total)
       var done = 0
-      val contextLines = ArrayDeque<String>()
-      for (batch in translatable.chunked(batchSize.coerceIn(5, 200))) {
+      // 上下文窗口：前 5 行 + 后 5 行（Muum 同款 Previous/Following dialogue），
+      // 让引擎理解对话语境，人称与语气翻译更稳定。
+      val window = 5
+      var cursor = 0
+      val step = batchSize.coerceIn(5, 200)
+      while (cursor < translatable.size) {
         currentCoroutineContext().ensureActive()
+        val end = (cursor + step).coerceAtMost(translatable.size)
+        val batch = translatable.subList(cursor, end).toList()
+        val before = translatable
+          .subList((cursor - window).coerceAtLeast(0), cursor)
+          .map { it.value.text }
+        val afterList = translatable
+          .subList(end, (end + window).coerceAtMost(translatable.size))
+          .map { it.value.text }
         val result = runCatching {
           translator.translateBatch(
             batch.map { it.value.text },
             sourceLang,
             targetLang,
-            context = contextLines.toList(),
+            context = before,
+            after = afterList,
           )
         }.getOrElse { List(batch.size) { "" } }
         translatedTexts.addAll(result)
-        batch.forEach { contextLines.addLast(it.value.text) }
-        while (contextLines.size > 5) contextLines.removeFirst()
+        cursor = end
         done += batch.size
         onProgress(Progress("translate", done, total))
       }
@@ -132,6 +144,7 @@ class SubtitleTranslationManager(
     engine: String,
     sourceLang: String = "auto",
     context: List<String> = emptyList(),
+    after: List<String> = emptyList(),
   ): Result<List<SubtitleCue>> = withContext(Dispatchers.IO) {
     try {
       if (cues.isEmpty()) return@withContext Result.success(emptyList())
@@ -145,6 +158,7 @@ class SubtitleTranslationManager(
           sourceLang,
           targetLang,
           context = context,
+          after = after,
         )
       }.getOrElse { List(translatable.size) { "" } }
       var i = 0

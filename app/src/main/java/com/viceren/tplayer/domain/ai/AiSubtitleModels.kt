@@ -30,7 +30,13 @@ data class AiSubtitleModel(
         val hfRepo: String,
         val msRepo: String? = null,
         // 魔塔社区的组织/用户；仅当 msRepo 非空时生效
-        val msOwner: String = "pengzhendong"
+        val msOwner: String = "pengzhendong",
+        // 上游锁定的精确字节数（0 表示仅校验 minSize）；来源于 Muum Player 模型清单
+        val exactSize: Long = 0L,
+        // 上游锁定的 SHA-256（空表示跳过校验）；Muum 对每个模型文件均做强校验
+        val sha256: String = "",
+        // HuggingFace 锁定 commit（对齐 Muum 的 resolve/<commit> 固定版本下载）
+        val hfRevision: String = "",
     )
 }
 
@@ -96,7 +102,7 @@ object AiSubtitleModels {
         AiSubtitleModel(
             id = "sense-voice",
             displayName = "SenseVoice-Small",
-            hint = "中 / 英 / 日 / 韩 / 粤 · 全能主力，自带标点与归一化（推荐）",
+            hint = "中 / 英 / 日 / 韩 / 粤 · 全能主力，自带标点与归一化（推荐，Muum 同款锁定版本）",
             dir = "sherpa_models/sense-voice",
             type = AiSubtitleModelType.SENSE_VOICE,
             approxSizeMB = 240,
@@ -105,12 +111,18 @@ object AiSubtitleModels {
                 AiSubtitleModel.ModelFile(
                     "model.int8.onnx", 229686720,
                     "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
-                    "pengzhendong/sherpa-onnx-sense-voice-zh-en-ja-ko-yue"
+                    "pengzhendong/sherpa-onnx-sense-voice-zh-en-ja-ko-yue",
+                    exactSize = 239_233_841L,
+                    sha256 = "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51",
+                    hfRevision = "2365baeacb507f821a0c8120fcee3d484dba7a07",
                 ),
                 AiSubtitleModel.ModelFile(
                     "tokens.txt", 204800,
                     "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
-                    "pengzhendong/sherpa-onnx-sense-voice-zh-en-ja-ko-yue"
+                    "pengzhendong/sherpa-onnx-sense-voice-zh-en-ja-ko-yue",
+                    exactSize = 315_894L,
+                    sha256 = "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc",
+                    hfRevision = "2365baeacb507f821a0c8120fcee3d484dba7a07",
                 )
             )
         ),
@@ -215,8 +227,18 @@ object AiSubtitleModels {
             languages = "日语",
             sourceLanguage = "ja",
             files = listOf(
-                AiSubtitleModel.ModelFile("model.int8.onnx", 650000000, "csukuangfj/sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8"),
-                AiSubtitleModel.ModelFile("tokens.txt", 20000, "csukuangfj/sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8")
+                AiSubtitleModel.ModelFile(
+                    "model.int8.onnx", 650000000, "csukuangfj/sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8",
+                    exactSize = 655_542_604L,
+                    sha256 = "3addd00ef5bd1742078389e540b77394e4a508bdf2f4c9ad1b4a76d93e76598e",
+                    hfRevision = "bef18eb066808c90bd0f5df5be685767b0732de8",
+                ),
+                AiSubtitleModel.ModelFile(
+                    "tokens.txt", 20000, "csukuangfj/sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8",
+                    exactSize = 28_557L,
+                    sha256 = "732f64c53909f2620c713f4106b487d92e6f54a6915b3cd3d1dbd32f9f4f392a",
+                    hfRevision = "bef18eb066808c90bd0f5df5be685767b0732de8",
+                )
             )
         )
     )
@@ -236,13 +258,15 @@ object AiSubtitleModels {
      * 单文件候选下载地址。
      *
      * 有魔塔仓库时始终优先走 modelscope.cn（国内直连最快），其次 HuggingFace 镜像，最后 huggingface.co。
+     * 指定了 hfRevision 时 HF 源改用锁定 commit（resolve/<commit>/），保证拿到与 Muum 校验值一致的字节。
      */
     fun downloadUrls(file: AiSubtitleModel.ModelFile): List<String> {
         val ms = file.msRepo?.let {
             "https://www.modelscope.cn/models/${file.msOwner}/$it/resolve/master/${file.name}"
         }
-        val hf = "https://huggingface.co/${file.hfRepo}/resolve/main/${file.name}"
-        val mirror = "https://hf-mirror.com/${file.hfRepo}/resolve/main/${file.name}"
+        val ref = file.hfRevision.ifBlank { "main" }
+        val hf = "https://huggingface.co/${file.hfRepo}/resolve/$ref/${file.name}"
+        val mirror = "https://hf-mirror.com/${file.hfRepo}/resolve/$ref/${file.name}"
         return listOfNotNull(ms, mirror, hf)
     }
 }

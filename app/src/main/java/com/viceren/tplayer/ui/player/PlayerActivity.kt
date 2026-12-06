@@ -2132,6 +2132,8 @@ class PlayerActivity :
     MPVLib.setPropertyInt("secondary-sub-font-size", aiFontSize)
     // 略高于画面最下沿，避开播放控制条
     MPVLib.setPropertyInt("sub-pos", 94)
+    // 双语叠加时译文轨贴在画面最底部，与主字幕形成 Muum 式双行
+    MPVLib.setPropertyInt("secondary-sub-pos", 100)
     Log.d(TAG, "Applied AI subtitle placement")
   }
 

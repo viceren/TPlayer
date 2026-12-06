@@ -27,14 +27,22 @@ class LlmModelStore(
 ) {
     companion object {
         private const val TAG = "LlmModelStore"
-        const val DEFAULT_FILE_NAME = "Hy-MT2-1.8B-Q4_K_M.gguf"
+        const val DEFAULT_FILE_NAME = "Hy-MT2-1.8B-1.25Bit.gguf"
         private const val MIN_VALID_BYTES = 100L * 1024 * 1024
 
         private const val REPO_18B = "tencent/Hy-MT2-1.8B-GGUF"
         private const val REPO_7B = "tencent/Hy-MT2-7B-GGUF"
+        // Muum Player 默认模型：1.25-bit 量化，体积仅为 Q4 的 40%，质量接近
+        private const val REPO_18B_125 = "tencent/Hy-MT2-1.8B-1.25Bit-GGUF"
+        private const val REVISION_18B_125 = "9df5c824a00a744fb0512a29c640466f4d97dfb0"
+        const val SHA256_18B_125 =
+            "cc497fe8f033b52b3b8b00a7669e9661435432f9d4cd43f7ed24400c01507a93"
+        const val EXACT_BYTES_18B_125 = 461_860_800L
+
         // 魔塔社区上的 Hy-MT2 仓库属于 Tencent-Hunyuan 组织
         private const val MS_REPO_18B = "Tencent-Hunyuan/Hy-MT2-1.8B-GGUF"
         private const val MS_REPO_7B = "Tencent-Hunyuan/Hy-MT2-7B-GGUF"
+        private const val MS_REPO_18B_125 = "Tencent-Hunyuan/Hy-MT2-1.8B-1.25Bit-GGUF"
 
         /** 候选下载地址：魔塔社区优先，其次 hf-mirror，最后 huggingface.co。 */
         private fun urls(msRepo: String, repo: String, fileName: String): List<String> = listOf(
@@ -43,14 +51,36 @@ class LlmModelStore(
             "https://huggingface.co/$repo/resolve/main/$fileName",
         )
 
+        /** 锁定 commit 的候选地址（Muum 同款，保证字节与校验值一致）。 */
+        private fun urlsPinned(
+            msRepo: String,
+            repo: String,
+            revision: String,
+            fileName: String,
+        ): List<String> = listOf(
+            "https://www.modelscope.cn/models/$msRepo/resolve/master/$fileName",
+            "https://hf-mirror.com/$repo/resolve/$revision/$fileName",
+            "https://huggingface.co/$repo/resolve/$revision/$fileName",
+        )
+
         val PRESETS: List<Preset> = listOf(
             Preset(
+                id = "hy-mt2-1.8b-1.25bit",
+                fileName = "Hy-MT2-1.8B-1.25Bit.gguf",
+                displayName = "Hy-MT2-1.8B 1.25-bit（Muum 同款默认）",
+                approxBytes = EXACT_BYTES_18B_125,
+                minValidBytes = EXACT_BYTES_18B_125,
+                urls = urlsPinned(MS_REPO_18B_125, REPO_18B_125, REVISION_18B_125, "Hy-MT2-1.8B-1.25Bit.gguf"),
+                sha256 = SHA256_18B_125,
+                exactBytes = EXACT_BYTES_18B_125,
+            ),
+            Preset(
                 id = "hy-mt2-1.8b",
-                fileName = DEFAULT_FILE_NAME,
+                fileName = "Hy-MT2-1.8B-Q4_K_M.gguf",
                 displayName = "Hy-MT2-1.8B Q4_K_M",
                 approxBytes = 1_130_000_000L,
                 minValidBytes = 1_000_000_000L,
-                urls = urls(MS_REPO_18B, REPO_18B, DEFAULT_FILE_NAME),
+                urls = urls(MS_REPO_18B, REPO_18B, "Hy-MT2-1.8B-Q4_K_M.gguf"),
             ),
             Preset(
                 id = "hy-mt2-7b",
@@ -71,6 +101,10 @@ class LlmModelStore(
         val approxBytes: Long,
         val minValidBytes: Long,
         val urls: List<String>,
+        /** 上游锁定 SHA-256；非空时下载/导入后强校验 */
+        val sha256: String = "",
+        /** 上游锁定的精确字节数；0 表示仅校验 minValidBytes */
+        val exactBytes: Long = 0L,
     )
 
     // 大文件下载：放宽读超时，避免弱网下被误判失败
@@ -112,6 +146,26 @@ class LlmModelStore(
                 temp.delete()
                 error("File is too small to be a valid GGUF model")
             }
+            // 导入的是默认预设时同样做强校验，避免手动选错文件
+            if (target.name == DEFAULT_FILE_NAME) {
+                val preset = PRESETS.first()
+                if (preset.sha256.isNotBlank()) {
+                    val digest = java.security.MessageDigest.getInstance("SHA-256")
+                    temp.inputStream().use { input ->
+                        val buffer = ByteArray(256 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            digest.update(buffer, 0, read)
+                        }
+                    }
+                    val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                    if (!actual.equals(preset.sha256, ignoreCase = true)) {
+                        temp.delete()
+                        error("SHA-256 mismatch: this file is not $DEFAULT_FILE_NAME")
+                    }
+                }
+            }
             if (target.exists()) target.delete()
             if (!temp.renameTo(target)) error("Cannot save model file")
             target
@@ -126,7 +180,9 @@ class LlmModelStore(
     suspend fun download(preset: Preset, onProgress: (Float) -> Unit): Result<File> =
         withContext(Dispatchers.IO) {
             val target = fileFor(preset)
-            if (target.isFile && target.length() >= preset.minValidBytes) {
+            if (target.isFile && target.length() >= preset.minValidBytes &&
+                verifySha256(target, preset)
+            ) {
                 onProgress(1f)
                 return@withContext Result.success(target)
             }
@@ -136,8 +192,16 @@ class LlmModelStore(
                 try {
                     currentCoroutineContext().ensureActive()
                     downloadWithResume(url, part, onProgress)
+                    if (preset.exactBytes > 0 && part.length() != preset.exactBytes) {
+                        throw IOException("Downloaded size ${part.length()} != ${preset.exactBytes}")
+                    }
                     if (part.length() < preset.minValidBytes) {
                         throw IOException("Downloaded file is incomplete (${part.length()} bytes)")
+                    }
+                    // Muum 同款强校验：字节与上游锁定值一致才发布，否则删除换源重下
+                    if (!verifySha256(part, preset)) {
+                        part.delete()
+                        throw IOException("SHA-256 mismatch for ${preset.fileName} from $url")
                     }
                     if (target.exists()) target.delete()
                     if (!part.renameTo(target)) {
@@ -155,6 +219,27 @@ class LlmModelStore(
             }
             Result.failure(lastError ?: IOException("Download failed"))
         }
+
+    /**
+     * SHA-256 校验：未声明哈希时直接通过。
+     * 对齐 Muum Player 的模型校验（每个模型文件都锁定哈希）。
+     */
+    private fun verifySha256(file: File, preset: Preset): Boolean {
+        val expected = preset.sha256
+        if (expected.isBlank()) return true
+        if (!file.isFile || file.length() == 0L) return false
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(256 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        return actual.equals(expected, ignoreCase = true)
+    }
 
     /** 单源断点续传下载到 .part 文件。 */
     private suspend fun downloadWithResume(

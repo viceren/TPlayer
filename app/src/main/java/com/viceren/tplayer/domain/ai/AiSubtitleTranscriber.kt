@@ -41,10 +41,12 @@ data class TranscribeResult(val bytes: ByteArray, val ext: String) {
 /** 单条字幕 cue */
 data class SubtitleCue(val startMs: Long, val endMs: Long, val text: String)
 
+
 /**
  * 本地离线语音转字幕引擎（sherpa-onnx + libavaudioext）。
  *
- * 移植自 NeoPlayer 的 AI Live Subtitles 子系统：分块提取音频 → 逐块识别 → 生成 SRT/ASS/VTT。
+ * 分块提取音频 → 逐块识别 → 生成 SRT/ASS/VTT；
+ * 后处理（文本归一化 / 幻觉过滤 / token 级切分）见 [SubtitlePostProcess]（移植自 Muum Player）。
  */
 class AiSubtitleTranscriber(
     private val context: Context,
@@ -62,7 +64,6 @@ class AiSubtitleTranscriber(
         private const val VAD_WINDOW = 512
         private const val VAD_ASSET = "silero_vad.onnx"
     }
-
     private val vadLock = Any()
     private var vad: Vad? = null
 
@@ -199,8 +200,8 @@ class AiSubtitleTranscriber(
         suspend fun recognizeWindow(samples: FloatArray, fromMs: Long, toMs: Long): List<SubtitleCue> {
             if (samples.isEmpty() || toMs <= fromMs) return emptyList()
             if (onlineConfig != null) {
-                val text = onlineAsr.transcribe(samples, onlineConfig).getOrNull().orEmpty()
-                return if (text.isBlank()) emptyList() else buildCuesForText(text, fromMs, toMs)
+                val text = SubtitlePostProcess.normalizeText(onlineAsr.transcribe(samples, onlineConfig).getOrNull().orEmpty())
+                return if (text.isEmpty()) emptyList() else SubtitlePostProcess.buildCuesForText(text, fromMs, toMs)
             }
             val rec = recognizer ?: return emptyList()
             val cues = mutableListOf<SubtitleCue>()
@@ -209,15 +210,13 @@ class AiSubtitleTranscriber(
                     currentCoroutineContext().ensureActive()
                     val segStartMs = fromMs + segment.first * 1000L / SAMPLE_RATE
                     val segEndMs = fromMs + segment.last * 1000L / SAMPLE_RATE
-                    val text = recognizeSamples(rec, samples.copyOfRange(segment.first, segment.last))
-                    if (text.isNotBlank()) {
-                        cues.addAll(buildCuesForText(text, segStartMs, segEndMs))
-                    }
+                    val result = recognizeSamples(rec, samples.copyOfRange(segment.first, segment.last))
+                    cues.addAll(SubtitlePostProcess.buildCues(result, segStartMs, segEndMs))
                 }
             } else {
-                // 整块识别：Whisper / 在线接口都自行处理长音频，避免逐句切断
-                val text = recognizeSamples(rec, samples)
-                if (text.isNotBlank()) cues.addAll(buildCuesForText(text, fromMs, toMs))
+                // 整块识别：Whisper 自行处理长音频，避免逐句切断
+                val result = recognizeSamples(rec, samples)
+                cues.addAll(SubtitlePostProcess.buildCues(result, fromMs, toMs))
             }
             return cues
         }
@@ -371,7 +370,9 @@ class AiSubtitleTranscriber(
                         language.ifBlank { "auto" },
                         "transcribe",
                         -1,
-                        false,
+                        // 启用 token 级时间戳：与 Muum 的 whisper.cpp 分段时间戳同效，
+                        // 让长句按标点边界修剪而不是整段均分
+                        true,
                         false,
                     ),
                     null, null, null, null, null, null, null, null, null, null, null, null, null, null,
@@ -457,20 +458,32 @@ class AiSubtitleTranscriber(
         }
     }
 
-    /** 识别一段语音并清理 SenseVoice 输出的 <|zh|><|NEUTRAL|> 等控制标签 */
-    private fun recognizeSamples(recognizer: OfflineRecognizer, samples: FloatArray): String {
-        if (samples.size < SAMPLE_RATE / 10) return ""
+    /**
+     * 识别一段语音，返回带 token 时间戳的富结果（Muum 的 NativeSegment 对应物）。
+     *
+     * 过滤控制标签（<|zh|><|NEUTRAL|> 等）与控制字符，保留标点用于切分。
+     */
+    private fun recognizeSamples(recognizer: OfflineRecognizer, samples: FloatArray): RecognitionResult {
+        if (samples.size < SAMPLE_RATE / 10) return RecognitionResult("")
         val stream = recognizer.createStream()
         return try {
             stream.acceptWaveform(samples, SAMPLE_RATE)
             recognizer.decode(stream)
-            val raw = recognizer.getResult(stream).text.orEmpty()
-            raw.replace(Regex("<\\|.*?\\|>"), "").trim()
+            val result = recognizer.getResult(stream)
+            RecognitionResult(
+                text = result.text.orEmpty(),
+                tokens = result.tokens?.filter { it.isNotEmpty() }?.toList().orEmpty(),
+                timestamps = result.timestamps?.toList().orEmpty(),
+                event = result.event.orEmpty(),
+            )
         } finally {
             stream.release()
         }
     }
 
+    
+    
+    
     /**
      * Silero VAD 语音活动分段（优先），失败时回退到能量 VAD。
      * 每 512 采样送入 VAD，取回已完成的语音段，前后各留 160ms 余量。
@@ -601,55 +614,8 @@ class AiSubtitleTranscriber(
         return segments
     }
 
-    /** 将一段识别文本按标点/长度拆成多条字幕，并按字符权重分配时间轴 */
-    private fun buildCuesForText(text: String, startMs: Long, endMs: Long): List<SubtitleCue> {
-        val parts = splitSubtitleText(text)
-        if (parts.isEmpty()) return emptyList()
-        val totalMs = (endMs - startMs).coerceAtLeast(parts.size * 900L)
-        val weights = parts.map { it.length.coerceAtLeast(1) }
-        val totalWeight = weights.sum().toFloat()
-        var cursor = startMs
-        return parts.mapIndexed { index, part ->
-            val duration = if (index == parts.lastIndex) {
-                (startMs + totalMs - cursor).coerceAtLeast(800L)
-            } else {
-                (totalMs * weights[index] / totalWeight).toLong().coerceAtLeast(800L)
-            }
-            val cueEnd = (cursor + duration).coerceAtMost(startMs + totalMs + 1_500L)
-            val cue = SubtitleCue(cursor, cueEnd, part)
-            cursor = cueEnd
-            cue
-        }
-    }
-
-    private fun splitSubtitleText(text: String): List<String> {
-        val normalized = text.replace(Regex("\\s+"), " ").trim()
-        if (normalized.isEmpty()) return emptyList()
-        // 先按句读切分（保留标点），再把过长句子按长度二次切开
-        val sentences = Regex("(?<=[。！？!?；;，,])").split(normalized)
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-        val result = mutableListOf<String>()
-        for (sentence in sentences) {
-            val maxChars = if (sentence.any { it.code > 0x2E80 }) 20 else 42
-            if (sentence.length <= maxChars) {
-                result.add(sentence)
-            } else {
-                // 优先在空格处切，避免英文单词被截断；中文直接按字数切
-                var remaining = sentence
-                while (remaining.length > maxChars) {
-                    var cut = maxChars
-                    val space = remaining.lastIndexOf(' ', maxChars)
-                    if (space > maxChars / 2) cut = space
-                    result.add(remaining.substring(0, cut).trim())
-                    remaining = remaining.substring(cut).trim()
-                }
-                if (remaining.isNotEmpty()) result.add(remaining)
-            }
-        }
-        return result
-    }
-
+    
+    
     private fun queryDuration(uri: Uri): Long {
         val extractor = MediaExtractor()
         return try {

@@ -37,12 +37,13 @@ class LlmTranslator(
     sourceLang: String,
     targetLang: String,
     context: List<String>,
+    after: List<String>,
   ): List<String> = withContext(Dispatchers.IO) {
     if (texts.isEmpty()) return@withContext emptyList()
     mutex.withLock {
       if (!ensureLoaded()) return@withLock texts
       runCatching {
-        translateInternal(texts, sourceLang, targetLang, context)
+        translateInternal(texts, sourceLang, targetLang, context, after)
       }.getOrElse {
         Log.w("LlmTranslator", "translate failed: ${it.message}")
         texts
@@ -55,6 +56,7 @@ class LlmTranslator(
     sourceLang: String,
     targetLang: String,
     context: List<String>,
+    after: List<String> = emptyList(),
   ): List<String> {
     val contextLines = context
       .filter { it.isNotBlank() }
@@ -69,12 +71,20 @@ class LlmTranslator(
       append("Preserve the exact number of lines and their order. ")
       append("Output only the translated lines, one per line, without numbering or quotes.")
     }
-    val contextBlock = if (contextLines.isEmpty()) {
-      ""
-    } else {
-      "Previous dialogue for context (do not translate it):\n" +
-        contextLines.joinToString("\n") { "- $it" }
-    }
+    val window = preferences.llmContextLines.get().coerceIn(0, 10)
+    val afterLines = after
+      .filter { it.isNotBlank() }
+      .take(window)
+    val contextBlock = buildString {
+      if (contextLines.isNotEmpty()) {
+        append("Previous dialogue for context (do not translate it):").append("\n")
+        contextLines.forEach { append("- ").append(it).append("\n") }
+      }
+      if (afterLines.isNotEmpty()) {
+        append("Following dialogue for context (do not translate it):").append("\n")
+        afterLines.forEach { append("- ").append(it).append("\n") }
+      }
+    }.trimEnd()
     val user = buildString {
       if (contextBlock.isNotEmpty()) {
         append(contextBlock).append("\n\n")
