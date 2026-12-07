@@ -109,20 +109,51 @@
 | #15 | 搜索防抖 | FileSystemBrowserScreen / FolderListScreen 搜索统一 250ms 防抖 + IO 线程执行 + 直接在 LaunchedEffect 内执行（键变化即取消旧扫描）+ 只接受与当前 query 一致的结果；顺手清理了 FileSystemBrowserScreen 里重复导入的 `kotlinx.coroutines.delay` | ✅ 构建验证 |
 | #28 | PlaylistDetail O(n²) | 两处 `allVideos.find{path}` 改 `associateBy { it.path }` 索引 | ✅ 构建验证 |
 
-### 里程碑（待排期）
+### 里程碑（待排期）—— 剩余项全量清单
 
-| 报告项 | 内容 | 方案要点 |
-|---|---|---|
-| #30 完整 | `-dontobfuscate` + 宽 keep | 移除 `-dontobfuscate`，JNI 触面用 `-keepnames` 精确化；BouncyCastle/SMBJ 逐条 `-whyareyoukeeping` 收窄；需完整回归（sherpa/JNI/序列化，真机） |
-| #33 完整 | SelectionManager 机制 | 改 `SelectionHandle` 接口 + 屏幕级 onDispose 两级清理 |
-| #34/#35/#4-C | 连接池与双 MediaSession | SMB 会话池（LFU+空闲超时）、FTP `setRestartOffset` 复用；MediaSession 统一由 Service 唯一持有 |
-| #32 后续 | repository 测试 | MockWebServer / 内存 SMB 假服务；`connectedStandardDebugAndroidTest` 接入设备轮 |
-| #37 | 依赖治理 | JitPack 依赖启用 `verification-metadata.xml`；`androidx.preference` 迁移评估；material3 alpha 收敛到 BOM |
-| #38 | 巨型文件 | PlayerActivity(3653 行) 按域拆：intent 解析 / 生命周期清理 / 控制装配 / 播放状态持久化 |
-| #40 | 原生库按需分发 | sherpa/GGUF/onnxruntime 迁 Play Asset Delivery 或首用下载；subfont.ttf 14MB 评估必要性 |
-| #41 | 启动性能 | `:macrobenchmark` + Baseline Profile；`App.onCreate` 的全盘扫描改 MediaStore 观察者 + WorkManager |
-| #42/#43 | SAF 迁移 / lint 基线清零 | SAF 目录浏览替代 `MANAGE_EXTERNAL_STORAGE`；437 条基线重建（`updateLintBaseline`）后按类型批量清理 |
-| #19 | N+1 查询 | DAO 加 `IN (:titles)` 批量查询 + `RecentlyPlayedEntity` 索引（随 schema 10 迁移） |
+#### A. 高优先级（正确性/体验影响大、成本可控）
+
+| 报告项 | 内容 | 位置 | 要点 | 工作量 |
+|---|---|---|---|---|
+| #17 | 卡片级偏好订阅泛滥（滚动性能） | `Preference.kt:42`、`VideoCard/FolderCard` | 每个可见 item 自建 `callbackFlow` 注册 6–8 个 SP 监听器（20 item = 160+），滚动时反复注册/注销，任何偏好变更全屏重组。改：偏好模块 `stateIn(appScope)` 单例，屏幕级收集后以普通参数下传 | 1–2 天 |
+| #19 | N+1 查询 + Room 索引 | `FolderListViewModel/VideoListViewModel`、`RecentlyPlayedEntity` | 500 视频文件夹 = 500 次单条 Room 往返；`filePath`/`timestamp` 查询全表扫。DAO 加 `IN (:titles)` 批查 + 索引（随 schema 10 迁移，带 MigrationTestHelper 用例） | 1–2 天 |
+| #21 | PlayerControls 根层高频流重组 | `PlayerControls.kt:191`、`GestureHandler.kt:89` | 根组合直接收集 `time-pos` 等（每秒 ~24 次重组整段控件树）。`precisePosition` 下沉到 `SeekbarWithTimers`，手势位置改 `pointerInput` 内直读 | 1.5 天 |
+| #24 | ON_RESUME “硬刷新” | `FileSystemBrowserViewModel.kt:171` | 每次从播放器返回：清全部缓存 + 全盘媒体扫描 + 固定 1500ms 延迟 → 列表空白闪烁。区分软恢复与下拉刷新 | 0.5 天 |
+| #2 完整 | 凭据入库加密 | `NetworkConnection`（Room 明文） | 导出已在迭代 1 修复，DB 内口令仍明文。EncryptedSharedPreferences/KeyStore 包装后入库 + 一次数据兼容迁移（与 #19 的 schema 10 合并做） | 1–2 天 |
+| #12 数据层 | WebDavClient Sardine 生命周期失管 | `WebDavClient.kt:47` | 每条流新建 `OkHttpSardine`（独立连接池/线程池），`disconnect()` 不关闭。改用项目统一 `HttpClients` + Basic 拦截器 | 0.5 天 |
+| 数据层小项合集 | 仓库层健壮性 | `PlaylistRepository`、`RecentlyPlayedRepositoryImpl`、`NetworkRepository` | 播放列表写入非事务（观察者闪烁、并发 position 重复）；读-改写竞态包 `withTransaction`；两处 `mutableMapOf` 改 `ConcurrentHashMap`；仓库层 Flow 统一 `distinctUntilChanged()` | 合计 1 天 |
+
+#### B. 中优先级（网络/播放体验，多需真机）
+
+| 报告项 | 内容 | 要点 | 工作量 |
+|---|---|---|---|
+| #34/#35/#4-C | SMB/FTP 连接池 + 双 MediaSession | SMB 会话池（LFU+空闲超时）、FTP `setRestartOffset` 复用（seek 卡顿主因）；MediaSession 统一由 Service 唯一持有（锁屏状态曾不同源） | 连接池 2 天 + Session 1 天，均需真机 |
+| #26 | 切歌全量元数据抽取 | `PlayerViewModel.kt:2002`：每次切歌对全播放列表逐项 `MediaMetadataRetriever` 开文件。改懒加载（可见项触发）+ `evictAll` 增量淘汰 | 1 天 |
+| #27 | setupMPV 主线程 IO | `PlayerActivity.kt:916`：onCreate 同步 copyAssets + SAF 字体遍历（大字体目录 ANR 风险）。移 IO + 版本号增量同步，完成后再 `initialize()` | 1 天 |
+| #33 完整 | SelectionManager 机制 | 当前只清引用；改 `SelectionHandle` 接口 + 屏幕级 onDispose 两级清理 | 1 天 |
+| #44 根因 | FILE_LOADED 事件为何丢失 | 兜底已上线，但根因未定位（疑似 observer 注册与 mpv 就绪竞态）。修根因后可移除轮询兜底 | 0.5 天 + 真机 |
+| #9 收尾 | manifest 收敛 | 删 `file://`、`tcp/udp` scheme 导出；`MediaInfoActivity` 的 `application/*` 改具体 mime（防任意 App 拿它当文件探针）。需回归分享/打开链路 | 0.5–1 天 |
+| #12 构建 | native 符号链 | mapping.txt 已上传；自研 `libtplayer_llm.so`/sherpa JNI 的 `.so.dbg` 分离上传（release `debugSymbolLevel=none` 不生成，需调整策略） | 0.5 天 |
+| #14 构建 | viewBinding 清理 | 仅为 `player_layout.xml` 一个布局而开（含 View 版 constraintlayout 依赖链）。改纯 Compose 后移除 | 0.5 天 + 回归 |
+| #8 收尾 | cleartext 收敛 | 全局 HTTP + 信任用户 CA 收敛为 domain-config；**需产品决策**（NAS 明文兼容），方案已写在 `network_security_config.xml` 注释 | 待决策 |
+
+#### C. 质量/构建（多需回归）
+
+| 报告项 | 内容 | 要点 | 工作量 |
+|---|---|---|---|
+| #30 完整 | R8 规则收窄 | 移除 `-dontobfuscate`；JNI 触面 `-keepnames` 精确化；BouncyCastle/SMBJ 逐条 `-whyareyoukeeping`。**需真机回归**：sherpa-onnx、llama.cpp、kotlinx.serialization 全路径 | 1–2 天 |
+| #32 后续 | repository 层测试 | MockWebServer 覆盖 OkHttp 仓库；内存 SMB 假服务覆盖 SmbClient；`connectedStandardDebugAndroidTest` 接入设备轮 | 2 天 |
+| #37 | 依赖治理 | JitPack 依赖启用 `verification-metadata.xml`；`androidx.preference` 已归档（评估迁移自有 `PreferenceStore`）；material3 `1.5.0-alpha15` 收敛到 BOM | 1–2 天 |
+| #43 | lint 基线清零 | 437 条存量（实测已有 63–74 条“已不在项目中找到”= 基线 stale）。先 `updateLintBaseline` 重建，再按 `ObsoleteSdkInt`(~200)/`UnusedResources`(~200)/`DefaultLocale` 批量清理 | 分批 |
+
+#### D. 里程碑级（大型，独立规划）
+
+| 报告项 | 内容 | 要点 | 工作量 |
+|---|---|---|---|
+| #38 | 巨型文件拆分 | PlayerActivity(3653 行) 按域拆：intent 解析 / 生命周期清理 / 控制装配 / 播放状态持久化；`PlayerViewModel`(1944 行)；`VideoCard` grid/list 双份重复实现抽公共子组件 | 持续 |
+| #40 | 原生库按需分发 | onnxruntime 21.7MB + sherpa 9.7MB + llama/ggml 4.5MB 全量进包（APK ≥92MB）；迁 Play Asset Delivery 或首用下载；`subfont.ttf` 14MB 评估必要性 | 大 |
+| #41 | 启动性能 | `:macrobenchmark` + Baseline Profile（AGP 9 已有 art-profile 任务，接入 `profileinstaller` 采集）；`App.onCreate` 全盘扫描改 MediaStore 观察者 + WorkManager | 大/中 |
+| #42 | SAF 迁移 | 目录浏览从 `MANAGE_EXTERNAL_STORAGE` 迁 SAF（Play 政策风险；DocumentFile/FSAF 依赖已就位） | 中 |
 
 ---
 
