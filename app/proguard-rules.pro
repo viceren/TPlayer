@@ -39,7 +39,7 @@
 
 # kotlinx.serialization：保留生成的 $$serializer 与 Companion.serializer()，
 # 避免 R8 裁剪后 reified decodeFromString/encodeToString 在 release 包运行时失败。
--keepattributes *Annotation*, InnerClasses
+# （注解/嵌套类属性保留见下方「属性保留」统一声明处）
 -dontnote kotlinx.serialization.AnnotationsKt
 -keepclassmembers class kotlinx.serialization.json.** {
     *** Companion;
@@ -92,6 +92,11 @@
 -keep class com.hierynomus.asn1.** { *; }
 
 # Keep all classes that use reflection or are loaded dynamically
+# ===== 属性保留 =====
+# 以下四行是全项目唯一权威声明点（原先在文件内重复声明过三次）：
+# - Signature：kotlinx.serialization 等泛型反射需要
+# - *Annotation*：Compose Compiler / kotlinx.serialization 生成的注解
+# - InnerClasses / EnclosingMethod：serializer 等嵌套类结构
 -keepattributes Signature
 -keepattributes *Annotation*
 -keepattributes InnerClasses

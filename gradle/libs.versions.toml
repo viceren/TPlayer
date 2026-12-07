@@ -53,6 +53,11 @@ compose-prefs = { module = "me.zhanghai.compose.preference:preference", version 
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
+# Room 迁移测试（androidTest）：MigrationTestHelper 从 app/schemas 读导出的 schema
+room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
+
+androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version = "1.2.1" }
+androidx-test-runner = { group = "androidx.test", name = "runner", version = "1.6.2" }
 
 
 kotlinx-immutable-collections = { module = "org.jetbrains.kotlinx:kotlinx-collections-immutable", version = "0.4.0" }

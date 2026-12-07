@@ -86,20 +86,31 @@
 
 ---
 
-## 迭代 2/3 与里程碑（本轮不动，仅定方向）
+## 迭代 2/3 与里程碑
+
+### 迭代 2 —— 已实施（2026-12-07，随 ac0fd36 之后的第二次提交）
+
+| 报告项 | 内容 | 本轮落地 | 状态 |
+|---|---|---|---|
+| #31 | CI 门禁 | 新建 `.github/actions/sign-apk` composite action（4 个工作流签名样板收敛为一次调用，含 keystore 清理）；5 个工作流全部补 `lintVitalStandardRelease`；`setup-java` 之外加 `gradle/actions/setup-gradle@v4`（持久化 build/configuration cache）；release.yml 上传 R8 `mapping.txt`；preview.yml 换用独立的 `PREVIEW_SIGNING_*` secrets | ✅ |
+| #32 | 测试 | 修复 `NetworkProtocolConverter` 未知协议读取即崩（回退 SMB）+ 4 个 JVM 单测；新增 `androidTest` Room 迁移测试（v5→v9 全链路 + DAO 读写断言），`room-testing` 依赖与 androidTest schemas 资源目录配置完成 | ✅（迁移测试已编译打包，**运行时需设备**：`./gradlew connectedStandardDebugAndroidTest`） |
+| #30 | R8 | 保守落地：合并三处重复的 `-keepattributes` 为单一权威声明块；`-dontobfuscate` 与 BouncyCastle/SMBJ 宽 keep **保持不动**（需真机 JNI/序列化回归，列入迭代 3） | ◐ 部分 |
+| #33 | SelectionManager 静态字段 | 最小安全化：`FileSystemBrowserScreen` 的 `DisposableEffect.onDispose` 里 `updateSelectionState(false, false, null)`，离开浏览器即释放持有 Activity Context 的引用 | ◐ 部分（完整改造待下轮） |
+| 备注 | release 单测 | 本项目 AGP 9 **不生成** `testStandardReleaseUnitTest` 任务（实测任务列表确认），CI 以 `lintVitalStandardRelease` 覆盖 R8/资源裁剪路径 + debug 单测全量，workflow 注释已说明 | 结论记录 |
+
+### 迭代 3 / 里程碑（待排期）
 
 | 报告项 | 内容 | 方案要点 |
 |---|---|---|
-| #30 | `-dontobfuscate` + 宽 keep | 移除 `-dontobfuscate`，JNI 触面用 `-keepnames` 精确化；BouncyCastle/SMBJ 逐条 `-whyareyoukeeping` 收窄；需完整回归（sherpa/JNI/序列化） |
-| #31 | CI 门禁 | 抽 composite action 统一签名；预览构建换独立 keystore；补 `lintVitalStandardRelease` + `testStandardReleaseUnitTest`；缓存 configuration/build cache；上传 mapping 与 `.so.dbg` |
-| #32 | 测试 | 首批：Room `MigrationTestHelper`（v5→v9）+ DAO 断言 + repository 层 MockWebServer |
-| #33 | SelectionManager 静态字段 | 随 D1 的 snapshot 化先消除轮询，持有问题改 `SelectionHandle` 接口 + onDispose 清理 |
+| #30 完整 | `-dontobfuscate` + 宽 keep | 移除 `-dontobfuscate`，JNI 触面用 `-keepnames` 精确化；BouncyCastle/SMBJ 逐条 `-whyareyoukeeping` 收窄；需完整回归（sherpa/JNI/序列化，真机） |
+| #33 完整 | SelectionManager 机制 | 改 `SelectionHandle` 接口 + 屏幕级 onDispose 两级清理 |
 | #34/#35/#4-C | 连接池与双 MediaSession | SMB 会话池（LFU+空闲超时）、FTP `setRestartOffset` 复用；MediaSession 统一由 Service 唯一持有 |
+| #32 后续 | repository 测试 | MockWebServer / 内存 SMB 假服务；`connectedStandardDebugAndroidTest` 接入设备轮 |
 | #37 | 依赖治理 | JitPack 依赖启用 `verification-metadata.xml`；`androidx.preference` 迁移评估；material3 alpha 收敛到 BOM |
 | #38 | 巨型文件 | PlayerActivity(3653 行) 按域拆：intent 解析 / 生命周期清理 / 控制装配 / 播放状态持久化 |
 | #40 | 原生库按需分发 | sherpa/GGUF/onnxruntime 迁 Play Asset Delivery 或首用下载；subfont.ttf 14MB 评估必要性 |
 | #41 | 启动性能 | `:macrobenchmark` + Baseline Profile；`App.onCreate` 的全盘扫描改 MediaStore 观察者 + WorkManager |
-| #42/#43 | SAF 迁移 / lint 基线清零 | SAF 目录浏览替代 `MANAGE_EXTERNAL_STORAGE`；437 条基线按类型批量清理 |
+| #42/#43 | SAF 迁移 / lint 基线清零 | SAF 目录浏览替代 `MANAGE_EXTERNAL_STORAGE`；437 条基线重建（`updateLintBaseline`）后按类型批量清理 |
 | #19 | N+1 查询 | DAO 加 `IN (:titles)` 批量查询 + `RecentlyPlayedEntity` 索引（随 schema 10 迁移） |
 | #15 | 搜索防抖 | `snapshotFlow{}.debounce(250).flatMapLatest` 移入 ViewModel |
 

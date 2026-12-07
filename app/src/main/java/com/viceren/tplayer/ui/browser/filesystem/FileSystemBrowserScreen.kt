@@ -311,6 +311,14 @@ fun FileSystemBrowserScreen(path: String? = null) {
           val mainScreenObj = com.viceren.tplayer.ui.browser.MainScreen
           // Restore bottom navigation when leaving the screen
           mainScreenObj.updateBottomBarVisibility(true)
+          // 清空共享选择状态：MainScreen 是进程级 object，其 snapshot 状态持有的
+          // SelectionManager 内含 Activity Context；离开浏览器时不置空会让整个
+          // Activity 被静态单例钉住无法 GC（#33）
+          mainScreenObj.updateSelectionState(
+            isInSelectionMode = false,
+            isOnlyVideosSelected = false,
+            selectionManager = null,
+          )
         } catch (e: Exception) {
           Log.e("FileSystemBrowserScreen", "Failed to restore MainScreen bottom bar visibility", e)
         }

@@ -111,6 +111,16 @@ android {
     }
   }
 
+  // Room 迁移测试（#32）：MigrationTestHelper 从 androidTest assets 的
+  // schemas/<数据库类名>/<version>.json 读取导出的 schema，与 Room 插件的
+  // $projectDir/schemas 输出目录保持一致
+  sourceSets {
+    named("androidTest") {
+      // AGP 9：srcDir/setSrcDirs 已废弃，改用 directories 可变集合（元素为路径字符串）
+      assets.directories.add(File(projectDir, "schemas").absolutePath)
+    }
+  }
+
   @Suppress("UnstableApiUsage")
   androidResources {
     generateLocaleConfig = true
@@ -217,6 +227,11 @@ dependencies {
   implementation(libs.reorderable)
 
   testImplementation("junit:junit:4.13.2")
+
+  // Room 迁移测试（#32）：MigrationTestHelper + AndroidJUnit4
+  androidTestImplementation("androidx.room:room-testing:2.8.4")
+  androidTestImplementation("androidx.test.ext:junit:1.2.1")
+  androidTestImplementation("androidx.test:runner:1.6.2")
 }
 
 /* ---------------- Git helpers ---------------- */

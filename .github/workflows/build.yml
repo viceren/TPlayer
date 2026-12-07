@@ -3,6 +3,9 @@ name: CI/CD Build
 on:
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -10,6 +13,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repo
@@ -22,9 +26,14 @@ jobs:
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
-          distribution: 'adopt'
+          distribution: 'temurin'
           java-version: 17
           cache: 'gradle'
+
+      # 缓存 Gradle build cache 与 configuration cache（#31：PR 时长大头是
+      # KSP/R8 全量重跑，actions/setup-java 的 cache 只覆盖依赖缓存）
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
@@ -32,8 +41,11 @@ jobs:
       - name: Run local unit tests
         run: ./gradlew testStandardDebugUnitTest
 
-      - name: Run Android lint
-        run: ./gradlew lintStandardDebug
+      # release 路径以 lintVitalStandardRelease 覆盖：R8 fullMode / 资源裁剪只作用于
+      # release。注意：本项目 AGP 9 未生成 testStandardReleaseUnitTest 任务，
+      # release 变体单测不可用，故以 lintVitalRelease 兜底 + debug 单测全量。
+      - name: Run Android lint (debug + release vital)
+        run: ./gradlew lintStandardDebug lintVitalStandardRelease
 
       - name: Build with Gradle
         run: ./gradlew assembleStandardRelease
@@ -43,4 +55,4 @@ jobs:
         with:
           name: app-standard-arm64-v8a-release-unsigned-${{ env.SHORT_SHA }}
           path: app/build/outputs/apk/standard/release/app-standard-arm64-v8a-release-unsigned.apk
-          if-no-files-found: warn
+          if-no-files-found: error

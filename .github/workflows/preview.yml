@@ -25,9 +25,15 @@ jobs:
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
-          distribution: 'adopt'
+          distribution: 'temurin'
           java-version: 17
           cache: 'gradle'
+
+      # 预览构建改用独立的 PREVIEW_SIGNING_* 密钥（#31）：
+      # 预览产物会公开发布到 GitHub Pages，与生产发布密钥混用会把上架签名
+      # 暴露在不必要的面。未配置预览密钥时构建在签名步骤失败并给出明确提示。
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
@@ -36,37 +42,15 @@ jobs:
         run: ./gradlew assembleStandardPreview
 
       - name: Sign APKs
-        run: |
-          set -e
-          PREVIEW_DIR="app/build/outputs/apk/standard/preview"
-          
-          echo "${{ secrets.SIGNING_KEYSTORE }}" | base64 -d > release.keystore
-          
-          APK_COUNT=$(find "$PREVIEW_DIR" -name "app-standard-*-preview-unsigned.apk" -type f | wc -l)
-          if [ "$APK_COUNT" -eq 0 ]; then
-            echo "No unsigned preview APK files found"
-            ls -lah "$PREVIEW_DIR"
-            rm release.keystore
-            exit 1
-          fi
-          
-          find "$PREVIEW_DIR" -name "app-standard-*-preview-unsigned.apk" -type f | while read -r apk; do
-            signed_apk="${apk/-unsigned/}"
-          
-            $ANDROID_HOME/build-tools/37.0.0/apksigner sign \
-              --ks release.keystore \
-              --ks-key-alias "${{ secrets.SIGNING_KEY_ALIAS }}" \
-              --ks-pass "pass:${{ secrets.SIGNING_STORE_PASSWORD }}" \
-              --key-pass "pass:${{ secrets.KEY_PASSWORD }}" \
-              --out "$signed_apk" \
-              "$apk"
-          
-            $ANDROID_HOME/build-tools/37.0.0/apksigner verify "$signed_apk"
-            rm "$apk"
-          done
-          
-          rm release.keystore
-          ls -lh "$PREVIEW_DIR"/app-standard-*-preview.apk
+        uses: ./.github/actions/sign-apk
+        with:
+          apk-dir: app/build/outputs/apk/standard/preview
+          apk-pattern: app-standard-*-preview-unsigned.apk
+          keystore-b64: ${{ secrets.PREVIEW_SIGNING_KEYSTORE }}
+          key-alias: ${{ secrets.PREVIEW_SIGNING_KEY_ALIAS }}
+          store-pass: ${{ secrets.PREVIEW_SIGNING_STORE_PASSWORD }}
+          key-pass: ${{ secrets.PREVIEW_SIGNING_KEY_PASSWORD }}
+          min-sdk-version: "35"
 
       - name: Copy build artifacts
         id: set_commit

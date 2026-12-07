@@ -1,0 +1,82 @@
+name: Sign APKs
+description: >-
+  统一的 APK 签名步骤：解码 base64 keystore，对目录内所有 *-unsigned.apk 执行
+  apksigner 签名与校验，删除未签名产物，最后清理 keystore 文件。
+  替代各工作流中重复的签名样板（#31）。
+
+inputs:
+  apk-dir:
+    description: 包含 *-unsigned.apk 的目录
+    required: true
+  apk-pattern:
+    description: find(1) 匹配未签名 APK 的文件名模式
+    required: false
+    default: app-standard-*-unsigned.apk
+  keystore-b64:
+    description: base64 编码的 keystore（workflow 侧从 secrets 传入）
+    required: true
+  key-alias:
+    description: keystore 内的 key alias
+    required: true
+  store-pass:
+    description: keystore 密码
+    required: true
+  key-pass:
+    description: key 密码
+    required: true
+  min-sdk-version:
+    description: apksigner --min-sdk-version
+    required: false
+    default: "35"
+
+runs:
+  using: composite
+  steps:
+    - name: Decode keystore
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ -z "${{ inputs.keystore-b64 }}" ]; then
+          echo "::error::keystore-b64 为空：请在调用方传入对应的 SIGNING_* / PREVIEW_SIGNING_* secret"
+          exit 1
+        fi
+        printf '%s' "${{ inputs.keystore-b64 }}" | base64 -d > "${{ runner.temp }}/sign.keystore"
+        test -s "${{ runner.temp }}/sign.keystore"
+
+    - name: Sign and verify APKs
+      shell: bash
+      env:
+        APK_DIR: ${{ inputs.apk-dir }}
+        APK_PATTERN: ${{ inputs.apk-pattern }}
+        KEYSTORE: ${{ runner.temp }}/sign.keystore
+        KEY_ALIAS: ${{ inputs.key-alias }}
+        STORE_PASS: ${{ inputs.store-pass }}
+        KEY_PASS: ${{ inputs.key-pass }}
+        MIN_SDK: ${{ inputs.min-sdk-version }}
+      run: |
+        set -euo pipefail
+        BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+        count=0
+        while IFS= read -r apk; do
+          signed="${apk/-unsigned/}"
+          "$BT/apksigner" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$STORE_PASS" \
+            --key-pass "pass:$KEY_PASS" \
+            --min-sdk-version "$MIN_SDK" \
+            --out "$signed" "$apk"
+          "$BT/apksigner" verify "$signed"
+          rm "$apk"
+          count=$((count + 1))
+          echo "signed: $signed"
+        done < <(find "$APK_DIR" -name "$APK_PATTERN" -type f)
+        if [ "$count" -eq 0 ]; then
+          echo "::error::在 $APK_DIR 未找到匹配 $APK_PATTERN 的未签名 APK"
+          exit 1
+        fi
+
+    - name: Cleanup keystore
+      if: ${{ always() }}
+      shell: bash
+      run: rm -f "${{ runner.temp }}/sign.keystore"

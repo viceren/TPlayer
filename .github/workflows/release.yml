@@ -23,11 +23,22 @@ jobs:
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
-          distribution: 'adopt'
+          distribution: 'temurin'
           java-version: 17
+          cache: 'gradle'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
+
+      # release 路径以 lintVitalStandardRelease 覆盖（AGP 9 未生成 release 单测任务）
+      - name: Run local unit tests
+        run: ./gradlew testStandardDebugUnitTest --stacktrace
+
+      - name: Run Android lint (debug + release vital)
+        run: ./gradlew lintStandardDebug lintVitalStandardRelease --stacktrace
 
       - name: Build standard release with Gradle
         run: ./gradlew assembleStandardRelease --stacktrace
@@ -49,40 +60,24 @@ jobs:
           echo "Standard release APKs:"
           ls -lah "$STANDARD_RELEASE_DIR"
 
+      # R8 mapping：release 崩溃栈反混淆的必需品（#31/#15）
+      - name: Upload R8 mapping
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-mapping-${{ env.VERSION_TAG }}
+          path: app/build/outputs/mapping/standardRelease/mapping.txt
+          if-no-files-found: warn
+
       - name: Sign APKs
-        run: |
-          set -e
-          STANDARD_RELEASE_DIR="app/build/outputs/apk/standard/release"
-          
-          echo "${{ secrets.SIGNING_KEYSTORE }}" | base64 -d > release.keystore
-          
-          # Sign standard APKs
-          APK_COUNT=$(find "$STANDARD_RELEASE_DIR" -name "app-standard-*-release-unsigned.apk" -type f | wc -l)
-          if [ "$APK_COUNT" -eq 0 ]; then
-            echo "No unsigned standard APK files found"
-            ls -lah "$STANDARD_RELEASE_DIR"
-            rm release.keystore
-            exit 1
-          fi
-          
-          find "$STANDARD_RELEASE_DIR" -name "app-standard-*-release-unsigned.apk" -type f | while read -r apk; do
-            signed_apk="${apk/-unsigned/}"
-          
-            $ANDROID_HOME/build-tools/37.0.0/apksigner sign \
-              --ks release.keystore \
-              --ks-key-alias "${{ secrets.SIGNING_KEY_ALIAS }}" \
-              --ks-pass "pass:${{ secrets.SIGNING_STORE_PASSWORD }}" \
-              --key-pass "pass:${{ secrets.KEY_PASSWORD }}" \
-              --out "$signed_apk" \
-              "$apk"
-          
-            $ANDROID_HOME/build-tools/37.0.0/apksigner verify "$signed_apk"
-            rm "$apk"
-          done
-          
-          rm release.keystore
-          echo "Standard APKs:"
-          ls -lh "$STANDARD_RELEASE_DIR"/app-standard-*-release.apk
+        uses: ./.github/actions/sign-apk
+        with:
+          apk-dir: app/build/outputs/apk/standard/release
+          apk-pattern: app-standard-*-release-unsigned.apk
+          keystore-b64: ${{ secrets.SIGNING_KEYSTORE }}
+          key-alias: ${{ secrets.SIGNING_KEY_ALIAS }}
+          store-pass: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          key-pass: ${{ secrets.KEY_PASSWORD }}
+          min-sdk-version: "35"
 
       - name: Copy build artifacts
         run: |
