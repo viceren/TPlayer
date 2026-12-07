@@ -665,7 +665,10 @@ fun VideoCard(
   }
 }
 
-private fun formatDate(timestampSeconds: Long): String {
-  val sdf = java.text.SimpleDateFormat("MMM dd, yyyy", java.util.Locale.getDefault())
-  return sdf.format(java.util.Date(timestampSeconds * 1000))
-}
+// 复用SimpleDateFormat：原实现每个 item 每次组合都新建（内部解析模式串，较重）。
+// 组合只在主线程发生，模块级实例线程安全。
+private val dateFormat: java.text.SimpleDateFormat =
+  java.text.SimpleDateFormat("MMM dd, yyyy", java.util.Locale.getDefault())
+
+private fun formatDate(timestampSeconds: Long): String =
+  dateFormat.format(java.util.Date(timestampSeconds * 1000))

@@ -64,6 +64,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -662,14 +663,22 @@ private fun VideoListContent(
           initialFirstVisibleItemScrollOffset = rememberedGridOffset.intValue
       )
       
-      LaunchedEffect(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) {
-          rememberedListIndex.intValue = listState.firstVisibleItemIndex
-          rememberedListOffset.intValue = listState.firstVisibleItemScrollOffset
+      // snapshotFlow：滚动偏移量作为 LaunchedEffect key 会导致每滚动一帧
+      // 取消并重启协程；snapshotFlow 只在值变化时发射，无重启开销。
+      LaunchedEffect(listState) {
+          snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+              .collect { (index, offset) ->
+                  rememberedListIndex.intValue = index
+                  rememberedListOffset.intValue = offset
+              }
       }
-      
-      LaunchedEffect(gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset) {
-          rememberedGridIndex.intValue = gridState.firstVisibleItemIndex
-          rememberedGridOffset.intValue = gridState.firstVisibleItemScrollOffset
+
+      LaunchedEffect(gridState) {
+          snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
+              .collect { (index, offset) ->
+                  rememberedGridIndex.intValue = index
+                  rememberedGridOffset.intValue = offset
+              }
       }
 
       FabScrollHelper.trackScrollForFabVisibility(

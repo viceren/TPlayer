@@ -306,6 +306,10 @@ class WyzieSearchRepository(
         }
     }
 
+    /** 掩码 URL 中的 API Key（&key=...），避免凭据进入 logcat 与异常文案 */
+    private fun redactApiKey(url: String): String =
+        url.replace(Regex("([?&]key=)[^&]*"), "$1***")
+
     private fun fetchSubtitles(
         id: String,
         season: Int? = null,
@@ -354,7 +358,10 @@ class WyzieSearchRepository(
                 if (response.code == 400 && responseBodyString.contains("season and episode", ignoreCase = true)) {
                     throw IOException("Please select both a Season and an Episode.")
                 }
-                val errorMsg = "Search failed: HTTP ${response.code} for URL: $url | Body: $responseBodyString"
+                // URL 含 &key=<API Key>，不能原样写入 logcat / 抛到 UI（SettingsManager
+                // 的 SENSITIVE_KEYS 同样把 wyzie_api_key 排除出导出，此处保持一致）
+                val safeUrl = redactApiKey(url)
+                val errorMsg = "Search failed: HTTP ${response.code} for URL: $safeUrl | Body: $responseBodyString"
                 Log.e("WyzieSearchRepository", errorMsg)
                 throw IOException(errorMsg)
             }
@@ -369,7 +376,10 @@ class WyzieSearchRepository(
 
     suspend fun download(subtitle: WyzieSubtitle, mediaTitle: String): Result<Uri> = withContext(Dispatchers.IO) {
         try {
+            // Response 必须关闭：失败/异常路径下未关闭的 body 会占住连接池连接，
+            // 弱网反复重试时可能耗尽 OkHttp 连接（同文件其他调用均已 .use {}）。
             val response = client.newCall(Request.Builder().url(subtitle.url).build()).execute()
+            try {
             if (!response.isSuccessful) return@withContext Result.failure(Exception("Download failed: ${response.code}"))
 
             val bytes = response.body?.bytes() ?: return@withContext Result.failure(Exception("Empty body"))
@@ -403,6 +413,9 @@ class WyzieSearchRepository(
             val file = File(movieDir, subFileName)
             FileOutputStream(file).use { it.write(bytes) }
             Result.success(Uri.fromFile(file))
+            } finally {
+              response.close()
+            }
         } catch (e: Exception) {
             Log.e("WyzieSearchRepository", "Download failed", e)
             Result.failure(e)

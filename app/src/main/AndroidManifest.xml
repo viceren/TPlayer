@@ -24,7 +24,6 @@
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:requestLegacyExternalStorage="true"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.mpvex"
@@ -114,7 +113,9 @@
                 <data android:mimeType="image/*" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-            <intent-filter android:autoVerify="true">
+            <!-- 不加 autoVerify：host="*" 不可能通过 App Link 校验，系统也不需要对
+                 任意域名做验证；保留 VIEW/BROWSABLE 让浏览器链接进入系统选择器 -->
+            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -283,9 +284,11 @@
         </receiver>
 
         <!-- Media scan receiver to detect when new videos are added -->
+        <!-- 系统媒体扫描广播非 protected broadcast，导出后可被任意 App 伪造触发全库刷新；
+            本 App 自身通过 MediaScannerConnection 扫描即可，无需对外接收 -->
         <receiver
             android:name=".utils.media.MediaScanReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_SCANNER_FINISHED" />
                 <action android:name="android.intent.action.MEDIA_SCANNER_SCAN_FILE" />

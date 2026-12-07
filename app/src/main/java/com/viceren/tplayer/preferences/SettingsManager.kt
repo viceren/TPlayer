@@ -278,18 +278,19 @@ class SettingsManager(
     serializer: XmlSerializer,
     connection: NetworkConnection,
   ) {
+    // 安全：username/password 属于凭据，与 SENSITIVE_KEYS 的处理保持一致，
+    // 不写入导出 XML（导出文件可能落盘到云同步目录或被分享），导入端需用户重填。
     serializer.startTag(null, TAG_NETWORK_CONNECTION)
     serializer.attribute(null, "id", connection.id.toString())
     serializer.attribute(null, "name", connection.name)
     serializer.attribute(null, "protocol", connection.protocol.name)
     serializer.attribute(null, "host", connection.host)
     serializer.attribute(null, "port", connection.port.toString())
-    serializer.attribute(null, "username", connection.username)
-    serializer.attribute(null, "password", connection.password)
     serializer.attribute(null, "path", connection.path)
     serializer.attribute(null, "isAnonymous", connection.isAnonymous.toString())
     serializer.attribute(null, "lastConnected", connection.lastConnected.toString())
     serializer.attribute(null, "autoConnect", connection.autoConnect.toString())
+    serializer.attribute(null, "useHttps", connection.useHttps.toString())
     serializer.endTag(null, TAG_NETWORK_CONNECTION)
   }
 
@@ -396,6 +397,8 @@ class SettingsManager(
       isAnonymous = parser.getAttributeValue(null, "isAnonymous")?.toBoolean() ?: false,
       lastConnected = parser.getAttributeValue(null, "lastConnected")?.toLongOrNull() ?: 0L,
       autoConnect = parser.getAttributeValue(null, "autoConnect")?.toBoolean() ?: false,
+      // 旧版备份不含该属性时按 false 处理（HTTP），与 WebDavClient 默认值一致
+      useHttps = parser.getAttributeValue(null, "useHttps")?.toBoolean() ?: false,
     )
   }
 

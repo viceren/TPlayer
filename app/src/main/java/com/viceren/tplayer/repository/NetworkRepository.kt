@@ -6,10 +6,15 @@ import com.viceren.tplayer.domain.network.NetworkConnection
 import com.viceren.tplayer.domain.network.NetworkFile
 import com.viceren.tplayer.ui.browser.networkstreaming.clients.NetworkClient
 import com.viceren.tplayer.ui.browser.networkstreaming.clients.NetworkClientFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Repository for managing network connections and file browsing
@@ -17,8 +22,14 @@ import kotlinx.coroutines.flow.asStateFlow
 class NetworkRepository(
   private val dao: NetworkConnectionDao,
 ) {
-  // Active network clients
-  private val activeClients = mutableMapOf<Long, NetworkClient>()
+  // Active network clients（并发访问：多个 viewModelScope/IO 线程与 Binder 线程池）
+  private val activeClients = ConcurrentHashMap<Long, NetworkClient>()
+
+  /**
+   * 应用级作用域：ViewModel.onCleared() 时 viewModelScope 已被取消，
+   * 在其中 launch 的清理协程不会执行，断开全部连接必须放在这里。
+   */
+  private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
   // Connection statuses
   private val _connectionStatuses = MutableStateFlow<Map<Long, ConnectionStatus>>(emptyMap())
@@ -101,10 +112,22 @@ class NetworkRepository(
       ),
     )
 
-    return try {
-      // Create client for this connection
-      val client = NetworkClientFactory.createClient(connection)
+    val client = try {
+      NetworkClientFactory.createClient(connection)
+    } catch (e: Exception) {
+      updateConnectionStatus(
+        connection.id,
+        ConnectionStatus(
+          connectionId = connection.id,
+          isConnected = false,
+          isConnecting = false,
+          error = e.message ?: "连接失败",
+        ),
+      )
+      return Result.failure(e)
+    }
 
+    return try {
       // Attempt to connect
       client.connect().onSuccess {
         // Store the active client
@@ -133,11 +156,16 @@ class NetworkRepository(
             error = e.message ?: "连接失败",
           ),
         )
+        // 失败路径必须断开已创建的客户端：SMB 可能已建立 TCP/会话、
+        // Sardine 已建 OkHttpClient，不关闭会随每次失败尝试与网络抖动
+        // 持续泄漏连接（Wi-Fi 反复重试后连接表耗尽）。
+        runCatching { client.disconnect() }
         throw e
       }
       Result.success(Unit)
     } catch (e: Exception) {
-      // Update status with error
+      // connect() 直接抛异常（未走 onFailure，如超时）时同样关闭客户端
+      runCatching { client.disconnect() }
       updateConnectionStatus(
         connection.id,
         ConnectionStatus(
@@ -204,8 +232,14 @@ class NetworkRepository(
       val client = if (existingClient == null) {
         // Create new client with latest connection settings
         NetworkClientFactory.createClient(latestConnection).also { newClient ->
-          newClient.connect().getOrThrow()
-          activeClients[connection.id] = newClient
+          try {
+            newClient.connect().getOrThrow()
+            activeClients[connection.id] = newClient
+          } catch (e: Exception) {
+            // 新建客户端连接失败：先断开再抛出，避免泄漏控制连接/会话
+            runCatching { newClient.disconnect() }
+            throw e
+          }
         }
       } else {
         existingClient
@@ -240,6 +274,16 @@ class NetworkRepository(
     }
     activeClients.clear()
     _connectionStatuses.value = emptyMap()
+  }
+
+  /**
+   * 在应用级作用域中断开全部连接。
+   *
+   * 供 ViewModel.onCleared() 调用：此时 viewModelScope 已被取消，
+   * 在其中 launch 的协程会被立即取消、静默不执行（连接因此永不释放）。
+   */
+  fun disconnectAllAsync() {
+    repositoryScope.launch { disconnectAll() }
   }
 
   private fun updateConnectionStatus(

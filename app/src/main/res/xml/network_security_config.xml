@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Allow cleartext (HTTP) traffic for all domains -->
-    <!-- This is necessary for WebDAV, FTP, SMB, and other network protocols that may use HTTP -->
+    <!-- 现状说明（评估报告 #10）：全局放行 cleartext 并信任用户 CA 是为
+         SMB/FTP/WebDAV 等局域网协议（WebDAV 默认 http、走 Basic 认证）留的功能通道，
+         风险是在线 API（Wyzie/在线 ASR/更新检查）也可能被同网中间人 MITM。
+         收敛方向（需产品决策，另行迭代）：
+           1) base-config 默认 cleartextTrafficPermitted="false"；
+           2) 对 NAS/局域网域名单独 domain-config 放行 + 仅在需要时信任用户 CA；
+           3) WebDAV 默认切 HTTPS（useHttps 默认值迁移）。
+         在此之前，在线 API 域名应至少确保使用 https:// 端点。 -->
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <!-- Trust system certificates -->

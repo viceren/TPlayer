@@ -232,8 +232,12 @@ fun MpvexTheme(content: @Composable () -> Unit) {
         DarkMode.System -> darkTheme
     }
 
-    val colorScheme = when {
-        appTheme.isDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+    // 主题参数未变化时复用 ColorScheme：dynamicDarkColorScheme/
+        // dynamicLightColorScheme 会查询系统壁纸并构建完整色调板，父级任何重组
+        // （如 6 个主题偏好重新发射）都会重跑一遍，代价很高
+        val colorScheme = remember(context, appTheme, useDarkTheme, amoledMode, overridePrimary, overrideSecondary, overrideTertiary) {
+          when {
+            appTheme.isDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             when {
                 useDarkTheme && amoledMode -> {
                     dynamicDarkColorScheme(context).copy(
@@ -279,6 +283,7 @@ fun MpvexTheme(content: @Composable () -> Unit) {
             overrideSecondary = overrideSecondary,
             overrideTertiary = overrideTertiary,
         )
+          }
     }
 
     // Provide theme transition state first, OUTSIDE MaterialTheme

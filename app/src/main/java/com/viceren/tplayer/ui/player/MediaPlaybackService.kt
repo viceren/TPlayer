@@ -25,6 +25,14 @@ import com.viceren.tplayer.R
 import `is`.xyz.mpv.MPVLib
 import `is`.xyz.mpv.MPVNode
 import com.viceren.tplayer.preferences.PlayerPreferences
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -78,6 +86,13 @@ class MediaPlaybackService :
   private var lastNotificationUpdateTime = 0L
   private val notificationUpdateIntervalMs = 1000L // Update notification every 1 second
 
+  /** 通知/播放状态的 1Hz 刷新循环（替代 time-pos 属性观察） */
+  private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+  private var positionUpdateJob: Job? = null
+
+  /** metadata 重建签名：标题/艺术家/时长未变时不重建 metadata（避免每秒重塞大图） */
+  private var lastMetadataSignature: String? = null
+
   inner class MediaPlaybackBinder : Binder() {
     fun getService() = this@MediaPlaybackService
   }
@@ -93,17 +108,31 @@ class MediaPlaybackService :
 
     setupMediaSession()
     
-    // Only add MPV observer if MPV is initialized
+    // Only add MPV observer if MPV is initialized.
+    // 先 remove 再 add：服务异常重建（未走 onDestroy）时避免同一 observer 重复注册，
+    // 否则属性/事件回调会同时打到新旧两个实例上。
     try {
+      MPVLib.removeObserver(this)
       MPVLib.addObserver(this)
       // Observe properties
       MPVLib.observeProperty("pause", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
       MPVLib.observeProperty("media-title", MPVLib.MpvFormat.MPV_FORMAT_STRING)
       MPVLib.observeProperty("metadata/artist", MPVLib.MpvFormat.MPV_FORMAT_STRING)
-      MPVLib.observeProperty("time-pos", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
+      // 不观察 time-pos：该属性播放中高频变更，回调发生在 MPV native 事件线程，
+      // 每次变更都要同步分发全部 observers 并持 observers 锁，而本服务最终只需要
+      // 1Hz 的通知更新，代价远超收益。位置/进度改由下方 1Hz 轻量轮询驱动。
       Log.d(TAG, "MPV observer registered")
     } catch (e: Exception) {
       Log.e(TAG, "Error registering MPV observer", e)
+    }
+
+    // 位置/播放进度 1Hz 轮询（pause/标题等事件仍即时生效）
+    positionUpdateJob = serviceScope.launch {
+      while (isActive) {
+        updatePlaybackPosition()
+        updateNotification()
+        delay(notificationUpdateIntervalMs)
+      }
     }
   }
 
@@ -242,33 +271,51 @@ class MediaPlaybackService :
 
   private fun updateMediaSession() {
     try {
-      // Ensure we have valid media title
+      // metadata（含封面大图）仅在签名变化时重建：setMetadata 每秒重塞
+      // 大位图会造成持续的大对象 parcel 与分配，这是通知/Session 更新卡顿的来源
       val title = mediaTitle.ifBlank { "未知视频" }
-      
-      // Update metadata
-      val duration = runCatching { 
-        MPVLib.getPropertyDouble("duration")?.times(1000)?.toLong() 
+      val duration = runCatching {
+        MPVLib.getPropertyDouble("duration")?.times(1000)?.toLong()
       }.getOrNull() ?: 0L
-      
-      val metadataBuilder =
-        MediaMetadataCompat
-          .Builder()
-          .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
-          .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, mediaArtist)
-          .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, title)
-          .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, duration)
 
-      thumbnail?.let {
-        metadataBuilder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, it)
-        metadataBuilder.putBitmap(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON, it)
+      val signature = "$title|$mediaArtist|$duration"
+      if (signature != lastMetadataSignature) {
+        lastMetadataSignature = signature
+
+        val metadataBuilder =
+          MediaMetadataCompat
+            .Builder()
+            .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
+            .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, mediaArtist)
+            .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, title)
+            .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, duration)
+
+        thumbnail?.let {
+          metadataBuilder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, it)
+          metadataBuilder.putBitmap(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON, it)
+        }
+        mediaSession.setMetadata(metadataBuilder.build())
       }
-      mediaSession.setMetadata(metadataBuilder.build())
 
       // Update playback state
-      val position = runCatching { 
-        MPVLib.getPropertyDouble("time-pos")?.times(1000)?.toLong() 
+      updatePlaybackPosition()
+
+      // Update notification
+      updateNotification()
+    } catch (e: Exception) {
+      Log.e(TAG, "Error updating MediaSession", e)
+    }
+  }
+
+  /**
+   * 只更新播放位置/状态（轻量路径，供 1Hz 轮询与 pause 事件调用）。
+   */
+  private fun updatePlaybackPosition() {
+    try {
+      val position = runCatching {
+        MPVLib.getPropertyDouble("time-pos")?.times(1000)?.toLong()
       }.getOrNull() ?: 0L
-      
+
       val state = if (paused) PlaybackStateCompat.STATE_PAUSED else PlaybackStateCompat.STATE_PLAYING
 
       mediaSession.setPlaybackState(
@@ -285,11 +332,8 @@ class MediaPlaybackService :
           ).setState(state, position, 1.0f)
           .build(),
       )
-
-      // Update notification
-      updateNotification()
     } catch (e: Exception) {
-      Log.e(TAG, "Error updating MediaSession", e)
+      Log.e(TAG, "Error updating playback state", e)
     }
   }
 
@@ -409,14 +453,7 @@ class MediaPlaybackService :
     property: String,
     value: Double,
   ) {
-    if (property == "time-pos") {
-      // Throttle notification updates to avoid excessive updates
-      val currentTime = System.currentTimeMillis()
-      if (currentTime - lastNotificationUpdateTime >= notificationUpdateIntervalMs) {
-        lastNotificationUpdateTime = currentTime
-        updateMediaSession()
-      }
-    }
+    // 不再通过 time-pos 驱动更新（见 onCreate 的 1Hz 轮询）
   }
 
   override fun eventProperty(
@@ -436,7 +473,12 @@ class MediaPlaybackService :
       Log.d(TAG, "Service destroyed")
 
       isServiceRunning = false
-      
+
+      // 停止 1Hz 位置轮询及整个服务作用域
+      positionUpdateJob?.cancel()
+      serviceScope.cancel()
+      lastMetadataSignature = null
+
       // Remove MPV observer safely
       try {
         MPVLib.removeObserver(this)

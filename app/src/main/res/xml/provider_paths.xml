@@ -1,25 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
+    <!-- 内部缓存：崩溃日志分享、配置导出等 -->
     <cache-path
         name="cache_files"
         path="." />
+    <!-- 内部文件目录：mpv 配置/字体/字幕等 -->
     <files-path
         name="files_path"
         path="." />
-    <!-- Allow sharing files from external storage (e.g., /storage/emulated/0/...) -->
+    <!-- 共享存储：用户从文件管理器/MediaStore 打开的视频、导出的字幕/截图，
+         路径分布在整个共享存储，无法收窄到固定子目录 -->
     <external-path
         name="external_storage"
         path="." />
-    <!-- Allow sharing files from secondary external storage (e.g., /storage/xxxx-xxxx/..., external SD cards) -->
+    <!-- 应用专属外部目录（/Android/data/<pkg>/files）：其他 App 不可直接读取，
+         仅用于分享本应用自己生成/授权的文件 -->
     <external-files-path
         name="external_files_storage"
         path="." />
-    <!-- Allow sharing files from external cache directory (used for downloaded APK updates) -->
+    <!-- 应用专属外部缓存：自更新 APK 的落盘点（见 utils/update/UpdateFeature.kt）。
+         该目录仅本应用可写，且只对单个 APK 文件授权，保留根路径 -->
     <external-cache-path
         name="external_cache"
         path="." />
-    <!-- Allow sharing files from removable media (SD cards, USB OTG mounted at /mnt/media_rw/) -->
-    <root-path
-        name="root_path"
-        path="." />
+    <!-- 安全说明：曾经配置的 <root-path path="."/> 会让本 provider 能为
+         /system、/data/data/<其他App> 等任意路径生成 content URI，属最小权限原则的
+         反例，已移除。SD 卡/USB 文件请通过 SAF（ACTION_OPEN_DOCUMENT_TREE）访问后
+         再经 FileProvider 分享，而不是直接开放文件系统根。 -->
 </paths>

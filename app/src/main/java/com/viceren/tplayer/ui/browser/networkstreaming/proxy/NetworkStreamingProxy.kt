@@ -29,6 +29,12 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
   companion object {
     private const val TAG = "NetworkStreamingProxy"
 
+    /** 空闲流清扫周期 */
+    private const val SWEEP_INTERVAL_MS = 60_000L
+
+    /** 空闲超过该时长的流视为已死亡（mpv 不再请求即无消费方），予以释放 */
+    private const val STREAM_IDLE_TTL_MS = 30 * 60 * 1000L
+
     @Volatile
     private var instance: NetworkStreamingProxy? = null
 
@@ -40,6 +46,9 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
         }
       }
     }
+
+    /** 仅返回已运行的实例（未运行返回 null）：供清理路径使用，避免为清理而启动服务器 */
+    fun getInstanceIfRunning(): NetworkStreamingProxy? = instance
 
     fun stopInstance() {
       synchronized(this) {
@@ -55,12 +64,16 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
   // Store active connections and their clients
   private val activeStreams = ConcurrentHashMap<String, StreamInfo>()
 
+  private val sweeperStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+
   data class StreamInfo(
     val connection: NetworkConnection,
     val filePath: String,
     val client: NetworkClient,
     var fileSize: Long = -1L,
     var mimeType: String = "video/mp4",
+    /** 最近一次被 serve() 消费的时间（ms）：空闲超时的判定依据 */
+    @Volatile var lastAccessTime: Long = System.currentTimeMillis(),
   )
 
   /**
@@ -84,7 +97,17 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
       mimeType = mimeType,
     )
 
+    // 同一 connectionId 的旧视频流（streamId 形如 "<connectionId>_<时间戳>"）：
+    // 新视频注册即宣告旧视频流死亡。连播/连续播放多个网络视频时若不清理，
+    // activeStreams 与其中的客户端会单调增长，直到 App 退出才释放。
+    if (streamId.startsWith("${connection.id}_")) {
+      activeStreams.keys
+        .filter { it.startsWith("${connection.id}_") && it != streamId }
+        .forEach { removeAndDisconnect(it) }
+    }
+
     activeStreams[streamId] = streamInfo
+    ensureSweeperStarted()
 
     return "http://127.0.0.1:$listeningPort/$streamId"
   }
@@ -93,6 +116,18 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
    * Unregister a stream
    */
   fun unregisterStream(streamId: String) {
+    removeAndDisconnect(streamId)
+  }
+
+  /**
+   * 注销并断开全部流：供播放器确认结束播放时调用。
+   * 注意：手动后台播放/系统后台回收场景不能调用（mpv 仍在消费代理）。
+   */
+  fun unregisterAllStreams() {
+    activeStreams.keys.toList().forEach { removeAndDisconnect(it) }
+  }
+
+  private fun removeAndDisconnect(streamId: String) {
     activeStreams.remove(streamId)?.let { streamInfo ->
       runBlocking {
         try {
@@ -101,6 +136,30 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
           // Ignore disconnect errors
         }
       }
+    }
+  }
+
+  /** 守护线程：周期性释放空闲超时的流（播放暂停超过 TTL 才会被误回收，30min 已足够保守） */
+  private fun ensureSweeperStarted() {
+    if (sweeperStarted.compareAndSet(false, true)) {
+      val sweeper = Thread({
+        while (true) {
+          try {
+            Thread.sleep(SWEEP_INTERVAL_MS)
+            val now = System.currentTimeMillis()
+            activeStreams.entries
+              .filter { now - it.value.lastAccessTime > STREAM_IDLE_TTL_MS }
+              .map { it.key }
+              .forEach { removeAndDisconnect(it) }
+          } catch (e: InterruptedException) {
+            return@Thread
+          } catch (e: Exception) {
+            Log.e(TAG, "Stream sweeper error", e)
+          }
+        }
+      }, "net-proxy-sweeper")
+      sweeper.isDaemon = true
+      sweeper.start()
     }
   }
 
@@ -125,6 +184,9 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
     if (streamInfo == null) {
       return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "Stream not found")
     }
+
+    // 记录最近消费时间，供空闲超时清扫使用
+    streamInfo.lastAccessTime = System.currentTimeMillis()
 
     // Handle range requests for seeking
     val rangeHeader = session.headers["range"]

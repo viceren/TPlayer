@@ -119,7 +119,15 @@ data class NetworkBrowserScreen(
         isLoading = isLoading && files.isEmpty(),
         isRefreshing = isRefreshing,
         error = error,
-        onRefresh = { viewModel.loadFiles() },
+        onRefresh = {
+          // 原实现从不置位 isRefreshing，下拉刷新无任何视觉反馈
+          isRefreshing.value = true
+          try {
+            viewModel.loadFiles()
+          } finally {
+            isRefreshing.value = false
+          }
+        },
         onFolderClick = { folder ->
           backstack.add(
             NetworkBrowserScreen(
@@ -158,6 +166,10 @@ private fun NetworkBrowserContent(
   LaunchedEffect(connectionId) {
     connection = dao.getConnectionById(connectionId)
   }
+
+  // 列表状态提到分支外：原实现在 else 分支内 new LazyListState()，
+  // 每次重组（错误码切换、视频卡片载入等）都会重建状态、丢失滚动位置
+  val networkListState = remember { LazyListState() }
 
   when {
     isLoading -> {
@@ -203,7 +215,6 @@ private fun NetworkBrowserContent(
     else -> {
       val folders = files.filter { it.isDirectory }
       val videos = files.filter { !it.isDirectory && it.mimeType?.startsWith("video/") == true }
-      val networkListState = LazyListState()
 
       // Check if at top of list to hide scrollbar during pull-to-refresh
       val isAtTop by remember {

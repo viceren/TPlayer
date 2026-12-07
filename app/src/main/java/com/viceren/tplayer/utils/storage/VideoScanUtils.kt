@@ -252,6 +252,10 @@ object VideoScanUtils {
         
         try {
             val uri = Uri.fromFile(file)
+            // 注意：本函数是同步 API（由目录扫描器逐文件同步调用），无法在此处
+            // 挂起改为 withContext；调用方必须保证不在主线程调用。
+            // 后续迭代计划：把扫描管线整体协程化（Dispatchers.IO + 信号量限并发），
+            // 再移除这里的 runBlocking。
             val result = runBlocking {
                 MediaInfoOps.extractBasicMetadata(context, uri, file.name)
             }

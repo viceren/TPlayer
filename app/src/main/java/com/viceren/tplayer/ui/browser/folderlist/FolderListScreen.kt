@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -744,6 +745,14 @@ private fun GridContent(
   onFolderClick: (VideoFolder) -> Unit,
   onFolderLongClick: (VideoFolder) -> Unit,
 ) {
+  // 预计算查表与父目录：原实现在每个 item 内做 find 线性扫描与 File 分配
+  // （每次重组 O(n²)），提出来按输入记忆化一次
+  val newCountByBucket = remember(foldersWithNewCount) {
+    foldersWithNewCount.associate { it.folder.bucketId to it.newVideoCount }
+  }
+  val recentlyPlayedParent = remember(recentlyPlayedFilePath) {
+    recentlyPlayedFilePath?.let { File(it).parent }
+  }
   Box(modifier = Modifier.fillMaxSize()) {
     LazyVerticalGrid(
       columns = GridCells.Fixed(folderGridColumns),
@@ -757,16 +766,12 @@ private fun GridContent(
       horizontalArrangement = Arrangement.spacedBy(4.dp),
       verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-      items(folders.size) { index ->
-        val folder = folders[index]
-        val isRecentlyPlayed = recentlyPlayedFilePath?.let { filePath ->
-          val file = File(filePath)
-          file.parent == folder.path
+      items(folders, key = { it.bucketId }) { folder ->
+        val isRecentlyPlayed = recentlyPlayedParent?.let { parent ->
+          parent == folder.path
         } ?: false
 
-        val newCount = foldersWithNewCount
-          .find { it.folder.bucketId == folder.bucketId }
-          ?.newVideoCount ?: 0
+        val newCount = newCountByBucket[folder.bucketId] ?: 0
 
         FolderCard(
           folder = folder,
@@ -817,6 +822,13 @@ private fun ListContent(
   onFolderClick: (VideoFolder) -> Unit,
   onFolderLongClick: (VideoFolder) -> Unit,
 ) {
+  // 预计算查表与父目录（同 GridContent）
+  val newCountByBucket = remember(foldersWithNewCount) {
+    foldersWithNewCount.associate { it.folder.bucketId to it.newVideoCount }
+  }
+  val recentlyPlayedParent = remember(recentlyPlayedFilePath) {
+    recentlyPlayedFilePath?.let { File(it).parent }
+  }
   Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
       state = listState,
@@ -827,15 +839,12 @@ private fun ListContent(
         bottom = navigationBarHeight
       ),
     ) {
-      items(folders) { folder ->
-        val isRecentlyPlayed = recentlyPlayedFilePath?.let { filePath ->
-          val file = File(filePath)
-          file.parent == folder.path
+      items(folders, key = { it.bucketId }) { folder ->
+        val isRecentlyPlayed = recentlyPlayedParent?.let { parent ->
+          parent == folder.path
         } ?: false
 
-        val newCount = foldersWithNewCount
-          .find { it.folder.bucketId == folder.bucketId }
-          ?.newVideoCount ?: 0
+        val newCount = newCountByBucket[folder.bucketId] ?: 0
 
         FolderCard(
           folder = folder,

@@ -235,7 +235,9 @@ class PlayerViewModel(
 
   init {
     // 播放时约 24fps 刷新；暂停后降低到 4Hz，仍能反映用户拖动后的新位置。
-    viewModelScope.launch {
+    // 跑在 Default 而不是 Main.immediate：getPropertyDouble 是 native 调用，
+    // 原先每个轮询周期都在主线程做一次 JNI，与渲染/手势/动画争抢主线程。
+    viewModelScope.launch(Dispatchers.Default) {
       while (isActive) {
         val time = mpv.getPropertyDouble("time-pos")
         if (time != null) {
@@ -439,6 +441,7 @@ class PlayerViewModel(
 
   // Seek coalescing for smooth performance
   private var pendingSeekOffset: Int = 0
+  private var pendingSeekTarget: Int? = null
   private var seekCoalesceJob: Job? = null
 
   private companion object {
@@ -1205,30 +1208,37 @@ class PlayerViewModel(
   }
 
   fun seekTo(position: Int) {
-    viewModelScope.launch(Dispatchers.IO) {
-      val maxDuration = mpv.getPropertyInt("duration") ?: 0
-      var clampedPosition = position.coerceIn(0, maxDuration)
+    // 拖动进度条时 onValueChange 每帧都会调用：60ms 合并窗只下发最终目标，
+    // 原实现每个触摸帧都新建协程并下发一次精确 seek（快速拖动=几十次重新解码同步）。
+    // 相对拖动（seekBy）已有同样的合并逻辑，此处只是把绝对 seek 纳入同一机制。
+    pendingSeekTarget = position
+    seekCoalesceJob?.cancel()
+    pendingSeekOffset = 0
+    seekCoalesceJob =
+      viewModelScope.launch(Dispatchers.IO) {
+        delay(SEEK_COALESCE_DELAY_MS)
+        val target = pendingSeekTarget ?: return@launch
+        pendingSeekTarget = null
 
-      // Clamp within AB loop if active
-      val loopA = _abLoopA.value
-      val loopB = _abLoopB.value
-      if (loopA != null && loopB != null) {
-        val min = minOf(loopA.toInt(), loopB.toInt())
-        val max = maxOf(loopA.toInt(), loopB.toInt())
-        clampedPosition = clampedPosition.coerceIn(min, max)
+        val maxDuration = mpv.getPropertyInt("duration") ?: 0
+        var clampedPosition = target.coerceIn(0, maxDuration)
+
+        // Clamp within AB loop if active
+        val loopA = _abLoopA.value
+        val loopB = _abLoopB.value
+        if (loopA != null && loopB != null) {
+          val min = minOf(loopA.toInt(), loopB.toInt())
+          val max = maxOf(loopA.toInt(), loopB.toInt())
+          clampedPosition = clampedPosition.coerceIn(min, max)
+        }
+
+        if (clampedPosition !in 0..maxDuration) return@launch
+
+        // Use precise seeking for videos shorter than 2 minutes (120 seconds) or if preference is enabled
+        val shouldUsePreciseSeeking = playerPreferences.usePreciseSeeking.get() || maxDuration < 120
+        val seekMode = if (shouldUsePreciseSeeking) "absolute+exact" else "absolute+keyframes"
+        mpv.command("seek", clampedPosition.toString(), seekMode)
       }
-
-      if (clampedPosition !in 0..maxDuration) return@launch
-
-      // Cancel pending relative seek before absolute seek
-      seekCoalesceJob?.cancel()
-      pendingSeekOffset = 0
-      
-      // Use precise seeking for videos shorter than 2 minutes (120 seconds) or if preference is enabled
-      val shouldUsePreciseSeeking = playerPreferences.usePreciseSeeking.get() || maxDuration < 120
-      val seekMode = if (shouldUsePreciseSeeking) "absolute+exact" else "absolute+keyframes"
-      mpv.command("seek", clampedPosition.toString(), seekMode)
-    }
   }
 
   private fun coalesceSeek(offset: Int) {

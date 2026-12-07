@@ -60,6 +60,7 @@ import com.viceren.tplayer.utils.storage.FileTypeUtils
 import com.viceren.tplayer.utils.storage.FileFilterUtils
 import com.github.k1rakishou.fsaf.FileManager
 import com.viceren.tplayer.ui.player.MpvGateway
+import `is`.xyz.mpv.FastThumbnails
 import `is`.xyz.mpv.MPVLib
 import `is`.xyz.mpv.MPVNode
 import `is`.xyz.mpv.Utils
@@ -250,6 +251,7 @@ class PlayerActivity :
   private var noisyReceiverRegistered = false
   private var mpvInitialized = false // Track MPV initialization state
   private var savePlaybackStateJob: kotlinx.coroutines.Job? = null // Track ongoing save job
+  private var thumbnailJob: kotlinx.coroutines.Job? = null // 通知缩略图异步生成任务
 
   /**
    * 播放状态落库的移交作用域：onDestroy 时把未完成的保存任务交到这里，
@@ -639,12 +641,12 @@ class PlayerActivity :
         mediaPlaybackService = null
       }
 
-      // 等待挂起的保存任务完成：不再用 runBlocking 阻塞主线程（会 ANR），
-      // 改为把 job 交给独立作用域，Activity 销毁后仍能落库，同时不会访问已 destroy 的 MPV。
+      // 保存任务已直接运行在移交作用域（playbackStateHandoffScope，
+      // SupervisorJob + IO，不随生命周期取消，也不会访问已 destroy 的 MPV），
+      // 不再需要 join 移交——lifecycleScope 上的 job 在 onDestroy 后会被取消，
+      // 移交 join 救不回它，退出时的进度/倍速/轨道保存曾因此静默丢失。
       savePlaybackStateJob?.let { job ->
-        Log.d(TAG, "Handing off save playback state job...")
-        runCatching { playbackStateHandoffScope.launch { job.join() } }
-        Log.d(TAG, "Save playback state job handed off")
+        Log.d(TAG, "Save playback state job running on durable handoff scope: ${job.isActive}")
       }
 
       cleanupMPV()
@@ -668,12 +670,19 @@ class PlayerActivity :
     // Stop media notification service when activity is destroyed
     endBackgroundPlayback()
 
+    // UI observer 必须无条件摘除：MPVLib.observers 是静态 List，
+    // PlayerObserver 强引用本 Activity。系统后台回收（!isFinishing）或手动后台
+    // 播放路径提前返回时若保留 observer，整个 Activity（含 View 树）会被静态单例
+    // 钉住无法 GC，且旧 observer 持续向已销毁的 Activity 投递事件，重新进入后
+    // 新旧 observer 并存造成双份回调。手动后台播放只保留 MPV 内核（Service 有
+    // 自己的 observer），UI 侧observer 必须解绑。
+    runCatching { mpv.removeObserver(playerObserver) }
+    thumbnailJob?.cancel()
+
     // Don't cleanup MPV if we're doing manual background playback
     if (!isFinishing || isManualBackgroundPlayback) return
 
     runCatching {
-      mpv.removeObserver(playerObserver)
-
       if (isReady) {
         // Pause playback first to reduce thread activity
         mpv.setPropertyBoolean("pause", true)
@@ -687,6 +696,16 @@ class PlayerActivity :
       }
 
       // Now safe to destroy MPV as internal threads have had time to shut down
+      // 播放真正结束：本地代理上的网络流（视频/外挂音轨/字幕）已无消费方，
+      // 全部注销以释放 SMB 会话/FTP 控制连接/Sardine（此前只有 App 退出才清理，
+      // 连续播放多个网络视频会持续累积）。用 getInstanceIfRunning 避免为清理
+      // 而启动一个原本未运行的代理服务器。
+      runCatching {
+        com.viceren.tplayer.ui.browser.networkstreaming.proxy.NetworkStreamingProxy
+          .getInstanceIfRunning()
+          ?.unregisterAllStreams()
+      }
+
       mpv.destroy()
       mpvInitialized = false
     }.onFailure { e ->
@@ -767,7 +786,7 @@ class PlayerActivity :
     super.finish()
   }
 
-  // finishAndRemoveTask() was added in API 21, but since our minSdk is 26, it's always available
+  // minSdk 35，finishAndRemoveTask()（API 21）始终可用
   override fun finishAndRemoveTask() {
     runCatching {
       // Don't restore UI during normal finish to prevent flickering
@@ -2006,10 +2025,10 @@ class PlayerActivity :
             )
 
             // Update background service if connected
+            // 缩略图走异步生成：原先这里主线程 grabThumbnail(1080) 会阻塞
+            // FILE_LOADED 处理链（起播/切歌卡顿的元凶之一）
             if (serviceBound && mediaPlaybackService != null) {
-              val artist = runCatching { mpv.getPropertyString("metadata/artist") }.getOrNull() ?: ""
-              val thumbnail = runCatching { mpv.grabThumbnail(1080) }.getOrNull()
-              mediaPlaybackService?.setMediaInfo(title = fileName, artist = artist, thumbnail = thumbnail)
+              requestNotificationThumbnailAsync()
             }
           }
 
@@ -2160,11 +2179,28 @@ class PlayerActivity :
   private fun saveVideoPlaybackState(mediaTitle: String) {
     if (mediaIdentifier.isBlank()) return
 
+    // 在主线程一次性捕获 MPV/播放器状态：onDestroy 中 cleanupMPV() 紧接着
+    // mpv.destroy()，若在IO协程里读属性只会拿到空值（静默写错进度/倍速/轨道）。
+    // 属性读取是廉价调用，DB 读写仍留在后台线程。
+    val capturedSpeed = mpv.getPropertyDouble("speed") ?: DEFAULT_PLAYBACK_SPEED
+    val capturedVideoZoom = mpv.getPropertyDouble("video-zoom")?.toFloat() ?: 0f
+    val capturedSid = player.sid
+    val capturedSecondarySid = player.secondarySid
+    val capturedSubDelay =
+      ((mpv.getPropertyDouble("sub-delay") ?: 0.0) * MILLISECONDS_TO_SECONDS).toInt()
+    val capturedSubSpeed = mpv.getPropertyDouble("sub-speed") ?: DEFAULT_SUB_SPEED
+    val capturedAid = player.aid
+    val capturedAudioDelay =
+      ((mpv.getPropertyDouble("audio-delay") ?: 0.0) * MILLISECONDS_TO_SECONDS).toInt()
+    val capturedExternalSubtitles = viewModel.externalSubtitles.joinToString("|")
+
     // Cancel any previous pending save operation
     savePlaybackStateJob?.cancel()
 
-    // Launch new save job and track it
-    savePlaybackStateJob = lifecycleScope.launch(Dispatchers.IO) {
+    // 直接跑在移交作用域（SupervisorJob + IO，不随 Activity 生命周期取消）：
+    // lifecycleScope 在 onDestroy 后即被取消，"移交 join"救不回已取消的 job，
+    // 退出时的进度/倍速/轨道保存会静默丢失。
+    savePlaybackStateJob = playbackStateHandoffScope.launch(Dispatchers.IO) {
       runCatching {
         val oldState = playbackStateRepository.getVideoDataByTitle(mediaIdentifier)
         Log.d(TAG, "Saving playback state for: $mediaTitle (identifier: $mediaIdentifier)")
@@ -2177,19 +2213,16 @@ class PlayerActivity :
           PlaybackStateEntity(
             mediaTitle = mediaIdentifier,
             lastPosition = lastPosition,
-            playbackSpeed = mpv.getPropertyDouble("speed") ?: DEFAULT_PLAYBACK_SPEED,
-            videoZoom = mpv.getPropertyDouble("video-zoom")?.toFloat() ?: 0f,
-            sid = player.sid,
-            secondarySid = player.secondarySid,
-            subDelay = ((mpv.getPropertyDouble("sub-delay") ?: 0.0) * MILLISECONDS_TO_SECONDS).toInt(),
-            subSpeed = mpv.getPropertyDouble("sub-speed") ?: DEFAULT_SUB_SPEED,
-            aid = player.aid,
-            audioDelay =
-              (
-                (mpv.getPropertyDouble("audio-delay") ?: 0.0) * MILLISECONDS_TO_SECONDS
-                ).toInt(),
+            playbackSpeed = capturedSpeed,
+            videoZoom = capturedVideoZoom,
+            sid = capturedSid,
+            secondarySid = capturedSecondarySid,
+            subDelay = capturedSubDelay,
+            subSpeed = capturedSubSpeed,
+            aid = capturedAid,
+            audioDelay = capturedAudioDelay,
             timeRemaining = timeRemaining,
-            externalSubtitles = viewModel.externalSubtitles.joinToString("|"),
+            externalSubtitles = capturedExternalSubtitles,
             hasBeenWatched = run {
               val watchedThreshold = browserPreferences.watchedThreshold.get()
               val durationSeconds = duration.toFloat()
@@ -3020,23 +3053,62 @@ class PlayerActivity :
     
     // Get media info before starting service
     val artist = runCatching { mpv.getPropertyString("metadata/artist") }.getOrNull() ?: ""
-    val thumbnail = runCatching { mpv.grabThumbnail(1080) }.getOrNull()
-    
+
     // Pass media info via intent extras
     val intent = Intent(this, MediaPlaybackService::class.java).apply {
       putExtra("media_title", fileName)
       putExtra("media_artist", artist)
     }
-    
-    // Store thumbnail in companion object for service to access
-    MediaPlaybackService.thumbnail = thumbnail
-    
+
     try {
       startForegroundService(intent)
       bindService(intent, serviceConnection, BIND_AUTO_CREATE)
       Log.d(TAG, "Service start and bind initiated")
     } catch (e: Exception) {
       Log.e(TAG, "Error starting/binding service", e)
+    }
+
+    // 缩略图异步生成：原先在主线程 grabThumbnail(1080)（native 截帧 + ~8MB
+    // Bitmap）阻塞起播/切歌。先以无图状态起通知，生成完成后再更新。
+    requestNotificationThumbnailAsync()
+  }
+
+  /**
+   * 异步生成通知/媒体会话缩略图（512px 级）并推送给后台播放服务。
+   *
+   * 优先 FastThumbnails.generateAsync（自带后台线程，参照 ThumbnailRepository
+   * 的既有用法）；网络流或失败场景回退 grabThumbnail(512)——比 1080 少约 4 倍
+   * 的 native 开销与显存分配。生成期间服务通知无封面，完成后经 setMediaInfo 更新。
+   */
+  private fun requestNotificationThumbnailAsync() {
+    thumbnailJob?.cancel()
+    val uri = extractUriFromIntent(intent) ?: return
+    val target = when (uri.scheme) {
+      "file" -> uri.path
+      "content", "http", "https", "rtmp", "rtsp", "ftp", "mms" -> uri.toString()
+      else -> null
+    } ?: return
+    val artist = runCatching { mpv.getPropertyString("metadata/artist") }.getOrNull() ?: ""
+
+    thumbnailJob = lifecycleScope.launch {
+      val positionSec = runCatching { mpv.getPropertyDouble("time-pos") }.getOrNull() ?: 1.0
+      var bitmap: android.graphics.Bitmap? =
+        runCatching {
+          FastThumbnails.generateAsync(target, positionSec, NOTIFICATION_ART_SIZE_PX, useHwDec = false)
+        }.getOrNull()
+      if (bitmap == null) {
+        bitmap = withContext(Dispatchers.Main) {
+          runCatching { mpv.grabThumbnail(NOTIFICATION_ART_SIZE_PX) }.getOrNull()
+        }
+      }
+      if (!isReady || isFinishing) return@launch
+      val service = mediaPlaybackService
+      if (service != null) {
+        service.setMediaInfo(title = fileName, artist = artist, thumbnail = bitmap)
+      } else {
+        // 服务尚未连接：写入 companion，服务首次构建通知/后续更新时读取
+        MediaPlaybackService.thumbnail = bitmap
+      }
     }
   }
 
@@ -3649,5 +3721,8 @@ class PlayerActivity :
      * General tag for logging from PlayerActivity.
      */
     const val TAG = "mpvex"
+
+    /** 通知/媒体会话缩略图的目标边长（px）：足够清晰，远小于 1080 截帧的开销 */
+    private const val NOTIFICATION_ART_SIZE_PX = 512
   }
 }

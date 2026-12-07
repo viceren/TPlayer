@@ -80,6 +80,19 @@ object AdvancedPreferencesScreen : Screen {
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    // 回调（协程 / withContext / onClick）中的 Toast 文案：在组合期求值后捕获，
+    // 避免 LocalContext 读取随配置变化失效，同时消除 LocalContextGetResourceValueCall
+    // lint 错误。带动态参数的格式串无法在组合期求值，改用 applicationContext 读取
+    // （Toast 与剪贴板标签对配置变化不敏感）。
+    val appContext = context.applicationContext
+    val msgDirectoryReady = stringResource(R.string.mpv_directory_ready)
+    val msgBackupCreated = stringResource(R.string.backup_created)
+    val msgClearedHistory = stringResource(R.string.pref_advanced_cleared_playback_history)
+    val msgClearedMpvConf = stringResource(R.string.mpv_conf_cache_cleared)
+    val msgClearedThumbs = stringResource(R.string.thumbnail_cache_cleared)
+    val msgClearedFonts = stringResource(R.string.pref_advanced_cleared_fonts_cache)
+    val msgAllCachesCleared = stringResource(R.string.all_caches_cleared)
+    val msgLogSaved = stringResource(R.string.log_saved)
     val backStack = LocalBackStack.current
     val preferences = koinInject<AdvancedPreferences>()
     val settingsManager = koinInject<SettingsManager>()
@@ -242,7 +255,7 @@ object AdvancedPreferencesScreen : Screen {
                     tree.createFile("application/octet-stream", "mpv.conf")
                   }
                   withContext(Dispatchers.Main) {
-                    Toast.makeText(context, context.getString(R.string.mpv_directory_ready), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, msgDirectoryReady, Toast.LENGTH_SHORT).show()
                   }
                 }
               }.onFailure { e ->
@@ -461,10 +474,10 @@ object AdvancedPreferencesScreen : Screen {
                   scope.launch {
                     settingsManager.runAutoBackup().fold(
                       onSuccess = {
-                        Toast.makeText(context, context.getString(R.string.backup_created), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, msgBackupCreated, Toast.LENGTH_SHORT).show()
                       },
                       onFailure = {
-                        Toast.makeText(context, context.getString(R.string.backup_failed, it.message), Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, appContext.getString(R.string.backup_failed, it.message), Toast.LENGTH_LONG).show()
                       },
                     )
                   }
@@ -759,7 +772,7 @@ object AdvancedPreferencesScreen : Screen {
                           Toast
                             .makeText(
                               context,
-                              context.getString(R.string.pref_advanced_cleared_playback_history),
+                              msgClearedHistory,
                               Toast.LENGTH_SHORT,
                             ).show()
                         }
@@ -769,7 +782,7 @@ object AdvancedPreferencesScreen : Screen {
                           Toast
                             .makeText(
                               context,
-                              context.getString(R.string.clear_failed, error.message),
+                              appContext.getString(R.string.clear_failed, error.message),
                               Toast.LENGTH_LONG,
                             ).show()
                         }
@@ -812,7 +825,7 @@ object AdvancedPreferencesScreen : Screen {
                       Toast
                         .makeText(
                           context,
-                          context.getString(R.string.mpv_conf_cache_cleared),
+                          msgClearedMpvConf,
                           Toast.LENGTH_SHORT,
                         ).show()
                     }
@@ -844,12 +857,12 @@ object AdvancedPreferencesScreen : Screen {
                       }.onSuccess {
                         withContext(Dispatchers.Main) {
                           isClearThumbsConfirmShown = false
-                          Toast.makeText(context, context.getString(R.string.thumbnail_cache_cleared), Toast.LENGTH_SHORT).show()
+                          Toast.makeText(context, msgClearedThumbs, Toast.LENGTH_SHORT).show()
                         }
                       }.onFailure { error ->
                         withContext(Dispatchers.Main) {
                           isClearThumbsConfirmShown = false
-                          Toast.makeText(context, context.getString(R.string.clear_failed, error.message), Toast.LENGTH_LONG).show()
+                          Toast.makeText(context, appContext.getString(R.string.clear_failed, error.message), Toast.LENGTH_LONG).show()
                         }
                       }
                     }
@@ -887,7 +900,7 @@ object AdvancedPreferencesScreen : Screen {
                       Toast
                         .makeText(
                           context,
-                          context.getString(R.string.pref_advanced_cleared_fonts_cache),
+                          msgClearedFonts,
                           Toast.LENGTH_SHORT,
                         ).show()
                     }
@@ -944,7 +957,7 @@ object AdvancedPreferencesScreen : Screen {
                       Toast
                         .makeText(
                           context,
-                          context.getString(R.string.all_caches_cleared),
+                          msgAllCachesCleared,
                           Toast.LENGTH_SHORT,
                         ).show()
                     }
@@ -1146,11 +1159,11 @@ object AdvancedPreferencesScreen : Screen {
                       } ?: error("Failed to open output stream")
                     }.onSuccess {
                       withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(R.string.log_saved), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, msgLogSaved, Toast.LENGTH_SHORT).show()
                       }
                     }.onFailure { e ->
                       withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(R.string.log_save_failed, e.message), Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, appContext.getString(R.string.log_save_failed, e.message), Toast.LENGTH_LONG).show()
                       }
                     }
                   }

@@ -67,7 +67,6 @@ import com.viceren.tplayer.ui.browser.recentlyplayed.RecentlyPlayedScreen
 import com.viceren.tplayer.ui.browser.selection.SelectionManager
 import com.viceren.tplayer.ui.preferences.PreferencesScreen
 import com.viceren.tplayer.ui.utils.LocalBackStack
-import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 
 /** Width breakpoint (dp) at which the navigation switches from bottom bar to rail. */
@@ -92,25 +91,22 @@ object MainScreen : Screen {
   private var persistentSelectedTab: Int = 0
 
   // Shared state that can be updated by FileSystemBrowserScreen
-  @Volatile
-  private var isInSelectionModeShared: Boolean = false  // Controls FAB visibility
+  // 全部改为 snapshot state：写入端（其他屏幕）与读取端（本文件的组合）自动同步，
+  // 不再需要 60fps 轮询（原实现 while(true)+delay(16) 持续唤醒主协程）。
+  private var isInSelectionModeShared: Boolean by mutableStateOf(false)  // Controls FAB visibility
 
-  @Volatile
-  private var shouldHideNavigationBar: Boolean = false  // Controls navigation bar visibility
+  private var shouldHideNavigationBar: Boolean by mutableStateOf(false)  // Controls navigation bar visibility
 
   @Volatile
   private var isBrowserBottomBarVisible: Boolean = false  // Tracks browser bottom bar visibility
 
-  @Volatile
-  private var sharedVideoSelectionManager: Any? = null
+  private var sharedVideoSelectionManager: Any? by mutableStateOf(null)
 
   // Check if the selection contains only videos and update navigation bar visibility accordingly
-  @Volatile
-  private var onlyVideosSelected: Boolean = false
+  private var onlyVideosSelected: Boolean by mutableStateOf(false)
 
   // Track when permission denied screen is showing to hide FAB
-  @Volatile
-  private var isPermissionDenied: Boolean = false
+  private var isPermissionDenied: Boolean by mutableStateOf(false)
 
   /**
    * Update selection state and navigation bar visibility
@@ -166,35 +162,8 @@ object MainScreen : Screen {
     val isWideLayout = configuration.screenWidthDp >= WIDE_LAYOUT_BREAKPOINT_DP
 
     // Shared state (across the app)
-    val isInSelectionMode = remember { mutableStateOf(isInSelectionModeShared) }
-    val hideNavigationBar = remember { mutableStateOf(shouldHideNavigationBar) }
-    val videoSelectionManager = remember { mutableStateOf<SelectionManager<*, *>?>(sharedVideoSelectionManager as? SelectionManager<*, *>) }
-
-    // Check for state changes to ensure UI updates
-    LaunchedEffect(Unit) {
-      while (true) {
-        // Update FAB visibility state
-        if (isInSelectionMode.value != isInSelectionModeShared) {
-          isInSelectionMode.value = isInSelectionModeShared
-          android.util.Log.d("MainScreen", "Selection mode changed to: $isInSelectionModeShared")
-        }
-
-        // Update navigation bar visibility state - now considers if only videos are selected
-        if (hideNavigationBar.value != shouldHideNavigationBar) {
-          hideNavigationBar.value = shouldHideNavigationBar
-          android.util.Log.d("MainScreen", "Navigation bar visibility changed to: ${!shouldHideNavigationBar}, onlyVideosSelected: $onlyVideosSelected")
-        }
-
-        // Update selection manager
-        val currentManager = sharedVideoSelectionManager as? SelectionManager<*, *>
-        if (videoSelectionManager.value != currentManager) {
-          videoSelectionManager.value = currentManager
-        }
-
-        // Minimal delay for polling
-        delay(16) // Roughly matches a frame at 60fps for responsive updates
-      }
-    }
+    // 共享字段已改为 snapshot state，组合内直读即触发重组（删除原 60fps 轮询）
+    val hideNavigationBar = shouldHideNavigationBar
 
     // Update persistent state whenever tab changes
     LaunchedEffect(selectedTab) {
@@ -229,7 +198,7 @@ object MainScreen : Screen {
     if (isWideLayout) {
       Row(modifier = Modifier.fillMaxSize()) {
         AnimatedVisibility(
-          visible = !hideNavigationBar.value,
+          visible = !hideNavigationBar,
           enter = slideInHorizontally(
             animationSpec = tween(durationMillis = 300),
             initialOffsetX = { fullWidth -> -fullWidth }
@@ -293,7 +262,7 @@ object MainScreen : Screen {
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
           AnimatedVisibility(
-            visible = !hideNavigationBar.value,
+            visible = !hideNavigationBar,
             enter = slideInVertically(
               animationSpec = tween(durationMillis = 300),
               initialOffsetY = { fullHeight -> fullHeight }

@@ -90,10 +90,9 @@ class NetworkStreamingViewModel(
 
   override fun onCleared() {
     super.onCleared()
-    // Clean up all connections when ViewModel is destroyed
-    viewModelScope.launch {
-      repository.disconnectAll()
-    }
+    // 注意：此时 viewModelScope 已被取消，在其中 launch 的协程不会执行。
+    // 断开全部连接必须走仓库内的应用级作用域，否则连接会一直泄漏。
+    repository.disconnectAllAsync()
   }
 
   companion object {

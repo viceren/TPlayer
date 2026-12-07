@@ -104,6 +104,8 @@ data class PlaylistDetailScreen(val playlistId: Int) : Screen {
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    // onCopy 回调中的剪贴板标签：组合期捕获，避免 LocalContext 读取 lint 错误
+    val streamUrlLabel = stringResource(R.string.stream_url)
     val repository = koinInject<PlaylistRepository>()
     val backStack = LocalBackStack.current
     val coroutineScope = rememberCoroutineScope()
@@ -532,7 +534,7 @@ data class PlaylistDetailScreen(val playlistId: Int) : Screen {
           onCopy = {
             val clipboardManager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
             val clip = android.content.ClipData.newPlainText(
-              context.getString(R.string.stream_url),
+              streamUrlLabel,
               urlDialogContent,
             )
             clipboardManager.setPrimaryClip(clip)

@@ -71,6 +71,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -1388,27 +1389,28 @@ private fun FileSystemSearchContent(
   val previousIndex = remember { mutableIntStateOf(0) }
   val previousOffset = remember { mutableIntStateOf(0) }
   
-  LaunchedEffect(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) {
-    val currentIndex = listState.firstVisibleItemIndex
-    val currentOffset = listState.firstVisibleItemScrollOffset
-    
-    // Show FAB when at the top
-    if (currentIndex == 0 && currentOffset == 0) {
-      isFabVisible.value = true
-    } else {
-      // Calculate if scrolling down or up
-      val isScrollingDown = if (currentIndex != previousIndex.value) {
-        currentIndex > previousIndex.value
-      } else {
-        currentOffset > previousOffset.value
+  // snapshotFlow：避免滚动偏移量逐帧取消/重启 LaunchedEffect
+  LaunchedEffect(listState) {
+    snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+      .collect { (currentIndex, currentOffset) ->
+        // Show FAB when at the top
+        if (currentIndex == 0 && currentOffset == 0) {
+          isFabVisible.value = true
+        } else {
+          // Calculate if scrolling down or up
+          val isScrollingDown = if (currentIndex != previousIndex.value) {
+            currentIndex > previousIndex.value
+          } else {
+            currentOffset > previousOffset.value
+          }
+
+          // Hide when scrolling down, show when scrolling up
+          isFabVisible.value = !isScrollingDown
+        }
+
+        previousIndex.value = currentIndex
+        previousOffset.value = currentOffset
       }
-      
-      // Hide when scrolling down, show when scrolling up
-      isFabVisible.value = !isScrollingDown
-    }
-    
-    previousIndex.value = currentIndex
-    previousOffset.value = currentOffset
   }
 
   Box(modifier = modifier.fillMaxSize()) {

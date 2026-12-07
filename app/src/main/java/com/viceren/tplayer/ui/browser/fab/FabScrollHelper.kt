@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 
 /**
  * Common helper functions for FAB visibility based on scroll state
@@ -55,26 +56,31 @@ object FabScrollHelper {
         }
         
         // Update FAB visibility based on list scroll direction
-        LaunchedEffect(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset, justChangedStates.intValue) {
-            // Only process scroll events (not state changes) after a brief delay
-            // This prevents the FAB from hiding when switching tabs
-            if (justChangedStates.intValue > 0) {
-                // Update previous values without changing visibility
-                previousListIndex.intValue = listState.firstVisibleItemIndex
-                previousListScrollOffset.intValue = listState.firstVisibleItemScrollOffset
-                return@LaunchedEffect
-            }
-            
-            updateFabVisibility(
-                isFabVisible, 
-                listState.firstVisibleItemIndex,
-                listState.firstVisibleItemScrollOffset,
-                previousListIndex.intValue,
-                previousListScrollOffset.intValue
-            )
-            
-            previousListIndex.intValue = listState.firstVisibleItemIndex
-            previousListScrollOffset.intValue = listState.firstVisibleItemScrollOffset
+        // 用 snapshotFlow 而不是把滚动偏移量作为 LaunchedEffect key：偏移量
+        // 逐像素变化会让每个滚动帧都取消并重启协程（滚动掉帧的隐形元凶）。
+        LaunchedEffect(listState, justChangedStates) {
+            snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+                .collect { (currentIndex, currentScrollOffset) ->
+                    // Only process scroll events (not state changes) after a brief delay
+                    // This prevents the FAB from hiding when switching tabs
+                    if (justChangedStates.intValue > 0) {
+                        // Update previous values without changing visibility
+                        previousListIndex.intValue = currentIndex
+                        previousListScrollOffset.intValue = currentScrollOffset
+                        return@collect
+                    }
+
+                    updateFabVisibility(
+                        isFabVisible,
+                        currentIndex,
+                        currentScrollOffset,
+                        previousListIndex.intValue,
+                        previousListScrollOffset.intValue
+                    )
+
+                    previousListIndex.intValue = currentIndex
+                    previousListScrollOffset.intValue = currentScrollOffset
+                }
         }
         
         // Reset the state change counter after a short delay
@@ -87,25 +93,29 @@ object FabScrollHelper {
         
         // Update FAB visibility based on grid scroll direction (if grid state is provided)
         if (gridState != null) {
-            LaunchedEffect(gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset, justChangedStates.intValue) {
-                // Skip processing during tab changes
-                if (justChangedStates.intValue > 0) {
-                    // Update previous values without changing visibility
-                    previousGridIndex.intValue = gridState.firstVisibleItemIndex
-                    previousGridScrollOffset.intValue = gridState.firstVisibleItemScrollOffset
-                    return@LaunchedEffect
-                }
-                
-                updateFabVisibility(
-                    isFabVisible,
-                    gridState.firstVisibleItemIndex,
-                    gridState.firstVisibleItemScrollOffset,
-                    previousGridIndex.intValue,
-                    previousGridScrollOffset.intValue
-                )
-                
-                previousGridIndex.intValue = gridState.firstVisibleItemIndex
-                previousGridScrollOffset.intValue = gridState.firstVisibleItemScrollOffset
+            // 同 list：snapshotFlow 避免滚动偏移量逐帧重启 LaunchedEffect
+            LaunchedEffect(gridState, justChangedStates) {
+                snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
+                    .collect { (currentIndex, currentScrollOffset) ->
+                        // Skip processing during tab changes
+                        if (justChangedStates.intValue > 0) {
+                            // Update previous values without changing visibility
+                            previousGridIndex.intValue = currentIndex
+                            previousGridScrollOffset.intValue = currentScrollOffset
+                            return@collect
+                        }
+
+                        updateFabVisibility(
+                            isFabVisible,
+                            currentIndex,
+                            currentScrollOffset,
+                            previousGridIndex.intValue,
+                            previousGridScrollOffset.intValue
+                        )
+
+                        previousGridIndex.intValue = currentIndex
+                        previousGridScrollOffset.intValue = currentScrollOffset
+                    }
             }
         }
         
