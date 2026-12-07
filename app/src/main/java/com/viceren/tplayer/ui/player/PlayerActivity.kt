@@ -67,6 +67,7 @@ import `is`.xyz.mpv.Utils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
@@ -252,6 +253,13 @@ class PlayerActivity :
   private var mpvInitialized = false // Track MPV initialization state
   private var savePlaybackStateJob: kotlinx.coroutines.Job? = null // Track ongoing save job
   private var thumbnailJob: kotlinx.coroutines.Job? = null // 通知缩略图异步生成任务
+
+  // FILE_LOADED 兜底（#44）：每次请求加载文件 loadEpoch+1；事件或兜底命中后
+  // 记录 handledLoadEpoch。某些时序下事件可能丢失（observer 注册/初始化竞态），
+  // 导致 handleFileLoaded() 不执行——进度恢复、后台播放服务/通知、缩略图、
+  // PiP 全部不触发（真机对照实验确认的既有问题）。
+  private var loadEpoch = 0
+  private var handledLoadEpoch = -1
 
   /**
    * 播放状态落库的移交作用域：onDestroy 时把未完成的保存任务交到这里，
@@ -439,7 +447,10 @@ class PlayerActivity :
     // Set HTTP headers (including referer) BEFORE playing the file
     setHttpHeadersFromExtras(intent.extras)
 
-    getPlayableUri(intent)?.let(player::playFile)
+    getPlayableUri(intent)?.let {
+      player.playFile(it)
+      onFileLoadRequested()
+    }
 
     // Only set orientation immediately if NOT in Video mode
     // For Video mode, wait for video-params/aspect to become available
@@ -1777,7 +1788,11 @@ class PlayerActivity :
   internal fun event(eventId: Int) {
     when (eventId) {
       MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> {
-        handleFileLoaded()
+        // 兜底可能已抢先处理过该世代（事件迟到），避免 handleFileLoaded 跑两次
+        if (handledLoadEpoch != loadEpoch) {
+          handledLoadEpoch = loadEpoch
+          handleFileLoaded()
+        }
         isReady = true
       }
 
@@ -1795,6 +1810,38 @@ class PlayerActivity :
    * Initializes playback state, loads saved playback data, restores custom settings,
    * applies user preferences, and sets up metadata and media session.
    */
+  /**
+   * 标记一次文件加载请求，并安排延迟兜底（#44）。
+   *
+   * 若 FILE_LOADED 事件未在预期时间内到达，而 MPV 已确实加载了文件
+   * （seekable 且 duration 可得），则补一次 handleFileLoaded()。
+   * 网络流加载较慢时轮询会持续到约 7.4s；事件正常到达时立即停止轮询。
+   */
+  private fun onFileLoadRequested() {
+    val epoch = ++loadEpoch
+    lifecycleScope.launch {
+      var attempt = 0
+      while (isActive && attempt < FILE_LOADED_BACKFILL_DELAYS_MS.size) {
+        kotlinx.coroutines.delay(FILE_LOADED_BACKFILL_DELAYS_MS[attempt])
+        attempt++
+        if (handledLoadEpoch == epoch) return@launch
+        val loaded = runCatching {
+          // filename 在 mpv 成功打开文件后即有值；seekable/duration 作为兜底信号
+          !mpv.getPropertyString("filename").isNullOrBlank() ||
+            mpv.getPropertyBoolean("seekable") == true ||
+            (mpv.getPropertyDouble("duration") ?: 0.0) > 0.0
+        }.getOrDefault(false)
+        if (loaded) {
+          Log.w(TAG, "FILE_LOADED event missed (epoch=$epoch), applying backfill")
+          handledLoadEpoch = epoch
+          handleFileLoaded()
+          isReady = true
+          return@launch
+        }
+      }
+    }
+  }
+
   private fun handleFileLoaded() {
     // Extract fileName from intent only if not already set
     // This preserves fileName set in onNewIntent or onCreate
@@ -2556,6 +2603,7 @@ class PlayerActivity :
       lifecycleScope.launch(Dispatchers.Default) {
         mpv.command("loadfile", uri)
       }
+      onFileLoadRequested()
     }
   }
 
@@ -3407,6 +3455,7 @@ class PlayerActivity :
     lifecycleScope.launch(Dispatchers.Default) {
       mpv.command("loadfile", playableUri)
     }
+    onFileLoadRequested()
 
     // Update media title (this will trigger UI update)
     // Don't force media-title for m3u/m3u8 streams - let MPV provide it
@@ -3721,6 +3770,9 @@ class PlayerActivity :
      * General tag for logging from PlayerActivity.
      */
     const val TAG = "mpvex"
+
+    /** FILE_LOADED 兜底轮询间隔（ms）：指数退避，共 4 次约 7.4s */
+    private val FILE_LOADED_BACKFILL_DELAYS_MS = longArrayOf(400, 1_000, 2_000, 4_000)
 
     /** 通知/媒体会话缩略图的目标边长（px）：足够清晰，远小于 1080 截帧的开销 */
     private const val NOTIFICATION_ART_SIZE_PX = 512

@@ -122,9 +122,13 @@ class PlaylistDetailViewModel(
               // Get all videos from those folders (uses cache)
               val allVideos = MediaFileRepository.getVideosForBuckets(getApplication(), bucketIds)
 
+              // 路径 -> Video 索引（#28）：原实现每个播放项都对全量视频 find 一次，
+              // 大播放列表 × 关联文件夹全部视频 = O(项×视频) 的字符串比较
+              val videosByPath = allVideos.associateBy { it.path }
+
               // Match videos by path, maintaining playlist order
               val videoItems = items.mapNotNull { item ->
-                val matchedVideo = allVideos.find { video -> video.path == item.filePath }
+                val matchedVideo = videosByPath[item.filePath]
                 if (matchedVideo != null) {
                   PlaylistVideoItem(item, matchedVideo)
                 } else {
@@ -200,8 +204,10 @@ class PlaylistDetailViewModel(
             File(item.filePath).parent ?: ""
           }.toSet()
           val allVideos = MediaFileRepository.getVideosForBuckets(getApplication(), bucketIds)
+          // 路径索引（#28）：避免每个播放项线性扫描全量视频
+          val videosByPath = allVideos.associateBy { it.path }
           val videoItems = items.mapNotNull { item ->
-            allVideos.find { video -> video.path == item.filePath }?.let { video ->
+            videosByPath[item.filePath]?.let { video ->
               PlaylistVideoItem(item, video)
             }
           }

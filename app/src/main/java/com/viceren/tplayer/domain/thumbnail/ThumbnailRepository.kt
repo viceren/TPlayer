@@ -91,7 +91,7 @@ class ThumbnailRepository(
       val deferred =
         async {
           try {
-            loadFromDisk(video)?.let { thumbnail ->
+            loadFromDisk(video, maxOf(widthPx, heightPx))?.let { thumbnail ->
               memoryCache.put(key, thumbnail)
               _thumbnailReadyKeys.tryEmit(key)
               return@async thumbnail
@@ -150,7 +150,7 @@ class ThumbnailRepository(
       
       val key = thumbnailKey(video, widthPx, heightPx)
       synchronized(memoryCache) { memoryCache.get(key) }?.let { return@withContext it }
-      loadFromDisk(video)?.let { thumbnail ->
+      loadFromDisk(video, maxOf(widthPx, heightPx))?.let { thumbnail ->
         synchronized(memoryCache) { memoryCache.put(key, thumbnail) }
         return@withContext thumbnail
       }
@@ -249,8 +249,12 @@ class ThumbnailRepository(
       val base = video.path.ifBlank { video.uri.toString() }
       return "$base|network"
     }
-    
-    return "${video.size}|${video.dateModified}|${video.duration}"
+    // 必须包含文件身份：仅用 size|dateModified|duration 会让同规格的不同文件
+    // （互相复制、同参数录制的视频、duration 都尚未提取为 0 的情况）共享同一个
+    // 缓存 key，导致列表显示错误的缩略图；元数据补全后 duration 变化又会换 key、
+    // 重复生成。MediaStore id 唯一；缺失时退回 path。
+    val identity = if (video.id != 0L) "id${video.id}" else video.path
+    return "$identity|${video.size}|${video.dateModified}|${video.duration}"
   }
 
   private fun keyToFileName(key: String): String {
@@ -262,20 +266,45 @@ class ThumbnailRepository(
 
   private fun diskKey(video: Video): String {
     val baseKey = videoBaseKey(video)
+    // v2：缓存 key/文件名规则调整（身份字段 + 目标尺寸解码）后的版本号，
+    // 旧规则生成的孤儿文件自然失效，不会串台
     return if (isNetworkUrl(video.path)) {
-      "$baseKey|disk|d$diskCacheDimension|pos3"
+      "$baseKey|disk|d$diskCacheDimension|pos3|v2"
     } else {
-      "$baseKey|disk|d$diskCacheDimension"
+      "$baseKey|disk|d$diskCacheDimension|v2"
     }
   }
 
-  private fun loadFromDisk(video: Video): Bitmap? {
+  /**
+   * 从磁盘缓存解码缩略图。
+   *
+   * 磁盘文件固定为 [diskCacheDimension] 边长，而列表/网格的显示尺寸通常只有
+   * 128dp~160dp：全尺寸解码 ARGB_8888 每张约 4MB，且同一视频的列表与网格
+   * 各自缓存一份。按 [maxDimPx]（显示目标边长）二分采样，显著降低解码开销与
+   * 内存常驻。
+   */
+  private fun loadFromDisk(
+    video: Video,
+    maxDimPx: Int = diskCacheDimension,
+  ): Bitmap? {
     val diskFile = File(diskDir, keyToFileName(diskKey(video)))
     if (!diskFile.exists()) return null
     return runCatching {
+      val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      BitmapFactory.decodeFile(diskFile.absolutePath, bounds)
+      if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+
+      var sampleSize = 1
+      while (bounds.outWidth / (sampleSize * 2) >= maxDimPx &&
+        bounds.outHeight / (sampleSize * 2) >= maxDimPx
+      ) {
+        sampleSize *= 2
+      }
+
       val options =
         BitmapFactory.Options().apply {
           inPreferredConfig = Bitmap.Config.ARGB_8888
+          inSampleSize = sampleSize
         }
       BitmapFactory.decodeFile(diskFile.absolutePath, options)
     }.getOrNull()

@@ -100,10 +100,20 @@
 
 ### 迭代 3 / 里程碑（待排期）
 
+### 迭代 3 —— 已实施（2026-12-07）
+
+| # | 项目 | 落地 | 状态 |
+|---|---|---|---|
+| #44 | FILE_LOADED 丢失兜底 | `onFileLoadRequested()`：每次加载请求 `loadEpoch+1`，事件或兜底命中后记录 `handledLoadEpoch` 防重；400ms/1s/2s/4s 指数轮询，`filename`/`seekable`/`duration` 任一可用即补发 `handleFileLoaded()`；接入 onCreate / onNewIntent / loadPlaylistItem 三个加载点 | ✅ **真机验证通过** |
+| #18 | 缩略图缓存串台 | `videoBaseKey` 加入文件身份（MediaStore id / path）+ 磁盘缓存版本号 v2；`loadFromDisk` 按显示目标边长 `inSampleSize` 二分采样（1024px 全解码 4MB → 按需 0.25~1MB） | ✅ 构建验证（缓存 key 变化会一次性重建缩略图缓存，需真机浏览复核） |
+| #15 | 搜索防抖 | FileSystemBrowserScreen / FolderListScreen 搜索统一 250ms 防抖 + IO 线程执行 + 直接在 LaunchedEffect 内执行（键变化即取消旧扫描）+ 只接受与当前 query 一致的结果；顺手清理了 FileSystemBrowserScreen 里重复导入的 `kotlinx.coroutines.delay` | ✅ 构建验证 |
+| #28 | PlaylistDetail O(n²) | 两处 `allVideos.find{path}` 改 `associateBy { it.path }` 索引 | ✅ 构建验证 |
+
+### 里程碑（待排期）
+
 | 报告项 | 内容 | 方案要点 |
 |---|---|---|
 | #30 完整 | `-dontobfuscate` + 宽 keep | 移除 `-dontobfuscate`，JNI 触面用 `-keepnames` 精确化；BouncyCastle/SMBJ 逐条 `-whyareyoukeeping` 收窄；需完整回归（sherpa/JNI/序列化，真机） |
-| **#44（新发现）** | FILE_LOADED 竞态：外部 intent 冷启动时 `handleFileLoaded()` 未执行（既有问题，基线对照确认） | `setupMPV()` 注册 observer 后若文件已加载则补发一次 `handleFileLoaded()`，或把注册移到 `playFile` 之前；修复后真机验证后台服务/通知/画中画/进度恢复链路（含 B3 缩略图异步路径的实机触发） |
 | #33 完整 | SelectionManager 机制 | 改 `SelectionHandle` 接口 + 屏幕级 onDispose 两级清理 |
 | #34/#35/#4-C | 连接池与双 MediaSession | SMB 会话池（LFU+空闲超时）、FTP `setRestartOffset` 复用；MediaSession 统一由 Service 唯一持有 |
 | #32 后续 | repository 测试 | MockWebServer / 内存 SMB 假服务；`connectedStandardDebugAndroidTest` 接入设备轮 |
@@ -113,11 +123,16 @@
 | #41 | 启动性能 | `:macrobenchmark` + Baseline Profile；`App.onCreate` 的全盘扫描改 MediaStore 观察者 + WorkManager |
 | #42/#43 | SAF 迁移 / lint 基线清零 | SAF 目录浏览替代 `MANAGE_EXTERNAL_STORAGE`；437 条基线重建（`updateLintBaseline`）后按类型批量清理 |
 | #19 | N+1 查询 | DAO 加 `IN (:titles)` 批量查询 + `RecentlyPlayedEntity` 索引（随 schema 10 迁移） |
-| #15 | 搜索防抖 | `snapshotFlow{}.debounce(250).flatMapLatest` 移入 ViewModel |
 
 ---
 
-## 设备验收记录（真机：HONOR PNM-AN20 / Android 17 / API 37，2026-12-07）
+## 设备验收记录（真机：HONOR PNM-AN20 / Android 17 / API 37，2026-12-07 两次）
+
+> **adb 测试前置条件（重要经验）**：`am start` 以 shell 身份拉起播放器时，应用尚未被授予
+> `READ_MEDIA_VIDEO` 运行时权限，MediaStore 访问抛 `SecurityException: has no access`，
+> content:// 解析链全部失败 → 文件不加载。需先
+> `adb shell pm grant com.viceren.tplayer.debug android.permission.READ_MEDIA_VIDEO`
+> （通知还需 `POST_NOTIFICATIONS`）。早期若干轮"服务不启动"的误判即源于此。
 
 ### 通过项
 
@@ -129,13 +144,20 @@
 | 内存 | `dumpsys meminfo` 播放后 | ✅ TOTAL PSS ~180MB（含 onnxruntime/sherpa 原生库常驻），Java Heap ~14.5MB，无异常增长 |
 | 迭代 2 全量构建 | assemble/lint/lintVital + 41 单测 | ✅ BUILD SUCCESSFUL |
 
-### 已知既有行为（基线对照实验确认非本次回归）
+### 已知既有缺陷（真机实证，迭代 3 已修复）
 
-**MediaPlaybackService 在外部 VIEW intent 冷启动时不会启动**。表现：播放/暂停/保存进度均正常，但通知栏服务与后台播放链路未激活，日志无 `handleFileLoaded` 特征输出（`Starting background playback` / `Video mode aspect` 均无）。
-**对照方法**：构建改动前基线（89e569d）的 debug 包装机执行同一 adb 序列，行为完全一致（同样无服务启动、无 handleFileLoaded 日志）→ 判定为既有问题，非迭代 1/2 回归。
-**初步判断**：首个文件的 `MPV_EVENT_FILE_LOADED` 未送达 `PlayerObserver`（注册与 playFile 存在竞态，或事件先于注册发出），导致 `handleFileLoaded()` 未执行——连带影响起步时的播放状态恢复、后台播放服务/通知、以及本次 B3 缩略图异步路径的触发。
-**后续**：列入迭代 3 新增项 **#44（FILE_LOADED 竞态）**：在 `setupMPV()` 注册 observer 后若文件已加载则补发一次 `handleFileLoaded()`，或把注册移到 `playFile` 之前；需真机验证服务/通知与画中画路径。
-**注意**：该结论基于 adb 外部 intent 场景；App 内浏览列表进入播放器的路径未能在本机验证（设备上的 Xposed 钩子导致 uiautomator 不可用），需人工点播复核。
+**`MPV_EVENT_FILE_LOADED` 事件在首个文件加载时丢失**（真机实证，非 adb 环境特有）。表现：文件正常加载并渲染，但 `handleFileLoaded()` 不执行——起步时的播放状态恢复、后台播放服务/通知、缩略图、PiP 全部不触发；`MediaSessionService` 状态与实际不符。
+**修复（#44）**：`onFileLoadRequested()` 世代计数 + 指数轮询兜底，文件名/seekable/duration 任一可用即补发；三个加载点全部接入。
+**真机验证（授权 READ_MEDIA_VIDEO 后）**：
+```
+FILE_LOADED event missed (epoch=1), applying backfill
+Starting background playback for: VID_20240706_135612.mp4
+Service start and bind initiated
+Restored audio track: 1 (user selection) / Applied subtitle preferences / Saved recently played
+```
+- `MediaPlaybackService` ServiceRecord 在运行；常驻通知（`mpvex_playback_channel`，3 个媒体控制按钮，vis=PUBLIC）已发出
+- **B5/B6 的 1Hz 循环真机确认**：`GlobalDynCoordinator channel=mpvex_playback_channel` 每秒更新 + `onPlaybackStateChanged` 每秒轻量更新
+**遗留**：事件为何丢失未定位到根因（疑似 observer 注册与 mpv 核心首帧就绪的竞态）；当前由兜底覆盖，建议后续在 `setupMPV` 注册时机上继续排查。
 
 ---
 

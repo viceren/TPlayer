@@ -114,9 +114,10 @@ import com.viceren.tplayer.utils.media.MediaUtils
 import com.viceren.tplayer.utils.permission.PermissionUtils
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionStatus
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import my.nanihadesuka.compose.LazyColumnScrollbar
 import my.nanihadesuka.compose.ScrollbarSettings
@@ -394,77 +395,83 @@ fun FileSystemBrowserScreen(path: String? = null) {
   }
 
   LaunchedEffect(searchQuery, isSearching, isAtRoot, items) {
-    if (isSearching && searchQuery.isNotBlank()) {
-      isSearchLoading = true
-      coroutineScope.launch {
-        try {
-          val results = if (isAtRoot) {
-            // At storage roots - search across all storage volumes AND their parent directories
-            val allResults = mutableListOf<FileSystemItem>()
-            
-            // Get unique parent directories from storage volumes
-            val parentDirectories = items.filterIsInstance<FileSystemItem.Folder>()
-              .map { it.path }
-              .mapNotNull { path ->
-                // Extract parent directory (e.g., /storage/emulated/0 from /storage/emulated/0/DCIM)
-                val parentPath = java.io.File(path).parent
-                parentPath
-              }
-              .distinct()
-            
-            // Search in parent directories (like /storage/emulated/0) directly
-            parentDirectories.forEach { parentPath ->
-              try {
-                Log.d("FileSystemBrowserScreen", "Searching in parent directory: $parentPath")
-                val parentResults = com.viceren.tplayer.ui.browser.filesystem.searchRecursively(context, parentPath, searchQuery)
-                Log.d("FileSystemBrowserScreen", "Found ${parentResults.size} results in parent $parentPath")
-                allResults.addAll(parentResults)
-              } catch (e: Exception) {
-                Log.e("FileSystemBrowserScreen", "Error searching parent directory $parentPath", e)
-              }
+    if (!isSearching || searchQuery.isBlank()) {
+      searchResults = emptyList()
+      return@LaunchedEffect
+    }
+    // 搜索防抖（#15）：原实现每敲一个字就发起一次全盘递归扫描；且用
+    // coroutineScope.launch 与 LaunchedEffect 生命周期解耦——旧扫描不会取消、
+    // 后到的旧结果还会覆盖新结果。改为：等用户停止输入再执行（debounce）；直接
+    // 在本协程内执行（键变化即取消上一次未完成扫描）；IO 线程执行；只接受与
+    // 当前 query 一致的结果（防乱序双保险）。
+    delay(SEARCH_DEBOUNCE_MS)
+    val query = searchQuery
+    isSearchLoading = true
+    try {
+      val results = withContext(Dispatchers.IO) {
+        if (isAtRoot) {
+          // At storage roots - search across all storage volumes AND their parent directories
+          val allResults = mutableListOf<FileSystemItem>()
+
+          // Get unique parent directories from storage volumes
+          val parentDirectories = items.filterIsInstance<FileSystemItem.Folder>()
+            .map { it.path }
+            .mapNotNull { path ->
+              // Extract parent directory (e.g., /storage/emulated/0 from /storage/emulated/0/DCIM)
+              java.io.File(path).parent
             }
-            
-            // Also search in the storage volume folders themselves (existing behavior)
-            items.filterIsInstance<FileSystemItem.Folder>().forEach { storageVolume ->
-              try {
-                Log.d("FileSystemBrowserScreen", "Searching in storage volume: ${storageVolume.path}")
-                val rootResults = com.viceren.tplayer.ui.browser.filesystem.searchRecursively(context, storageVolume.path, searchQuery)
-                Log.d("FileSystemBrowserScreen", "Found ${rootResults.size} results in ${storageVolume.path}")
-                allResults.addAll(rootResults)
-              } catch (e: Exception) {
-                Log.e("FileSystemBrowserScreen", "Error searching volume ${storageVolume.path}", e)
-              }
+            .distinct()
+
+          // Search in parent directories (like /storage/emulated/0) directly
+          parentDirectories.forEach { parentPath ->
+            try {
+              Log.d("FileSystemBrowserScreen", "Searching in parent directory: $parentPath")
+              val parentResults = com.viceren.tplayer.ui.browser.filesystem.searchRecursively(context, parentPath, query)
+              Log.d("FileSystemBrowserScreen", "Found ${parentResults.size} results in parent $parentPath")
+              allResults.addAll(parentResults)
+            } catch (e: Exception) {
+              Log.e("FileSystemBrowserScreen", "Error searching parent directory $parentPath", e)
             }
-            
-            // Remove duplicates based on file path
-            val uniqueResults = allResults.distinctBy { item ->
-              when (item) {
-                is FileSystemItem.VideoFile -> item.video.path
-                is FileSystemItem.Folder -> item.path
-              }
-            }
-            
-            Log.d("FileSystemBrowserScreen", "Total search results after deduplication: ${uniqueResults.size}")
-            uniqueResults
-          } else if (currentPath != null) {
-            // In a specific directory - search from there
-            Log.d("FileSystemBrowserScreen", "Searching in directory: $currentPath")
-            val results = com.viceren.tplayer.ui.browser.filesystem.searchRecursively(context, currentPath, searchQuery)
-            Log.d("FileSystemBrowserScreen", "Found ${results.size} results in $currentPath")
-            results
-          } else {
-            emptyList()
           }
-          searchResults = results
-        } catch (e: Exception) {
-          Log.e("FileSystemBrowserScreen", "Error during search", e)
-          searchResults = emptyList()
-        } finally {
-          isSearchLoading = false
+
+          // Also search in the storage volume folders themselves (existing behavior)
+          items.filterIsInstance<FileSystemItem.Folder>().forEach { storageVolume ->
+            try {
+              Log.d("FileSystemBrowserScreen", "Searching in storage volume: ${storageVolume.path}")
+              val rootResults = com.viceren.tplayer.ui.browser.filesystem.searchRecursively(context, storageVolume.path, query)
+              Log.d("FileSystemBrowserScreen", "Found ${rootResults.size} results in ${storageVolume.path}")
+              allResults.addAll(rootResults)
+            } catch (e: Exception) {
+              Log.e("FileSystemBrowserScreen", "Error searching volume ${storageVolume.path}", e)
+            }
+          }
+
+          // Remove duplicates based on file path
+          val uniqueResults = allResults.distinctBy { item ->
+            when (item) {
+              is FileSystemItem.VideoFile -> item.video.path
+              is FileSystemItem.Folder -> item.path
+            }
+          }
+
+          Log.d("FileSystemBrowserScreen", "Total search results after deduplication: ${uniqueResults.size}")
+          uniqueResults
+        } else if (currentPath != null) {
+          // In a specific directory - search from there
+          Log.d("FileSystemBrowserScreen", "Searching in directory: $currentPath")
+          com.viceren.tplayer.ui.browser.filesystem.searchRecursively(context, currentPath, query)
+        } else {
+          emptyList()
         }
       }
-    } else {
+      if (query == searchQuery) {
+        searchResults = results
+      }
+    } catch (e: Exception) {
+      Log.e("FileSystemBrowserScreen", "Error during search", e)
       searchResults = emptyList()
+    } finally {
+      isSearchLoading = false
     }
   }
 
@@ -1038,6 +1045,12 @@ fun FileSystemBrowserScreen(path: String? = null) {
     )
   }
 }
+
+/**
+ * 搜索防抖窗口（#15）：用户停止输入这么久之后才真正发起扫描。
+ * 文件/文件夹浏览（FileSystemBrowserScreen / FolderListScreen）共用。
+ */
+const val SEARCH_DEBOUNCE_MS = 250L
 
 /**
  * Recursively searches for files matching the query in a directory and its subdirectories

@@ -107,6 +107,7 @@ import com.viceren.tplayer.ui.browser.dialogs.ViewModeSelector
 import com.viceren.tplayer.ui.browser.dialogs.VisibilityToggle
 import com.viceren.tplayer.ui.browser.filesystem.FileSystemDirectoryScreen
 import com.viceren.tplayer.ui.browser.filesystem.FileSystemBrowserRootScreen
+import com.viceren.tplayer.ui.browser.filesystem.SEARCH_DEBOUNCE_MS
 import com.viceren.tplayer.ui.browser.selection.rememberSelectionManager
 import com.viceren.tplayer.ui.browser.sheets.PlayLinkSheet
 import com.viceren.tplayer.ui.browser.states.EmptyState
@@ -119,7 +120,10 @@ import com.viceren.tplayer.utils.permission.PermissionUtils
 import com.viceren.tplayer.utils.sort.SortUtils
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import my.nanihadesuka.compose.LazyColumnScrollbar
 import my.nanihadesuka.compose.LazyVerticalGridScrollbar
@@ -197,21 +201,26 @@ object FolderListScreen : Screen {
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
 
-    // Search logic
+    // Search logic（防抖 #15：等用户停止输入再执行，IO 线程执行；LaunchedEffect
+    // 键变化即取消上一次未完成扫描，后到结果不会覆盖新结果）
     LaunchedEffect(searchQuery, isSearching) {
-      if (isSearching && searchQuery.isNotBlank()) {
-        isSearchLoading = true
-        try {
-          val results = searchFoldersAndVideos(context, searchQuery)
-          searchResults = results
-        } catch (e: Exception) {
-          Log.e("FolderListScreen", "Error during search", e)
-          searchResults = emptyList()
-        } finally {
-          isSearchLoading = false
-        }
-      } else {
+      if (!isSearching || searchQuery.isBlank()) {
         searchResults = emptyList()
+        isSearchLoading = false
+        return@LaunchedEffect
+      }
+      delay(SEARCH_DEBOUNCE_MS)
+      val query = searchQuery
+      isSearchLoading = true
+      try {
+        val results = withContext(Dispatchers.IO) { searchFoldersAndVideos(context, query) }
+        if (query == searchQuery) {
+          searchResults = results
+        }
+      } catch (e: Exception) {
+        Log.e("FolderListScreen", "Error during search", e)
+        searchResults = emptyList()
+      } finally {
         isSearchLoading = false
       }
     }
