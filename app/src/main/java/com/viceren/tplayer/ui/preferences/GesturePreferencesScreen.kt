@@ -141,13 +141,13 @@ object GesturePreferencesScreen : Screen {
               text = {
                 Column {
                   Text(
-                    text = "输入自定义快进时长，单位为秒（1-120）",
+                    text = stringResource(R.string.gesture_custom_seek_hint),
                     modifier = Modifier.padding(bottom = 8.dp),
                   )
                   OutlinedTextField(
                     value = customSeekValue,
                     onValueChange = { customSeekValue = it },
-                    label = { Text("秒") },
+                    label = { Text(stringResource(R.string.seconds)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -183,10 +183,10 @@ object GesturePreferencesScreen : Screen {
             onValueChange = { preferences.doubleTapSeekAreaWidth.set(it) },
             values = seekAreaValues,
             valueToText = { AnnotatedString("${it}%") },
-            title = { Text(text = "双击快进区域宽度") },
+            title = { Text(text = stringResource(R.string.gesture_double_tap_seek_area_width)) },
             summary = {
               Text(
-                text = "当前：${doubleTapSeekAreaWidth}%",
+                text = stringResource(R.string.gesture_double_tap_seek_area_current, doubleTapSeekAreaWidth),
                 color = MaterialTheme.colorScheme.outline,
               )
             },

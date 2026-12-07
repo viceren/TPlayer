@@ -22,10 +22,12 @@ import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.viceren.tplayer.R
 import com.viceren.tplayer.utils.media.CopyPasteOps
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -162,7 +164,7 @@ fun FileOperationProgressDialog(
             ),
           shape = MaterialTheme.shapes.extraLarge,
         ) {
-          Text("完成", fontWeight = FontWeight.Bold)
+          Text(stringResource(R.string.done), fontWeight = FontWeight.Bold)
         }
       } else {
         TextButton(
@@ -174,7 +176,7 @@ fun FileOperationProgressDialog(
             contentDescription = "取消",
             modifier = Modifier.padding(end = 4.dp),
           )
-          Text("取消", fontWeight = FontWeight.Medium)
+          Text(stringResource(R.string.generic_cancel), fontWeight = FontWeight.Medium)
         }
       }
     },

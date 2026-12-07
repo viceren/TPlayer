@@ -29,10 +29,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.viceren.tplayer.R
 import com.viceren.tplayer.domain.network.NetworkConnection
 import com.viceren.tplayer.domain.network.NetworkProtocol
 
@@ -105,7 +107,7 @@ fun EditConnectionSheet(
               OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("名称", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { Text(stringResource(R.string.name), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.weight(0.60f),
                 singleLine = true,
               )
@@ -120,7 +122,7 @@ fun EditConnectionSheet(
                   value = protocol.displayName,
                   onValueChange = { },
                   readOnly = true,
-                  label = { Text("协议", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                  label = { Text(stringResource(R.string.protocol), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                   trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = protocolMenuExpanded) },
                   modifier = Modifier
                     .fillMaxWidth()
@@ -148,7 +150,7 @@ fun EditConnectionSheet(
             OutlinedTextField(
               value = host,
               onValueChange = { host = it },
-              label = { Text("主机/IP 地址", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+              label = { Text(stringResource(R.string.host_address), maxLines = 1, overflow = TextOverflow.Ellipsis) },
               modifier = Modifier.fillMaxWidth(),
               singleLine = true,
               placeholder = { Text("192.168.1.100", maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -163,7 +165,7 @@ fun EditConnectionSheet(
               OutlinedTextField(
                 value = port,
                 onValueChange = { port = it },
-                label = { Text("端口", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { Text(stringResource(R.string.port), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.weight(0.3f),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -173,7 +175,7 @@ fun EditConnectionSheet(
               OutlinedTextField(
                 value = path,
                 onValueChange = { path = it },
-                label = { Text("路径", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { Text(stringResource(R.string.path), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.weight(0.7f),
                 singleLine = true,
                 placeholder = { Text("/", maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -190,7 +192,7 @@ fun EditConnectionSheet(
                 onCheckedChange = { isAnonymous = it },
               )
               Spacer(modifier = Modifier.width(8.dp))
-              Text("匿名/访客访问")
+              Text(stringResource(R.string.anonymous_guest_access))
             }
             
             // HTTPS checkbox (only for WebDAV)
@@ -212,7 +214,7 @@ fun EditConnectionSheet(
                   },
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("使用 HTTPS（安全连接）")
+                Text(stringResource(R.string.use_https))
               }
             }
 
@@ -225,7 +227,7 @@ fun EditConnectionSheet(
           OutlinedTextField(
             value = username,
             onValueChange = { username = it },
-            label = { Text("用户名", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            label = { Text(stringResource(R.string.username), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             modifier = Modifier.weight(0.50f),
             singleLine = true,
             enabled = !isAnonymous,
@@ -235,7 +237,7 @@ fun EditConnectionSheet(
           OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            label = { Text("密码", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            label = { Text(stringResource(R.string.password), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             modifier = Modifier.weight(0.50f),
             singleLine = true,
             enabled = !isAnonymous,

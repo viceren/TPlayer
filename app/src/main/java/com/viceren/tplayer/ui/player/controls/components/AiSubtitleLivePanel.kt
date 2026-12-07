@@ -30,9 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `is`.xyz.mpv.MPVLib
+import com.viceren.tplayer.R
 import android.util.Log
 import com.viceren.tplayer.domain.ai.AiSubtitleService
 import com.viceren.tplayer.preferences.SubtitlesPreferences
@@ -347,7 +349,11 @@ fun AiSubtitleLivePanel(modifier: Modifier = Modifier) {
             }
           },
         ) {
-          Text("停止", color = Color(0xFFFF8A80), style = MaterialTheme.typography.labelMedium)
+          Text(
+            stringResource(R.string.stop),
+            color = Color(0xFFFF8A80),
+            style = MaterialTheme.typography.labelMedium,
+          )
         }
       }
 

@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import com.viceren.tplayer.R
+import androidx.compose.ui.res.stringResource
 import com.viceren.tplayer.utils.media.OpenDocumentTreeContract
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -301,7 +303,7 @@ data class VideoListScreen(
         if (sortedVideosWithInfo.isNotEmpty()) {
           TooltipBox(
             positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-            tooltip = { PlainTooltip { Text("播放最近播放的视频或第一个视频") } },
+            tooltip = { PlainTooltip { Text(stringResource(R.string.play_recent_or_first)) } },
             state = rememberTooltipState(),
           ) {
             FloatingActionButton(
@@ -521,7 +523,7 @@ data class VideoListScreen(
             androidx.compose.material3.Button(
               onClick = { showPrivateSpaceCompletionDialog.value = false },
             ) {
-              Text("关闭")
+              Text(stringResource(R.string.close))
             }
           },
         )

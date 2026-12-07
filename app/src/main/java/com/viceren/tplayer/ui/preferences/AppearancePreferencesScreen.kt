@@ -482,7 +482,7 @@ object AppearancePreferencesScreen : Screen {
                                 },
                                 textField = { value, onValueChange, _ ->
                                   Column {
-                                    Text("顺序：home,browser,search,settings")
+                                    Text(stringResource(R.string.tab_order_hint))
                                     TextField(
                                       value,
                                       onValueChange,

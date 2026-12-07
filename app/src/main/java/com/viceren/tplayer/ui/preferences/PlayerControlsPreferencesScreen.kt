@@ -135,7 +135,7 @@ object PlayerControlsPreferencesScreen : Screen {
         ) {
           // Landscape Controls Section
           item {
-            PreferenceSectionHeader(title = "横屏控制")
+            PreferenceSectionHeader(title = stringResource(R.string.landscape_controls))
           }
           
           item {
@@ -172,7 +172,7 @@ object PlayerControlsPreferencesScreen : Screen {
           
           // Portrait Controls Section
           item {
-            PreferenceSectionHeader(title = "竖屏控制")
+            PreferenceSectionHeader(title = stringResource(R.string.portrait_controls))
           }
 
           item {
@@ -190,7 +190,7 @@ object PlayerControlsPreferencesScreen : Screen {
           
           // Seekbar Section
           item {
-            PreferenceSectionHeader(title = "进度条样式")
+            PreferenceSectionHeader(title = stringResource(R.string.progress_bar_style))
           }
 
           item {
@@ -223,7 +223,7 @@ object PlayerControlsPreferencesScreen : Screen {
           
           // Appearance Section
           item {
-            PreferenceSectionHeader(title = "外观")
+            PreferenceSectionHeader(title = stringResource(R.string.appearance_section))
           }
           
           item {
@@ -275,7 +275,7 @@ object PlayerControlsPreferencesScreen : Screen {
                 summary = {
                   Text(
                     text = if (isCustomTimeValue) {
-                      "自定义（$playerTimeToDisappear 毫秒）"
+                      stringResource(R.string.custom_hide_time, playerTimeToDisappear)
                     } else {
                       "$playerTimeToDisappear ms"
                     },
@@ -295,13 +295,13 @@ object PlayerControlsPreferencesScreen : Screen {
                       .verticalScroll(rememberScrollState()),
                   ) {
                     Text(
-                      text = "输入自定义隐藏时间，单位为毫秒",
+                      text = stringResource(R.string.controls_hide_time_hint),
                       modifier = Modifier.padding(bottom = 8.dp),
                     )
                     OutlinedTextField(
                       value = customTimeValue,
                       onValueChange = { customTimeValue = it },
-                      label = { Text("毫秒") },
+                      label = { Text(stringResource(R.string.milliseconds)) },
                       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                       modifier = Modifier.fillMaxWidth(),
                       singleLine = true,
@@ -441,7 +441,7 @@ object PlayerControlsPreferencesScreen : Screen {
                 },
                 textField = { value, onValueChange, _ ->
                   Column {
-                    Text("模板：mpv_snapshot_{timestamp}.{ext}")
+                    Text(stringResource(R.string.screenshot_template))
                     TextField(
                       value,
                       onValueChange,
@@ -1270,7 +1270,7 @@ object PlayerControlsPreferencesScreen : Screen {
       IconButton(onClick = onClick) {
         Icon(
           imageVector = Icons.Outlined.Edit,
-          contentDescription = "编辑 $title",
+          contentDescription = stringResource(R.string.edit_title, title),
           tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
@@ -1293,7 +1293,7 @@ object PlayerControlsPreferencesScreen : Screen {
     ) {
       if (buttons.isEmpty()) {
         Text(
-          "无", // TODO: strings
+          stringResource(R.string.none_label),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.outline,
         )

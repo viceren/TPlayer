@@ -12,19 +12,20 @@ import com.viceren.tplayer.domain.translate.MlKitTranslator
 import com.viceren.tplayer.domain.translate.SubtitleTranslationManager
 import com.viceren.tplayer.repository.wyzie.WyzieSearchRepository
 import com.viceren.tplayer.repository.xunlei.XunleiSubtitleRepository
+import com.viceren.tplayer.ui.player.MpvGateway
+import com.viceren.tplayer.ui.player.MpvGatewayImpl
 import okhttp3.OkHttpClient
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import org.koin.android.ext.koin.androidContext
-import java.util.concurrent.TimeUnit
 
 val domainModule = module {
-    single {
-        OkHttpClient.Builder()
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .build()
-    }
+    // MPV 绑定层统一入口：真实实现转发到 AAR 单例，测试可覆盖为内存假实现
+    single<MpvGateway> { MpvGatewayImpl() }
+    // 网络客户端统一走 HttpClients，避免每个模块各自 new 出独立连接池
+    single<OkHttpClient> { HttpClients.default }
+    // 大文件下载客户端（AI 模型 / GGUF）：读超时放宽到 120s
+    single(named("download")) { HttpClients.download }
     single { Anime4KManager(androidContext()) }
     single { WyzieSearchRepository(androidContext(), get(), get(), get()) }
     single { XunleiSubtitleRepository(androidContext(), get(), get(), get()) }

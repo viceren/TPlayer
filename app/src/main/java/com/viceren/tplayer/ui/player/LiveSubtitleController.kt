@@ -3,7 +3,6 @@ package com.viceren.tplayer.ui.player
 import android.content.Context
 import android.net.Uri
 import android.util.Log
-import `is`.xyz.mpv.MPVLib
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,6 +26,7 @@ import java.io.File
 class LiveSubtitleController(
   private val context: Context,
   private val transcriber: AiSubtitleTranscriber,
+  private val mpv: MpvGateway,
 ) {
   companion object {
     private const val TAG = "LiveSubtitleController"
@@ -145,8 +145,8 @@ class LiveSubtitleController(
   }
 
   private fun currentPositionMs(): Long =
-    ((MPVLib.getPropertyString("time-pos")?.toDoubleOrNull() ?: 0.0) * 1000L).toLong()
+    ((mpv.getPropertyString("time-pos")?.toDoubleOrNull() ?: 0.0) * 1000L).toLong()
 
   private fun isPaused(): Boolean =
-    MPVLib.getPropertyString("pause") == "yes"
+    mpv.getPropertyString("pause") == "yes"
 }

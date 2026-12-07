@@ -3,7 +3,6 @@ package com.viceren.tplayer.utils.media
 import android.util.Log
 import com.viceren.tplayer.repository.NetworkRepository
 import com.viceren.tplayer.ui.browser.networkstreaming.proxy.NetworkStreamingProxy
-import `is`.xyz.mpv.MPVLib
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
@@ -18,6 +17,7 @@ import java.util.Locale
 object AudioOps : KoinComponent {
   private const val TAG = "AudioOps"
   private val networkRepository: NetworkRepository by inject()
+  private val mpv: com.viceren.tplayer.ui.player.MpvGateway by inject()
 
   private fun shouldSkipNetworkAudioAutoload(videoFilePath: String, videoFileName: String): Boolean {
     val p = videoFilePath.lowercase(Locale.getDefault())
@@ -145,12 +145,12 @@ object AudioOps : KoinComponent {
 
           // Use "select" for the first audio, "auto" for others
           val flag = if (index == 0) "select" else "auto"
-          MPVLib.command("audio-add", proxyUrl, flag)
+          mpv.command("audio-add", proxyUrl, flag)
 
-          val trackCountAfter = MPVLib.getPropertyInt("track-list/count") ?: 0
+          val trackCountAfter = mpv.getPropertyInt("track-list/count") ?: 0
           if (trackCountAfter > 0) {
             val newTrackIndex = trackCountAfter - 1
-            MPVLib.setPropertyString("track-list/$newTrackIndex/title", displayName)
+            mpv.setPropertyString("track-list/$newTrackIndex/title", displayName)
             Log.d(TAG, "Loaded network audio: '$displayName' (track $newTrackIndex) via proxy (flag=$flag)")
           } else {
             Log.d(TAG, "Loaded network audio: '$displayName' via proxy (flag=$flag)")
@@ -184,7 +184,7 @@ object AudioOps : KoinComponent {
         audioFiles.forEachIndexed { index, audio ->
           // MPV command format: audio-add <url> [<flags> [<title>]]
           val flag = if (index == 0) "select" else "auto"
-          MPVLib.command("audio-add", audio.absolutePath, flag, audio.name)
+          mpv.command("audio-add", audio.absolutePath, flag, audio.name)
           Log.d(TAG, "Loaded local audio: ${audio.name} (flag=$flag)")
         }
       }
@@ -215,7 +215,7 @@ object AudioOps : KoinComponent {
       val audioUrl = "$baseUrl$baseName.$ext"
       try {
         val flag = if (index == 0) "select" else "auto"
-        MPVLib.command("audio-add", audioUrl, flag, "$baseName.$ext")
+        mpv.command("audio-add", audioUrl, flag, "$baseName.$ext")
         Log.d(TAG, "Attempting to load network audio: $audioUrl (flag=$flag)")
       } catch (e: Exception) {
         Log.d(TAG, "Could not load network audio $audioUrl: ${e.message}")

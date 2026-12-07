@@ -14,7 +14,6 @@ import okhttp3.Request
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
-import java.util.concurrent.TimeUnit
 
 /**
  * 本地 GGUF 翻译模型的存放与获取（导入 / 下载）。
@@ -23,7 +22,7 @@ import java.util.concurrent.TimeUnit
  */
 class LlmModelStore(
     private val context: Context,
-    private val client: OkHttpClient,
+    @Suppress("unused") private val client: OkHttpClient,
 ) {
     companion object {
         private const val TAG = "LlmModelStore"
@@ -111,12 +110,9 @@ class LlmModelStore(
     )
 
     // 大文件下载：放宽读超时，避免弱网下被误判失败
-    private val downloadClient: OkHttpClient = client.newBuilder()
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
-        .writeTimeout(120, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .build()
+    // 大文件下载客户端统一从 HttpClients.download 取（读超时 120s），
+    // 与 AI 字幕模型下载共享连接池
+    private val downloadClient: OkHttpClient get() = com.viceren.tplayer.di.HttpClients.download
 
     fun modelDir(): File = File(context.filesDir, "llm").apply { mkdirs() }
 

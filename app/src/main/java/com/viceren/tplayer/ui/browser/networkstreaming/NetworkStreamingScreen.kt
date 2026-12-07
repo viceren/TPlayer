@@ -52,6 +52,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.viceren.tplayer.R
+import androidx.compose.ui.res.stringResource
 import com.viceren.tplayer.domain.network.NetworkConnection
 import com.viceren.tplayer.presentation.Screen
 import com.viceren.tplayer.ui.browser.components.BrowserTopBar
@@ -146,7 +148,7 @@ object NetworkStreamingScreen : Screen {
           ExtendedFloatingActionButton(
             onClick = { showAddSheet = true },
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text("添加连接") },
+            text = { Text(stringResource(R.string.add_connection)) },
             modifier = Modifier.padding(bottom = navigationBarHeight)
           )
         }
@@ -313,7 +315,7 @@ private fun StreamLinkSection(
         OutlinedTextField(
           value = linkUrl,
           onValueChange = { linkUrl = it },
-          label = { Text("视频 URL") },
+          label = { Text(stringResource(R.string.video_url)) },
           placeholder = {
             Text(
               text = "https://example.com/video.mp4",

@@ -3,7 +3,6 @@ package com.viceren.tplayer.utils.media
 import android.util.Log
 import com.viceren.tplayer.repository.NetworkRepository
 import com.viceren.tplayer.ui.browser.networkstreaming.proxy.NetworkStreamingProxy
-import `is`.xyz.mpv.MPVLib
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
@@ -18,6 +17,7 @@ import java.util.Locale
 object SubtitleOps : KoinComponent {
   private const val TAG = "SubtitleOps"
   private val networkRepository: NetworkRepository by inject()
+  private val mpv: com.viceren.tplayer.ui.player.MpvGateway by inject()
 
   private fun shouldSkipNetworkSubtitleAutoload(videoFilePath: String, videoFileName: String): Boolean {
     val p = videoFilePath.lowercase(Locale.getDefault())
@@ -158,17 +158,17 @@ object SubtitleOps : KoinComponent {
           )
 
           // Get current subtitle track count before adding
-          val trackCountBefore = MPVLib.getPropertyInt("track-list/count") ?: 0
+          val trackCountBefore = mpv.getPropertyInt("track-list/count") ?: 0
 
           // Use "select" for the first subtitle, "auto" for others
           val flag = if (index == 0) "select" else "auto"
-          MPVLib.command("sub-add", proxyUrl, flag)
+          mpv.command("sub-add", proxyUrl, flag)
 
           // Set the title for the newly added subtitle track
-          val trackCountAfter = MPVLib.getPropertyInt("track-list/count") ?: 0
+          val trackCountAfter = mpv.getPropertyInt("track-list/count") ?: 0
           if (trackCountAfter > trackCountBefore) {
             val newTrackIndex = trackCountAfter - 1
-            MPVLib.setPropertyString("track-list/$newTrackIndex/title", displayName)
+            mpv.setPropertyString("track-list/$newTrackIndex/title", displayName)
             Log.d(TAG, "Loaded network subtitle: '$displayName' (track $newTrackIndex) via proxy (flag=$flag)")
           } else {
             Log.d(TAG, "Loaded network subtitle: '$displayName' via proxy (flag=$flag)")
@@ -204,7 +204,7 @@ object SubtitleOps : KoinComponent {
           // MPV command format: sub-add <url> [<flags> [<title>]]
           // Use "select" for the first autoloaded subtitle so it is enabled by default
           val flag = if (index == 0) "select" else "auto"
-          MPVLib.command("sub-add", subtitle.absolutePath, flag, subtitle.name)
+          mpv.command("sub-add", subtitle.absolutePath, flag, subtitle.name)
           Log.d(TAG, "Loaded local subtitle: ${subtitle.name} (flag=$flag)")
         }
       }
@@ -240,7 +240,7 @@ object SubtitleOps : KoinComponent {
         // Use "auto" flag so MPV doesn't select it if it's not found
         // Only use "select" for the first one (.srt)
         val flag = if (index == 0) "select" else "auto"
-        MPVLib.command("sub-add", subtitleUrl, flag, "$baseName.$ext")
+        mpv.command("sub-add", subtitleUrl, flag, "$baseName.$ext")
         Log.d(TAG, "Attempting to load network subtitle: $subtitleUrl (flag=$flag)")
       } catch (e: Exception) {
         Log.d(TAG, "Could not load network subtitle $subtitleUrl: ${e.message}")

@@ -634,7 +634,10 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
       Log.d(TAG, "WebDAV stream request - Protocol: $protocol, URL: $url")
 
       // Use OkHttp directly to add Range header support
-      val okHttpClient = okhttp3.OkHttpClient.Builder()
+      // 复用全进程共享的客户端（连接池/线程池），只按请求附加 Range 拦截器；
+      // 原先每个 HTTP range 请求都新建一个 OkHttpClient，连接完全无法复用。
+      val okHttpClient = com.viceren.tplayer.di.HttpClients.default
+        .newBuilder()
         .addInterceptor { chain ->
           val request = chain.request().newBuilder()
             .addHeader("Range", "bytes=$offset-")

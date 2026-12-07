@@ -350,7 +350,10 @@ object AboutScreen : Screen {
                         ) {
                              Icon(Icons.Default.Update, null, modifier = Modifier.size(18.dp))
                              Spacer(Modifier.width(8.dp))
-                             Text("立即检查更新", fontWeight = FontWeight.SemiBold)
+                             Text(
+            stringResource(R.string.check_for_updates_now),
+            fontWeight = FontWeight.SemiBold,
+          )
                         }
                     }
                 }

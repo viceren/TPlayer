@@ -439,7 +439,7 @@ object SubtitlesPreferencesScreen : Screen {
 
               // Wyzie Sources
               MultiChoicePreference(
-                title = { Text("字幕来源") },
+                title = { Text(stringResource(R.string.subtitle_source)) },
                 summary = {
                   val summaryText = if (wyzieSources.isEmpty() || wyzieSources.contains("all")) {
                     "全部"
@@ -505,14 +505,14 @@ object SubtitlesPreferencesScreen : Screen {
                     SwitchPreference(
                       value = wyzieHearingImpaired,
                       onValueChange = { preferences.wyzieHearingImpaired.set(it) },
-                      title = { Text("听障友好") },
-                      summary = { Text("仅显示为听障用户优化的字幕") }
+                      title = { Text(stringResource(R.string.hearing_impaired)) },
+                      summary = { Text(stringResource(R.string.hearing_impaired_summary)) }
                     )
 
                     PreferenceDivider()
 
                     MultiChoicePreference(
-                      title = { Text("首选格式") },
+                      title = { Text(stringResource(R.string.preferred_format)) },
                       summary = {
                         val summaryText = if (wyzieFormats.isEmpty() || wyzieFormats.contains("all")) {
                           "全部"
@@ -530,7 +530,7 @@ object SubtitlesPreferencesScreen : Screen {
                     PreferenceDivider()
 
                     MultiChoicePreference(
-                      title = { Text("首选编码") },
+                      title = { Text(stringResource(R.string.preferred_encoding)) },
                       summary = {
                         val summaryText = if (wyzieEncodings.isEmpty() || wyzieEncodings.contains("all")) {
                           "全部"
@@ -993,7 +993,7 @@ object SubtitlesPreferencesScreen : Screen {
                   onDismissRequest = { confirmPreset = null },
                   title = { Text(preset.displayName) },
                   text = {
-                    Text("7B 模型约 4.4GB，内存占用更高，建议在 Wi-Fi 下下载。确定继续？")
+                    Text(stringResource(R.string.llm_7b_download_warning))
                   },
                   confirmButton = {
                     TextButton(onClick = {
@@ -1032,7 +1032,7 @@ object SubtitlesPreferencesScreen : Screen {
                         preferences.llmModelPath.set(file.absolutePath)
                         preferences.llmModelName.set(file.name)
                       }
-                    }) { Text("使用") }
+                    }) { Text(stringResource(R.string.use)) }
                   },
                   dismissButton = {
                     TextButton(onClick = {
@@ -1042,7 +1042,7 @@ object SubtitlesPreferencesScreen : Screen {
                         preferences.llmModelPath.set("")
                         preferences.llmModelName.set("")
                       }
-                    }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+                    }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
                   },
                 )
               }
@@ -1411,9 +1411,15 @@ fun MultiChoicePreference(  title: @Composable () -> Unit,
       onDismissRequest = { showDialog = false },
       title = title,
       text = {
+        // 只在对话框打开时转换一次：原先每次重组都跑 values.toList()，
+        // 且 items() 缺 key 会导致勾选状态串位
+        val entries = remember(values) { values.toList() }
         LazyColumn {
-          items(values.toList().size) { index ->
-            val entry = values.toList()[index]
+          items(
+            count = entries.size,
+            key = { index -> entries[index].first },
+          ) { index ->
+            val entry = entries[index]
             val key = entry.first
             val checked = if (hasAllOption && (selectedValues.isEmpty() || selectedValues.contains("all"))) {
               key == "all"

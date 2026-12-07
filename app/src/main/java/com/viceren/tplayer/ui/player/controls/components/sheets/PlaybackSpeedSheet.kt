@@ -223,7 +223,7 @@ fun PlaybackSpeedSheet(
                         modifier = buttonModifier
                     ) {
                        Icon(Icons.Default.Remove, null, modifier = Modifier.size(16.dp).padding(end = 4.dp))
-                       Text("移除")
+                       Text(stringResource(R.string.remove))
                     }
                 }
             } else {
@@ -233,7 +233,7 @@ fun PlaybackSpeedSheet(
                     modifier = buttonModifier
                 ) {
                   Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp).padding(end = 4.dp))
-                  Text("添加")
+                  Text(stringResource(R.string.add))
                 }
             }
       }

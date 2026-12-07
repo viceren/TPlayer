@@ -400,6 +400,8 @@ class AiSubtitleService : Service() {
                             source.isNotBlank() && output.isNotBlank() && output != source
                         }
                         allTranslated.addAll(displayCues)
+                        // 写盘失败必须留痕：静默失败会让"译文 0%"但进度正常，
+                        // 用户无法判断是引擎问题还是文件问题
                         runCatching {
                             appendSrt(partialTranslated, displayCues, writtenTranslated)
                             writtenTranslated += displayCues.size

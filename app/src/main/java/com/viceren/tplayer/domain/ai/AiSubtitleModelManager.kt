@@ -11,26 +11,21 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.RandomAccessFile
-import java.util.concurrent.TimeUnit
 
 /**
  * AI 字幕模型下载管理：按文件逐个下载（多源回退）、进度回调、可取消。
  */
 class AiSubtitleModelManager(
     private val context: Context,
-    private val client: OkHttpClient
+    @Suppress("unused") private val client: OkHttpClient,
 ) {
     companion object {
         private const val TAG = "AiSubtitleModelManager"
     }
 
-    // 模型文件较大，弱网下可能长时间没有数据；不要沿用全局 30 秒读超时
-    private val downloadClient: OkHttpClient = client.newBuilder()
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
-        .writeTimeout(120, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .build()
+    // 模型文件较大，弱网下可能长时间没有数据；统一从 HttpClients.download 取，
+    // 与其他模块共享连接池（原先各自 newBuilder 会各建一套连接池/线程池）。
+    private val downloadClient: OkHttpClient get() = com.viceren.tplayer.di.HttpClients.download
 
     /** 模型是否已完整下载（全部文件存在且大小达标） */
     fun isDownloaded(model: AiSubtitleModel): Boolean {

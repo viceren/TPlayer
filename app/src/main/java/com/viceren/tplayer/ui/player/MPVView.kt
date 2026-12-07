@@ -17,6 +17,7 @@ import com.viceren.tplayer.ui.player.controls.components.panels.toColorHexString
 import `is`.xyz.mpv.BaseMPVView
 import `is`.xyz.mpv.KeyMapping
 import `is`.xyz.mpv.MPVLib
+import com.viceren.tplayer.ui.player.MpvGateway
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import kotlin.reflect.KProperty
@@ -32,22 +33,23 @@ class MPVView(
   private val advancedPreferences: AdvancedPreferences by inject()
   private val subtitlesPreferences: SubtitlesPreferences by inject()
   private val anime4kManager: Anime4KManager by inject()
+  private val mpv: MpvGateway by inject()
 
   var isExiting = false
 
   fun getVideoOutAspect(): Double? {
     // Try to get aspect from video-params/aspect first
-    val rawAspect = MPVLib.getPropertyDouble("video-params/aspect")
-    val rotate = MPVLib.getPropertyInt("video-params/rotate") ?: 0
+    val rawAspect = mpv.getPropertyDouble("video-params/aspect")
+    val rotate = mpv.getPropertyInt("video-params/rotate") ?: 0
 
     // If aspect is not available or 0, calculate from width and height
     val finalAspect = if (rawAspect == null || rawAspect < 0.001) {
       val width = runCatching {
-        MPVLib.getPropertyInt("width") ?: MPVLib.getPropertyInt("video-params/w") ?: 0
+        mpv.getPropertyInt("width") ?: mpv.getPropertyInt("video-params/w") ?: 0
       }.getOrDefault(0)
 
       val height = runCatching {
-        MPVLib.getPropertyInt("height") ?: MPVLib.getPropertyInt("video-params/h") ?: 0
+        mpv.getPropertyInt("height") ?: mpv.getPropertyInt("video-params/h") ?: 0
       }.getOrDefault(0)
 
       if (width > 0 && height > 0) {
@@ -71,12 +73,13 @@ class MPVView(
 
   class TrackDelegate(
     private val name: String,
+    private val mpv: MpvGateway,
   ) {
     operator fun getValue(
       thisRef: Any?,
       property: KProperty<*>,
     ): Int {
-      val v = MPVLib.getPropertyString(name)
+      val v = mpv.getPropertyString(name)
       // we can get null here for "no" or other invalid value
       return v?.toIntOrNull() ?: -1
     }
@@ -86,13 +89,13 @@ class MPVView(
       property: KProperty<*>,
       value: Int,
     ) {
-      if (value == -1) MPVLib.setPropertyString(name, "no") else MPVLib.setPropertyInt(name, value)
+      if (value == -1) mpv.setPropertyString(name, "no") else mpv.setPropertyInt(name, value)
     }
   }
 
-  var sid: Int by TrackDelegate("sid")
-  var secondarySid: Int by TrackDelegate("secondary-sid")
-  var aid: Int by TrackDelegate("aid")
+  var sid: Int by TrackDelegate("sid", mpv)
+  var secondarySid: Int by TrackDelegate("secondary-sid", mpv)
+  var aid: Int by TrackDelegate("aid", mpv)
 
   override fun initOptions() {
     applyMpvProfile(MPVProfile.fromValue(decoderPreferences.profile.get()))
@@ -100,51 +103,51 @@ class MPVView(
     
     // Set GPU API context (Vulkan or zero-copy Android surface)
     if (decoderPreferences.useVulkan.get()) {
-      MPVLib.setOptionString("gpu-context", "androidvk")
+      mpv.setOptionString("gpu-context", "androidvk")
     } else if (decoderPreferences.useSurfaceMode.get()) {
       // Render directly into the ANativeWindow for zero-copy output.
-      MPVLib.setOptionString("gpu-context", "android")
+      mpv.setOptionString("gpu-context", "android")
     }
 
     // Set hwdec with fallback order: HW+ (mediacodec) -> HW (mediacodec-copy) -> SW (no)
-    MPVLib.setOptionString(
+    mpv.setOptionString(
       "hwdec",
       if (decoderPreferences.tryHWDecoding.get()) "mediacodec,mediacodec-copy,no" else "no",
     )
-    MPVLib.setOptionString("hwdec-codecs", "all")
+    mpv.setOptionString("hwdec-codecs", "all")
 
     if (decoderPreferences.useYUV420P.get()) {
-      MPVLib.setOptionString("vf", "format=yuv420p")
+      mpv.setOptionString("vf", "format=yuv420p")
     }
     
     // Cap demuxer cache for mobile to prevent memory issues
     val cacheMegs = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) 64 else 32
-    MPVLib.setOptionString("demuxer-max-bytes", "${cacheMegs * 1024 * 1024}")
-    MPVLib.setOptionString("demuxer-max-back-bytes", "${cacheMegs * 1024 * 1024}")
+    mpv.setOptionString("demuxer-max-bytes", "${cacheMegs * 1024 * 1024}")
+    mpv.setOptionString("demuxer-max-back-bytes", "${cacheMegs * 1024 * 1024}")
     
     val logLevel = if (advancedPreferences.verboseLogging.get()) "v" else "warn"
-    MPVLib.setOptionString("msg-level", "all=$logLevel")
+    mpv.setOptionString("msg-level", "all=$logLevel")
 
-    MPVLib.setPropertyBoolean("keep-open", true)
-    MPVLib.setPropertyBoolean("input-default-bindings", true)
+    mpv.setPropertyBoolean("keep-open", true)
+    mpv.setPropertyBoolean("input-default-bindings", true)
 
-    MPVLib.setOptionString("tls-verify", "yes")
-    MPVLib.setOptionString("tls-ca-file", "${context.filesDir.path}/cacert.pem")
+    mpv.setOptionString("tls-verify", "yes")
+    mpv.setOptionString("tls-ca-file", "${context.filesDir.path}/cacert.pem")
 
     val screenshotDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
     screenshotDir.mkdirs()
-    MPVLib.setOptionString("screenshot-directory", screenshotDir.path)
+    mpv.setOptionString("screenshot-directory", screenshotDir.path)
 
     VideoFilters.entries.forEach {
-      MPVLib.setOptionString(it.mpvProperty, it.preference(decoderPreferences).get().toString())
+      mpv.setOptionString(it.mpvProperty, it.preference(decoderPreferences).get().toString())
     }
 
-    MPVLib.setOptionString("speed", playerPreferences.defaultSpeed.get().toString())
-    MPVLib.setOptionString("vd-lavc-film-grain", "cpu")
+    mpv.setOptionString("speed", playerPreferences.defaultSpeed.get().toString())
+    mpv.setOptionString("vd-lavc-film-grain", "cpu")
 
     val preciseSeek = playerPreferences.usePreciseSeeking.get()
-    MPVLib.setOptionString("hr-seek", if (preciseSeek) "yes" else "no")
-    MPVLib.setOptionString("hr-seek-framedrop", if (preciseSeek) "no" else "yes")
+    mpv.setOptionString("hr-seek", if (preciseSeek) "yes" else "no")
+    mpv.setOptionString("hr-seek-framedrop", if (preciseSeek) "no" else "yes")
 
     // Anime4K shader initialization (MUST be in initOptions, not after file load!)
     applyAnime4KShaders()
@@ -164,25 +167,25 @@ class MPVView(
   private fun applyMpvProfile(profile: MPVProfile) {
     when (profile) {
       MPVProfile.Default -> Unit
-      MPVProfile.Fast -> MPVLib.setOptionString("profile", "fast")
-      MPVProfile.GpuHQ -> MPVLib.setOptionString("profile", "gpu-hq")
-      MPVProfile.SwFast -> MPVLib.setOptionString("profile", "sw-fast")
+      MPVProfile.Fast -> mpv.setOptionString("profile", "fast")
+      MPVProfile.GpuHQ -> mpv.setOptionString("profile", "gpu-hq")
+      MPVProfile.SwFast -> mpv.setOptionString("profile", "sw-fast")
       MPVProfile.HighQuality -> {
-        MPVLib.setOptionString("profile", "gpu-hq")
-        MPVLib.setOptionString("scale", "ewa_lanczossharp")
-        MPVLib.setOptionString("cscale", "ewa_lanczossharp")
-        MPVLib.setOptionString("dscale", "mitchell")
-        MPVLib.setOptionString("scale-antiring", "0.7")
-        MPVLib.setOptionString("cscale-antiring", "0.7")
-        MPVLib.setOptionString("dither-depth", "auto")
-        MPVLib.setOptionString("correct-downscaling", "yes")
-        MPVLib.setOptionString("linear-downscaling", "yes")
-        MPVLib.setOptionString("sigmoid-upscaling", "yes")
+        mpv.setOptionString("profile", "gpu-hq")
+        mpv.setOptionString("scale", "ewa_lanczossharp")
+        mpv.setOptionString("cscale", "ewa_lanczossharp")
+        mpv.setOptionString("dscale", "mitchell")
+        mpv.setOptionString("scale-antiring", "0.7")
+        mpv.setOptionString("cscale-antiring", "0.7")
+        mpv.setOptionString("dither-depth", "auto")
+        mpv.setOptionString("correct-downscaling", "yes")
+        mpv.setOptionString("linear-downscaling", "yes")
+        mpv.setOptionString("sigmoid-upscaling", "yes")
       }
       MPVProfile.LowLatency -> {
-        MPVLib.setOptionString("audio-buffer", "0.1")
-        MPVLib.setOptionString("demuxer-readahead-secs", "0")
-        MPVLib.setOptionString("video-sync", "audio")
+        mpv.setOptionString("audio-buffer", "0.1")
+        mpv.setOptionString("demuxer-readahead-secs", "0")
+        mpv.setOptionString("video-sync", "audio")
       }
     }
   }
@@ -198,8 +201,8 @@ class MPVView(
   private fun setupPlugins() {
     try {
       if (!advancedPreferences.pluginsEnabled.get()) {
-        MPVLib.setOptionString("load-scripts", "no")
-        MPVLib.setOptionString("load-auto-profiles", "no")
+        mpv.setOptionString("load-scripts", "no")
+        mpv.setOptionString("load-auto-profiles", "no")
         return
       }
 
@@ -216,7 +219,7 @@ class MPVView(
 
       val bundledDir = "${context.filesDir.path}/scripts"
       val allDirs = (listOf(bundledDir) + extraDirs).joinToString(";")
-      MPVLib.setOptionString("script-search-dirs", allDirs)
+      mpv.setOptionString("script-search-dirs", allDirs)
 
       // Custom script-opts: merge into the script-opts folder file MPV reads automatically
       val customOpts = advancedPreferences.scriptOpts.get().trim()
@@ -230,20 +233,20 @@ class MPVView(
   }
 
   override fun observeProperties() {
-    for ((name, format) in observedProps) MPVLib.observeProperty(name, format)
+    for ((name, format) in observedProps) mpv.observeProperty(name, format)
   }
 
   override fun postInitOptions() {
     when (decoderPreferences.debanding.get()) {
       Debanding.None -> {}
-      Debanding.CPU -> MPVLib.command("vf", "add", "@deband:gradfun=radius=12")
-      Debanding.GPU -> MPVLib.setOptionString("deband", "yes")
+      Debanding.CPU -> mpv.command("vf", "add", "@deband:gradfun=radius=12")
+      Debanding.GPU -> mpv.setOptionString("deband", "yes")
     }
 
     advancedPreferences.enabledStatisticsPage.get().let {
       if (it != 0) {
-        MPVLib.command("script-binding", "stats/display-stats-toggle")
-        MPVLib.command("script-binding", "stats/display-page-$it")
+        mpv.command("script-binding", "stats/display-stats-toggle")
+        mpv.command("script-binding", "stats/display-page-$it")
       }
     }
   }
@@ -280,39 +283,39 @@ class MPVView(
 
     val action = if (event.action == KeyEvent.ACTION_DOWN) "keydown" else "keyup"
     mod.add(mapped)
-    MPVLib.command(action, mod.joinToString("+"))
+    mpv.command(action, mod.joinToString("+"))
 
     return true
   }
 
   private val observedProps =
     mapOf(
-      "pause" to MPVLib.MpvFormat.MPV_FORMAT_FLAG,
-      "paused-for-cache" to MPVLib.MpvFormat.MPV_FORMAT_FLAG,
-      "video-params/aspect" to MPVLib.MpvFormat.MPV_FORMAT_DOUBLE,
-      "video-params/w" to MPVLib.MpvFormat.MPV_FORMAT_INT64,
-      "video-params/h" to MPVLib.MpvFormat.MPV_FORMAT_INT64,
-      "eof-reached" to MPVLib.MpvFormat.MPV_FORMAT_FLAG,
-      "user-data/mpvex/show_text" to MPVLib.MpvFormat.MPV_FORMAT_STRING,
-      "user-data/mpvex/toggle_ui" to MPVLib.MpvFormat.MPV_FORMAT_STRING,
-      "user-data/mpvex/show_panel" to MPVLib.MpvFormat.MPV_FORMAT_STRING,
-      "user-data/mpvex/set_button_title" to MPVLib.MpvFormat.MPV_FORMAT_STRING,
-      "user-data/mpvex/reset_button_title" to MPVLib.MpvFormat.MPV_FORMAT_STRING,
-      "user-data/mpvex/toggle_button" to MPVLib.MpvFormat.MPV_FORMAT_STRING,
-      "user-data/mpvex/seek_by" to MPVLib.MpvFormat.MPV_FORMAT_STRING,
-      "user-data/mpvex/seek_to" to MPVLib.MpvFormat.MPV_FORMAT_STRING,
-      "user-data/mpvex/seek_by_with_text" to MPVLib.MpvFormat.MPV_FORMAT_STRING,
-      "user-data/mpvex/seek_to_with_text" to MPVLib.MpvFormat.MPV_FORMAT_STRING,
-      "user-data/mpvex/software_keyboard" to MPVLib.MpvFormat.MPV_FORMAT_STRING,
+      "pause" to mpv.formatFlag(),
+      "paused-for-cache" to mpv.formatFlag(),
+      "video-params/aspect" to mpv.formatDouble(),
+      "video-params/w" to mpv.formatInt64(),
+      "video-params/h" to mpv.formatInt64(),
+      "eof-reached" to mpv.formatFlag(),
+      "user-data/mpvex/show_text" to mpv.formatString(),
+      "user-data/mpvex/toggle_ui" to mpv.formatString(),
+      "user-data/mpvex/show_panel" to mpv.formatString(),
+      "user-data/mpvex/set_button_title" to mpv.formatString(),
+      "user-data/mpvex/reset_button_title" to mpv.formatString(),
+      "user-data/mpvex/toggle_button" to mpv.formatString(),
+      "user-data/mpvex/seek_by" to mpv.formatString(),
+      "user-data/mpvex/seek_to" to mpv.formatString(),
+      "user-data/mpvex/seek_by_with_text" to mpv.formatString(),
+      "user-data/mpvex/seek_to_with_text" to mpv.formatString(),
+      "user-data/mpvex/software_keyboard" to mpv.formatString(),
     )
 
   private fun setupAudioOptions() {
     // Disable MPV's automatic audio selection
     // App will handle track selection manually via TrackSelector to respect user choices
-    MPVLib.setOptionString("alang", "")
-    MPVLib.setOptionString("audio-delay", (audioPreferences.defaultAudioDelay.get() / 1000.0).toString())
-    MPVLib.setOptionString("audio-pitch-correction", audioPreferences.audioPitchCorrection.get().toString())
-    MPVLib.setOptionString("volume-max", (audioPreferences.volumeBoostCap.get() + 100).toString())
+    mpv.setOptionString("alang", "")
+    mpv.setOptionString("audio-delay", (audioPreferences.defaultAudioDelay.get() / 1000.0).toString())
+    mpv.setOptionString("audio-pitch-correction", audioPreferences.audioPitchCorrection.get().toString())
+    mpv.setOptionString("volume-max", (audioPreferences.volumeBoostCap.get() + 100).toString())
     
     // Volume normalization using dynamic audio normalization filter
     val audioFilters = mutableListOf<String>()
@@ -321,7 +324,7 @@ class MPVView(
     }
     buildEqualizerFilters()?.let { audioFilters += it }
     if (audioFilters.isNotEmpty()) {
-      MPVLib.setOptionString("af", audioFilters.joinToString(","))
+      mpv.setOptionString("af", audioFilters.joinToString(","))
     }
   }
 
@@ -362,36 +365,36 @@ class MPVView(
   private fun setupSubtitlesOptions() {
     // Disable MPV's automatic subtitle selection
     // App will handle track selection manually via TrackSelector to respect user choices
-    MPVLib.setOptionString("slang", "")
-    MPVLib.setOptionString("sub-auto", "no")
-    MPVLib.setOptionString("sub-file-paths", "")
-    MPVLib.setOptionString("subs-fallback", "no")
+    mpv.setOptionString("slang", "")
+    mpv.setOptionString("sub-auto", "no")
+    mpv.setOptionString("sub-file-paths", "")
+    mpv.setOptionString("subs-fallback", "no")
 
     val fontsDirPath = "${context.filesDir.path}/fonts/"
-    MPVLib.setOptionString("sub-fonts-dir", fontsDirPath)
+    mpv.setOptionString("sub-fonts-dir", fontsDirPath)
     
     // Delay and speed for both primary and secondary
     val subDelay = (subtitlesPreferences.defaultSubDelay.get() / 1000.0).toString()
     val subSpeed = subtitlesPreferences.defaultSubSpeed.get().toString()
-    MPVLib.setOptionString("sub-delay", subDelay)
-    MPVLib.setOptionString("sub-speed", subSpeed)
-    MPVLib.setOptionString("secondary-sub-delay", subDelay)
-    MPVLib.setOptionString("secondary-sub-speed", subSpeed)
+    mpv.setOptionString("sub-delay", subDelay)
+    mpv.setOptionString("sub-speed", subSpeed)
+    mpv.setOptionString("secondary-sub-delay", subDelay)
+    mpv.setOptionString("secondary-sub-speed", subSpeed)
 
     val preferredFont = subtitlesPreferences.font.get()
     if (preferredFont.isNotBlank()) {
-      MPVLib.setOptionString("sub-font", preferredFont)
-      MPVLib.setOptionString("secondary-sub-font", preferredFont)
+      mpv.setOptionString("sub-font", preferredFont)
+      mpv.setOptionString("secondary-sub-font", preferredFont)
     }
     // If blank, MPV uses its default font
 
     if (subtitlesPreferences.overrideAssSubs.get()) {
-      MPVLib.setOptionString("sub-ass-override", "force")
-      MPVLib.setOptionString("sub-ass-justify", "yes")
-      MPVLib.setOptionString("secondary-sub-ass-override", "force")
+      mpv.setOptionString("sub-ass-override", "force")
+      mpv.setOptionString("sub-ass-justify", "yes")
+      mpv.setOptionString("secondary-sub-ass-override", "force")
     } else {
-      MPVLib.setOptionString("sub-ass-override", "no")
-      MPVLib.setOptionString("secondary-sub-ass-override", "no")
+      mpv.setOptionString("sub-ass-override", "no")
+      mpv.setOptionString("secondary-sub-ass-override", "no")
     }
 
     // Typography and styling for both primary and secondary
@@ -408,38 +411,38 @@ class MPVView(
     val subPos = subtitlesPreferences.subPos.get().toString()
     val subScale = subtitlesPreferences.subScale.get().toString()
 
-    MPVLib.setOptionString("sub-font-size", fontSize)
-    MPVLib.setOptionString("sub-bold", bold)
-    MPVLib.setOptionString("sub-italic", italic)
-    MPVLib.setOptionString("sub-justify", justify)
-    MPVLib.setOptionString("sub-color", textColor)
-    MPVLib.setOptionString("sub-back-color", backgroundColor)
-    MPVLib.setOptionString("sub-border-color", borderColor)
-    MPVLib.setOptionString("sub-border-size", borderSize)
-    MPVLib.setOptionString("sub-border-style", borderStyle)
-    MPVLib.setOptionString("sub-shadow-offset", shadowOffset)
-    MPVLib.setOptionString("sub-scale", subScale)
-    MPVLib.setOptionString("sub-pos", subPos)
+    mpv.setOptionString("sub-font-size", fontSize)
+    mpv.setOptionString("sub-bold", bold)
+    mpv.setOptionString("sub-italic", italic)
+    mpv.setOptionString("sub-justify", justify)
+    mpv.setOptionString("sub-color", textColor)
+    mpv.setOptionString("sub-back-color", backgroundColor)
+    mpv.setOptionString("sub-border-color", borderColor)
+    mpv.setOptionString("sub-border-size", borderSize)
+    mpv.setOptionString("sub-border-style", borderStyle)
+    mpv.setOptionString("sub-shadow-offset", shadowOffset)
+    mpv.setOptionString("sub-scale", subScale)
+    mpv.setOptionString("sub-pos", subPos)
     
-    MPVLib.setOptionString("secondary-sub-font-size", fontSize)
-    MPVLib.setOptionString("secondary-sub-bold", bold)
-    MPVLib.setOptionString("secondary-sub-italic", italic)
-    MPVLib.setOptionString("secondary-sub-justify", justify)
-    MPVLib.setOptionString("secondary-sub-color", textColor)
-    MPVLib.setOptionString("secondary-sub-back-color", backgroundColor)
-    MPVLib.setOptionString("secondary-sub-border-color", borderColor)
-    MPVLib.setOptionString("secondary-sub-border-size", borderSize)
-    MPVLib.setOptionString("secondary-sub-border-style", borderStyle)
-    MPVLib.setOptionString("secondary-sub-shadow-offset", shadowOffset)
-    MPVLib.setOptionString("secondary-sub-scale", subScale)
+    mpv.setOptionString("secondary-sub-font-size", fontSize)
+    mpv.setOptionString("secondary-sub-bold", bold)
+    mpv.setOptionString("secondary-sub-italic", italic)
+    mpv.setOptionString("secondary-sub-justify", justify)
+    mpv.setOptionString("secondary-sub-color", textColor)
+    mpv.setOptionString("secondary-sub-back-color", backgroundColor)
+    mpv.setOptionString("secondary-sub-border-color", borderColor)
+    mpv.setOptionString("secondary-sub-border-size", borderSize)
+    mpv.setOptionString("secondary-sub-border-style", borderStyle)
+    mpv.setOptionString("secondary-sub-shadow-offset", shadowOffset)
+    mpv.setOptionString("secondary-sub-scale", subScale)
     // Position secondary subtitle at top (10) instead of bottom to avoid overlap with primary
-    MPVLib.setOptionString("secondary-sub-pos", "10")
+    mpv.setOptionString("secondary-sub-pos", "10")
 
     val scaleByWindow = if (subtitlesPreferences.scaleByWindow.get()) "yes" else "no"
-    MPVLib.setOptionString("sub-scale-by-window", scaleByWindow)
-    MPVLib.setOptionString("sub-use-margins", scaleByWindow)
-    MPVLib.setOptionString("secondary-sub-scale-by-window", scaleByWindow)
-    MPVLib.setOptionString("secondary-sub-use-margins", scaleByWindow)
+    mpv.setOptionString("sub-scale-by-window", scaleByWindow)
+    mpv.setOptionString("sub-use-margins", scaleByWindow)
+    mpv.setOptionString("secondary-sub-scale-by-window", scaleByWindow)
+    mpv.setOptionString("secondary-sub-use-margins", scaleByWindow)
   }
 
 
@@ -490,13 +493,13 @@ class MPVView(
       if (shaderChain.isNotEmpty()) {
         // OpenGL-only tuning should not be pushed onto the Vulkan backend.
         if (!useVulkan) {
-          MPVLib.setOptionString("opengl-pbo", "yes")
-          MPVLib.setOptionString("opengl-early-flush", "no")
+          mpv.setOptionString("opengl-pbo", "yes")
+          mpv.setOptionString("opengl-early-flush", "no")
         }
-        MPVLib.setOptionString("vd-lavc-dr", "yes")
+        mpv.setOptionString("vd-lavc-dr", "yes")
         
         // Apply shaders (MUST use setOptionString in initOptions!)
-        MPVLib.setOptionString("glsl-shaders", shaderChain)
+        mpv.setOptionString("glsl-shaders", shaderChain)
       }
     }.onFailure {
       // Don't crash - just continue without shaders

@@ -223,11 +223,15 @@ fun OnlineSubtitleSearchSheet(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
           ) {
             androidx.compose.foundation.lazy.LazyColumn {
-              items(mediaSearchResults.size) { index ->
+              items(
+  count = mediaSearchResults.size,
+  // 缺失 key 会导致搜索刷新时条目错位/状态串位
+  key = { index -> "tmdb-${mediaSearchResults[index].id}" },
+) { index ->
                 val result = mediaSearchResults[index]
                 TmdbResultRow(
                   result = result,
-                  onClick = { 
+                  onClick = {
                     searchQuery = result.title
                     onSelectMedia(result)
                     keyboardController?.hide()
@@ -269,7 +273,7 @@ fun OnlineSubtitleSearchSheet(
         FilterChip(
           selected = allSelected,
           onClick = onSelectAllProviders,
-          label = { Text("全部", style = MaterialTheme.typography.labelLarge) }
+          label = { Text(stringResource(R.string.all), style = MaterialTheme.typography.labelLarge) }
         )
         FilterChip(
           selected = selectedProviders.contains(SubtitleProvider.WYZIE),

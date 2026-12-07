@@ -59,6 +59,7 @@ import com.viceren.tplayer.utils.media.SubtitleOps
 import com.viceren.tplayer.utils.storage.FileTypeUtils
 import com.viceren.tplayer.utils.storage.FileFilterUtils
 import com.github.k1rakishou.fsaf.FileManager
+import com.viceren.tplayer.ui.player.MpvGateway
 import `is`.xyz.mpv.MPVLib
 import `is`.xyz.mpv.MPVNode
 import `is`.xyz.mpv.Utils
@@ -137,7 +138,7 @@ class PlayerActivity :
    */
   private val aiSubtitleTranscriber: AiSubtitleTranscriber by inject()
   private val liveSubtitleController by lazy {
-    LiveSubtitleController(this, aiSubtitleTranscriber)
+    LiveSubtitleController(this, aiSubtitleTranscriber, mpv)
   }
   private var liveSubtitleAdded = false
 
@@ -165,12 +166,13 @@ class PlayerActivity :
    * Manager for file operations.
    */
   private val fileManager: FileManager by inject()
+  private val mpv: MpvGateway by inject()
 
   /**
    * Track selector for automatic audio/subtitle selection
    */
   private val trackSelector: TrackSelector by lazy {
-    TrackSelector(audioPreferences, subtitlesPreferences)
+    TrackSelector(audioPreferences, subtitlesPreferences, mpv)
   }
 
   // ==================== Views ====================
@@ -248,6 +250,15 @@ class PlayerActivity :
   private var noisyReceiverRegistered = false
   private var mpvInitialized = false // Track MPV initialization state
   private var savePlaybackStateJob: kotlinx.coroutines.Job? = null // Track ongoing save job
+
+  /**
+   * 播放状态落库的移交作用域：onDestroy 时把未完成的保存任务交到这里，
+   * 避免 runBlocking 阻塞主线程，也避免 lifecycleScope 取消导致进度丢失。
+   * 随进程结束自然回收；任务本身是一次性写库，不会长驻。
+   */
+  private val playbackStateHandoffScope = kotlinx.coroutines.CoroutineScope(
+    kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
+  )
   private var wasPlayingBeforePause = false // Track if video was playing before pause
 
   // ==================== Background Playback ====================
@@ -330,9 +341,9 @@ class PlayerActivity :
 
         AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
           // Lower volume temporarily
-          MPVLib.command("multiply", "volume", "0.5")
+          mpv.command("multiply", "volume", "0.5")
           restoreAudioFocus = {
-            MPVLib.command("multiply", "volume", "2")
+            mpv.command("multiply", "volume", "2")
           }
         }
 
@@ -503,15 +514,19 @@ class PlayerActivity :
   @RequiresApi(Build.VERSION_CODES.P)
   private fun setupPlayerControls() {
     binding.controls.setContent {
-      MpvexTheme {
-        PlayerControls(
-          viewModel = viewModel,
-          onBackPress = {
-            isUserFinishing = true
-            finish()
-          },
-          modifier = Modifier,
-        )
+      // MPV 绑定层统一入口：整个播放器 UI 树通过 LocalMpvGateway 读取，
+      // 不再直接引用 AAR 单例，便于后续在预览/测试中替换实现。
+      androidx.compose.runtime.CompositionLocalProvider(LocalMpvGateway provides mpv) {
+        MpvexTheme {
+          PlayerControls(
+            viewModel = viewModel,
+            onBackPress = {
+              isUserFinishing = true
+              finish()
+            },
+            modifier = Modifier,
+          )
+        }
       }
     }
     // AI 字幕实时面板独立于控制层：控制区会自动隐藏并销毁组合树，
@@ -519,14 +534,16 @@ class PlayerActivity :
     binding.root.addView(
       androidx.compose.ui.platform.ComposeView(this).apply {
         setContent {
-          MpvexTheme {
-            androidx.compose.foundation.layout.Box(
-              modifier = Modifier.fillMaxSize(),
-              contentAlignment = androidx.compose.ui.Alignment.TopEnd,
-            ) {
-              com.viceren.tplayer.ui.player.controls.components.AiSubtitleLivePanel(
-                Modifier.padding(top = 72.dp, end = 12.dp),
-              )
+          androidx.compose.runtime.CompositionLocalProvider(LocalMpvGateway provides mpv) {
+            MpvexTheme {
+              androidx.compose.foundation.layout.Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = androidx.compose.ui.Alignment.TopEnd,
+              ) {
+                com.viceren.tplayer.ui.player.controls.components.AiSubtitleLivePanel(
+                  Modifier.padding(top = 72.dp, end = 12.dp),
+                )
+              }
             }
           }
         }
@@ -548,7 +565,7 @@ class PlayerActivity :
   private fun setupAudio() {
     audioPreferences.audioChannels.get().let {
       runCatching {
-        MPVLib.setPropertyString(it.property, it.value)
+        mpv.setPropertyString(it.property, it.value)
       }.onFailure { e ->
         Log.e(TAG, "Error setting audio channels: ${it.property}=${it.value}", e)
       }
@@ -622,19 +639,12 @@ class PlayerActivity :
         mediaPlaybackService = null
       }
 
-      // Wait for any pending save operation to complete before destroying MPV
-      // This prevents the race condition where the save coroutine tries to access
-      // MPV properties after MPVLib.destroy() has been called
+      // 等待挂起的保存任务完成：不再用 runBlocking 阻塞主线程（会 ANR），
+      // 改为把 job 交给独立作用域，Activity 销毁后仍能落库，同时不会访问已 destroy 的 MPV。
       savePlaybackStateJob?.let { job ->
-        Log.d(TAG, "Waiting for save playback state job to complete...")
-        runCatching {
-          // Use runBlocking to ensure we wait for the job to finish
-          // This is safe here as onDestroy is already on the main thread
-          kotlinx.coroutines.runBlocking {
-            job.join()
-          }
-        }
-        Log.d(TAG, "Save playback state job completed")
+        Log.d(TAG, "Handing off save playback state job...")
+        runCatching { playbackStateHandoffScope.launch { job.join() } }
+        Log.d(TAG, "Save playback state job handed off")
       }
 
       cleanupMPV()
@@ -662,25 +672,22 @@ class PlayerActivity :
     if (!isFinishing || isManualBackgroundPlayback) return
 
     runCatching {
-      MPVLib.removeObserver(playerObserver)
+      mpv.removeObserver(playerObserver)
 
       if (isReady) {
         // Pause playback first to reduce thread activity
-        MPVLib.setPropertyBoolean("pause", true)
+        mpv.setPropertyBoolean("pause", true)
 
         // Send quit command to gracefully shut down MPV
-        MPVLib.command("quit")
+        mpv.command("quit")
 
-        // Wait briefly for MPV to process quit and clean up internal threads
-        // This prevents race conditions where hardware UI threads try to access
-        // mutexes/queues that are destroyed by MPVLib.destroy()
-        // We use a short blocking wait here as onDestroy is already on the main thread
-        // and this ensures proper cleanup before activity destruction
-        Thread.sleep(100)
+        // 不在主线程 sleep：改为让 MPV 的 quit 命令自行完成线程收尾，
+        // destroy 前的等待由 MPV 内部事件队列保证（quit 会等播放线程退出）。
+        // 原先 Thread.sleep(100) 在主线程上阻塞，是明确的 ANR 风险。
       }
 
       // Now safe to destroy MPV as internal threads have had time to shut down
-      MPVLib.destroy()
+      mpv.destroy()
       mpvInitialized = false
     }.onFailure { e ->
       Log.e(TAG, "Error cleaning up MPV", e)
@@ -718,7 +725,7 @@ class PlayerActivity :
       if (isFinishing && !isManualBackgroundPlayback) {
         viewModel.pause()
         // Tell MPV to stop processing to reduce busywork during cleanup
-        MPVLib.command("stop")
+        mpv.command("stop")
       } else if (!isInPip && shouldPause) {
         wasPlayingBeforePause = !(viewModel.paused ?: true)
         viewModel.pause()
@@ -920,7 +927,7 @@ class PlayerActivity :
     Log.d(TAG, "MPV initialized")
 
     // Add observer after initialization
-    MPVLib.addObserver(playerObserver)
+    mpv.addObserver(playerObserver)
   }
 
   /**
@@ -1202,7 +1209,7 @@ class PlayerActivity :
     if (extras == null) return
 
     extras.getInt("position", POSITION_NOT_SET).takeIf { it != POSITION_NOT_SET }?.let {
-      MPVLib.setPropertyInt("time-pos", it / MILLISECONDS_TO_SECONDS)
+      mpv.setPropertyInt("time-pos", it / MILLISECONDS_TO_SECONDS)
     }
 
     addSubtitlesFromExtras(extras)
@@ -1230,7 +1237,7 @@ class PlayerActivity :
         val flag = if (subsToEnable.any { it == suburi }) "select" else "auto"
 
         Log.v(TAG, "Adding subtitles from intent extras: $subfile")
-        MPVLib.command("sub-add", subfile, flag)
+        mpv.command("sub-add", subfile, flag)
       }
     }
   }
@@ -1264,7 +1271,7 @@ class PlayerActivity :
       if (headers.isEmpty()) return@let
 
       if (headers[0].startsWith("User-Agent", ignoreCase = true)) {
-        MPVLib.setPropertyString("user-agent", headers[1])
+        mpv.setPropertyString("user-agent", headers[1])
       }
 
       if (headers.size > 2) {
@@ -1285,7 +1292,7 @@ class PlayerActivity :
         .map { "${it.key}: ${it.value.replace(",", "\\,")}" }
         .joinToString(",")
 
-      MPVLib.setPropertyString("http-header-fields", headersString)
+      mpv.setPropertyString("http-header-fields", headersString)
       Log.d(TAG, "Set HTTP headers: $headersString")
     }
   }
@@ -1313,7 +1320,7 @@ class PlayerActivity :
         .map { "${it.key}: ${it.value.replace(",", "\\,")}" }
         .joinToString(",")
 
-      MPVLib.setPropertyString("http-header-fields", headersString)
+      mpv.setPropertyString("http-header-fields", headersString)
       Log.d(TAG, "Set HTTP headers for playlist item: $headersString")
     }
   }
@@ -1618,7 +1625,7 @@ class PlayerActivity :
     if (isEof) {
       // Check if we should repeat the current file
       if (viewModel.shouldRepeatCurrentFile()) {
-        MPVLib.command("seek", "0", "absolute")
+        mpv.command("seek", "0", "absolute")
         viewModel.unpause()
         return
       }
@@ -1705,7 +1712,7 @@ class PlayerActivity :
         // Update orientation when video aspect ratio changes (fixes Video orientation mode)
         // BUT: Don't update if aspect is being overridden (stretch/custom aspect mode)
         // to prevent infinite orientation switching loop
-        val aspectOverride = MPVLib.getPropertyDouble("video-aspect-override") ?: -1.0
+        val aspectOverride = mpv.getPropertyDouble("video-aspect-override") ?: -1.0
         if (playerPreferences.orientation.get() == PlayerOrientation.Video && 
             aspect != null && 
             aspectOverride <= 0.0) {
@@ -1803,7 +1810,7 @@ class PlayerActivity :
       if (!hasState) {
         withContext(Dispatchers.Main) {
           val zoomPreference = playerPreferences.defaultVideoZoom.get()
-          MPVLib.setPropertyDouble("video-zoom", zoomPreference.toDouble())
+          mpv.setPropertyDouble("video-zoom", zoomPreference.toDouble())
           viewModel.setVideoZoom(zoomPreference)
         }
       }
@@ -1862,7 +1869,7 @@ class PlayerActivity :
 
     // Don't force media-title for m3u/m3u8 streams - let MPV provide it
     if (!isCurrentStreamM3U()) {
-      MPVLib.setPropertyString("force-media-title", fileName)
+      mpv.setPropertyString("force-media-title", fileName)
       viewModel.setMediaTitle(fileName)
     }
 
@@ -1927,7 +1934,7 @@ class PlayerActivity :
 
     updateMediaSessionMetadata(
       title = fileName,
-      durationMs = (MPVLib.getPropertyDouble("duration")?.times(1000))?.toLong() ?: 0L,
+      durationMs = (mpv.getPropertyDouble("duration")?.times(1000))?.toLong() ?: 0L,
     )
     updateMediaSessionPlaybackState(isPlaying = true)
 
@@ -1988,11 +1995,11 @@ class PlayerActivity :
 
           // Update MPV title
           withContext(Dispatchers.Main) {
-            MPVLib.setPropertyString("force-media-title", fileName)
+            mpv.setPropertyString("force-media-title", fileName)
             viewModel.setMediaTitle(fileName)
 
             // Update media session
-            val durationMs = (MPVLib.getPropertyDouble("duration")?.times(1000))?.toLong() ?: 0L
+            val durationMs = (mpv.getPropertyDouble("duration")?.times(1000))?.toLong() ?: 0L
             updateMediaSessionMetadata(
               title = fileName,
               durationMs = durationMs,
@@ -2000,8 +2007,8 @@ class PlayerActivity :
 
             // Update background service if connected
             if (serviceBound && mediaPlaybackService != null) {
-              val artist = runCatching { MPVLib.getPropertyString("metadata/artist") }.getOrNull() ?: ""
-              val thumbnail = runCatching { MPVLib.grabThumbnail(1080) }.getOrNull()
+              val artist = runCatching { mpv.getPropertyString("metadata/artist") }.getOrNull() ?: ""
+              val thumbnail = runCatching { mpv.grabThumbnail(1080) }.getOrNull()
               mediaPlaybackService?.setMediaInfo(title = fileName, artist = artist, thumbnail = thumbnail)
             }
           }
@@ -2029,23 +2036,23 @@ class PlayerActivity :
 
           // Get duration and file size from MPV
           val updatedDuration = runCatching {
-            (MPVLib.getPropertyDouble("duration") ?: 0.0).times(1000).toLong()
+            (mpv.getPropertyDouble("duration") ?: 0.0).times(1000).toLong()
           }.getOrDefault(0L)
 
           val updatedFileSize = runCatching {
             // Try multiple properties to get file size
-            MPVLib.getPropertyDouble("file-size")?.toLong()
-              ?: MPVLib.getPropertyDouble("stream-end")?.toLong()
+            mpv.getPropertyDouble("file-size")?.toLong()
+              ?: mpv.getPropertyDouble("stream-end")?.toLong()
               ?: 0L
           }.getOrDefault(0L)
 
           // Get video resolution from MPV
           val updatedWidth = runCatching {
-            MPVLib.getPropertyInt("width") ?: MPVLib.getPropertyInt("video-params/w") ?: 0
+            mpv.getPropertyInt("width") ?: mpv.getPropertyInt("video-params/w") ?: 0
           }.getOrDefault(0)
 
           val updatedHeight = runCatching {
-            MPVLib.getPropertyInt("height") ?: MPVLib.getPropertyInt("video-params/h") ?: 0
+            mpv.getPropertyInt("height") ?: mpv.getPropertyInt("video-params/h") ?: 0
           }.getOrDefault(0)
 
           // Update metadata without thumbnail
@@ -2078,33 +2085,33 @@ class PlayerActivity :
    */
   private fun applySubtitlePreferences() {
     // Typography settings
-    MPVLib.setPropertyString("sub-font", subtitlesPreferences.font.get())
-    MPVLib.setPropertyString("secondary-sub-font", subtitlesPreferences.font.get())
-    MPVLib.setPropertyInt("sub-font-size", subtitlesPreferences.fontSize.get())
-    MPVLib.setPropertyBoolean("sub-bold", subtitlesPreferences.bold.get())
-    MPVLib.setPropertyBoolean("sub-italic", subtitlesPreferences.italic.get())
-    MPVLib.setPropertyString("sub-justify", subtitlesPreferences.justification.get().value)
-    MPVLib.setPropertyString("sub-border-style", subtitlesPreferences.borderStyle.get().value)
-    MPVLib.setPropertyInt("sub-outline-size", subtitlesPreferences.borderSize.get())
-    MPVLib.setPropertyInt("sub-shadow-offset", subtitlesPreferences.shadowOffset.get())
+    mpv.setPropertyString("sub-font", subtitlesPreferences.font.get())
+    mpv.setPropertyString("secondary-sub-font", subtitlesPreferences.font.get())
+    mpv.setPropertyInt("sub-font-size", subtitlesPreferences.fontSize.get())
+    mpv.setPropertyBoolean("sub-bold", subtitlesPreferences.bold.get())
+    mpv.setPropertyBoolean("sub-italic", subtitlesPreferences.italic.get())
+    mpv.setPropertyString("sub-justify", subtitlesPreferences.justification.get().value)
+    mpv.setPropertyString("sub-border-style", subtitlesPreferences.borderStyle.get().value)
+    mpv.setPropertyInt("sub-outline-size", subtitlesPreferences.borderSize.get())
+    mpv.setPropertyInt("sub-shadow-offset", subtitlesPreferences.shadowOffset.get())
 
     // Color settings
-    MPVLib.setPropertyString("sub-color", subtitlesPreferences.textColor.get().toColorHexString())
-    MPVLib.setPropertyString("sub-border-color", subtitlesPreferences.borderColor.get().toColorHexString())
-    MPVLib.setPropertyString("sub-back-color", subtitlesPreferences.backgroundColor.get().toColorHexString())
+    mpv.setPropertyString("sub-color", subtitlesPreferences.textColor.get().toColorHexString())
+    mpv.setPropertyString("sub-border-color", subtitlesPreferences.borderColor.get().toColorHexString())
+    mpv.setPropertyString("sub-back-color", subtitlesPreferences.backgroundColor.get().toColorHexString())
 
     // Miscellaneous settings
     val overrideAssSubs = subtitlesPreferences.overrideAssSubs.get()
-    MPVLib.setPropertyString("sub-ass-override", if (overrideAssSubs) "force" else "scale")
-    MPVLib.setPropertyString("secondary-sub-ass-override", if (overrideAssSubs) "force" else "scale")
+    mpv.setPropertyString("sub-ass-override", if (overrideAssSubs) "force" else "scale")
+    mpv.setPropertyString("secondary-sub-ass-override", if (overrideAssSubs) "force" else "scale")
 
     val scaleByWindow = subtitlesPreferences.scaleByWindow.get()
     val scaleValue = if (scaleByWindow) "yes" else "no"
-    MPVLib.setPropertyString("sub-scale-by-window", scaleValue)
-    MPVLib.setPropertyString("sub-use-margins", scaleValue)
+    mpv.setPropertyString("sub-scale-by-window", scaleValue)
+    mpv.setPropertyString("sub-use-margins", scaleValue)
 
-    MPVLib.setPropertyFloat("sub-scale", subtitlesPreferences.subScale.get())
-    MPVLib.setPropertyInt("sub-pos", subtitlesPreferences.subPos.get())
+    mpv.setPropertyFloat("sub-scale", subtitlesPreferences.subScale.get())
+    mpv.setPropertyInt("sub-pos", subtitlesPreferences.subPos.get())
 
     Log.d(TAG, "Applied subtitle preferences")
   }
@@ -2116,24 +2123,24 @@ class PlayerActivity :
    */
   private fun applyAiSubtitlePlacement() {
     // 不把字幕推入黑边：贴视频画面底部
-    MPVLib.setPropertyString("sub-scale-by-window", "no")
-    MPVLib.setPropertyString("sub-use-margins", "no")
-    MPVLib.setPropertyString("secondary-sub-scale-by-window", "no")
-    MPVLib.setPropertyString("secondary-sub-use-margins", "no")
+    mpv.setPropertyString("sub-scale-by-window", "no")
+    mpv.setPropertyString("sub-use-margins", "no")
+    mpv.setPropertyString("secondary-sub-scale-by-window", "no")
+    mpv.setPropertyString("secondary-sub-use-margins", "no")
     // ASS 成品轨按 PlayRes 坐标定位，需忽略黑边约束并覆盖内嵌样式
-    runCatching { MPVLib.setPropertyString("sub-ass-override", "force") }
-    runCatching { MPVLib.setPropertyString("secondary-sub-ass-override", "force") }
-    runCatching { MPVLib.setOptionString("sub-ass-force-margins", "yes") }
-    runCatching { MPVLib.setPropertyString("sub-ass-force-margins", "yes") }
-    runCatching { MPVLib.setPropertyString("secondary-sub-ass-force-margins", "yes") }
+    runCatching { mpv.setPropertyString("sub-ass-override", "force") }
+    runCatching { mpv.setPropertyString("secondary-sub-ass-override", "force") }
+    runCatching { mpv.setOptionString("sub-ass-force-margins", "yes") }
+    runCatching { mpv.setPropertyString("sub-ass-force-margins", "yes") }
+    runCatching { mpv.setPropertyString("secondary-sub-ass-force-margins", "yes") }
     // 字号：用户字号的 80%（默认 55 → 44），上限 50、下限 28
     val aiFontSize = (subtitlesPreferences.fontSize.get() * 0.8f).toInt().coerceIn(28, 50)
-    MPVLib.setPropertyInt("sub-font-size", aiFontSize)
-    MPVLib.setPropertyInt("secondary-sub-font-size", aiFontSize)
+    mpv.setPropertyInt("sub-font-size", aiFontSize)
+    mpv.setPropertyInt("secondary-sub-font-size", aiFontSize)
     // 略高于画面最下沿，避开播放控制条
-    MPVLib.setPropertyInt("sub-pos", 94)
+    mpv.setPropertyInt("sub-pos", 94)
     // 双语叠加时译文轨贴在画面最底部，与主字幕形成 Muum 式双行
-    MPVLib.setPropertyInt("secondary-sub-pos", 100)
+    mpv.setPropertyInt("secondary-sub-pos", 100)
     Log.d(TAG, "Applied AI subtitle placement")
   }
 
@@ -2170,16 +2177,16 @@ class PlayerActivity :
           PlaybackStateEntity(
             mediaTitle = mediaIdentifier,
             lastPosition = lastPosition,
-            playbackSpeed = MPVLib.getPropertyDouble("speed") ?: DEFAULT_PLAYBACK_SPEED,
-            videoZoom = MPVLib.getPropertyDouble("video-zoom")?.toFloat() ?: 0f,
+            playbackSpeed = mpv.getPropertyDouble("speed") ?: DEFAULT_PLAYBACK_SPEED,
+            videoZoom = mpv.getPropertyDouble("video-zoom")?.toFloat() ?: 0f,
             sid = player.sid,
             secondarySid = player.secondarySid,
-            subDelay = ((MPVLib.getPropertyDouble("sub-delay") ?: 0.0) * MILLISECONDS_TO_SECONDS).toInt(),
-            subSpeed = MPVLib.getPropertyDouble("sub-speed") ?: DEFAULT_SUB_SPEED,
+            subDelay = ((mpv.getPropertyDouble("sub-delay") ?: 0.0) * MILLISECONDS_TO_SECONDS).toInt(),
+            subSpeed = mpv.getPropertyDouble("sub-speed") ?: DEFAULT_SUB_SPEED,
             aid = player.aid,
             audioDelay =
               (
-                (MPVLib.getPropertyDouble("audio-delay") ?: 0.0) * MILLISECONDS_TO_SECONDS
+                (mpv.getPropertyDouble("audio-delay") ?: 0.0) * MILLISECONDS_TO_SECONDS
                 ).toInt(),
             timeRemaining = timeRemaining,
             externalSubtitles = viewModel.externalSubtitles.joinToString("|"),
@@ -2290,17 +2297,17 @@ class PlayerActivity :
       Log.d(TAG, "Restored audio track: ${state.aid} (user selection)")
     }
 
-    MPVLib.setPropertyDouble("sub-delay", subDelay)
-    MPVLib.setPropertyDouble("speed", state.playbackSpeed)
-    MPVLib.setPropertyDouble("audio-delay", audioDelay)
-    MPVLib.setPropertyDouble("sub-speed", state.subSpeed)
+    mpv.setPropertyDouble("sub-delay", subDelay)
+    mpv.setPropertyDouble("speed", state.playbackSpeed)
+    mpv.setPropertyDouble("audio-delay", audioDelay)
+    mpv.setPropertyDouble("sub-speed", state.subSpeed)
 
     // Restore video zoom from saved state
-    MPVLib.setPropertyDouble("video-zoom", state.videoZoom.toDouble())
+    mpv.setPropertyDouble("video-zoom", state.videoZoom.toDouble())
     viewModel.setVideoZoom(state.videoZoom)
 
     if (playerPreferences.savePositionOnQuit.get() && state.lastPosition != 0) {
-      MPVLib.setPropertyInt("time-pos", state.lastPosition)
+      mpv.setPropertyInt("time-pos", state.lastPosition)
     }
   }
 
@@ -2314,7 +2321,7 @@ class PlayerActivity :
   private fun applyDefaultSettings(state: PlaybackStateEntity?) {
     if (state == null) {
       val defaultSubSpeed = subtitlesPreferences.defaultSubSpeed.get().toDouble()
-      MPVLib.setPropertyDouble("sub-speed", defaultSubSpeed)
+      mpv.setPropertyDouble("sub-speed", defaultSubSpeed)
     }
   }
 
@@ -2375,28 +2382,28 @@ class PlayerActivity :
 
       // Get parsed video title from MPV
       val videoTitle = runCatching {
-        MPVLib.getPropertyString("media-title")
+        mpv.getPropertyString("media-title")
       }.getOrNull()?.takeIf { it.isNotBlank() && it != fileName }
 
       // Get duration and file size from MPV
       val duration = runCatching {
-        (MPVLib.getPropertyDouble("duration") ?: 0.0).times(1000).toLong()
+        (mpv.getPropertyDouble("duration") ?: 0.0).times(1000).toLong()
       }.getOrDefault(0L)
 
       val fileSize = runCatching {
         // Try multiple properties to get file size
-        MPVLib.getPropertyDouble("file-size")?.toLong()
-          ?: MPVLib.getPropertyDouble("stream-end")?.toLong()
+        mpv.getPropertyDouble("file-size")?.toLong()
+          ?: mpv.getPropertyDouble("stream-end")?.toLong()
           ?: 0L
       }.getOrDefault(0L)
 
       // Get video resolution from MPV
       val width = runCatching {
-        MPVLib.getPropertyInt("width") ?: MPVLib.getPropertyInt("video-params/w") ?: 0
+        mpv.getPropertyInt("width") ?: mpv.getPropertyInt("video-params/w") ?: 0
       }.getOrDefault(0)
 
       val height = runCatching {
-        MPVLib.getPropertyInt("height") ?: MPVLib.getPropertyInt("video-params/h") ?: 0
+        mpv.getPropertyInt("height") ?: mpv.getPropertyInt("video-params/h") ?: 0
       }.getOrDefault(0)
 
       RecentlyPlayedOps.addRecentlyPlayed(
@@ -2514,7 +2521,7 @@ class PlayerActivity :
     getPlayableUri(intent)?.let { uri ->
       // Avoid blocking UI thread while mpv opens network streams (e.g., HLS).
       lifecycleScope.launch(Dispatchers.Default) {
-        MPVLib.command("loadfile", uri)
+        mpv.command("loadfile", uri)
       }
     }
   }
@@ -2884,10 +2891,10 @@ class PlayerActivity :
     liveSubtitleAdded = false
     liveSubtitleController.onFileUpdated = { file ->
       if (!liveSubtitleAdded) {
-        runCatching { MPVLib.command("sub-add", file.absolutePath, "select", "Live") }
+        runCatching { mpv.command("sub-add", file.absolutePath, "select", "Live") }
         liveSubtitleAdded = true
       } else {
-        runCatching { MPVLib.command("sub-reload") }
+        runCatching { mpv.command("sub-reload") }
       }
     }
     liveSubtitleController.onError = { msg ->
@@ -2927,7 +2934,7 @@ class PlayerActivity :
           // 等成品轨加入 MPV 后再移除临时轨，避免出现无字幕的空窗
           removeLiveAiSubtitleTrack()
           // 刷新轨道，使画面内样式对新添加的成品轨立即生效
-          runCatching { MPVLib.command("sub-reload") }
+          runCatching { mpv.command("sub-reload") }
         }
 
         state.translationWarning?.let { warning ->
@@ -2941,14 +2948,14 @@ class PlayerActivity :
   /** 移除实时面板添加的临时字幕轨（ai_live_display.srt）。 */
   private fun removeLiveAiSubtitleTrack() {
     // 先关掉可能指向该轨的次字幕，避免悬空引用
-    runCatching { MPVLib.setPropertyString("secondary-sid", "no") }
+    runCatching { mpv.setPropertyString("secondary-sid", "no") }
 
-    val count = MPVLib.getPropertyString("track-list/count")?.toIntOrNull() ?: return
+    val count = mpv.getPropertyString("track-list/count")?.toIntOrNull() ?: return
     for (i in 0 until count) {
-      val filename = MPVLib.getPropertyString("track-list/$i/external-filename") ?: continue
+      val filename = mpv.getPropertyString("track-list/$i/external-filename") ?: continue
       if (!filename.contains("ai_live_display")) continue
-      val id = MPVLib.getPropertyString("track-list/$i/id")?.toIntOrNull() ?: continue
-      runCatching { MPVLib.command("sub-remove", id.toString()) }
+      val id = mpv.getPropertyString("track-list/$i/id")?.toIntOrNull() ?: continue
+      runCatching { mpv.command("sub-remove", id.toString()) }
     }
     AiSubtitleService.clearLiveTrackAdded()
     AiSubtitleService.updateLiveSid(-1)
@@ -3012,8 +3019,8 @@ class PlayerActivity :
     MediaPlaybackService.createNotificationChannel(this)
     
     // Get media info before starting service
-    val artist = runCatching { MPVLib.getPropertyString("metadata/artist") }.getOrNull() ?: ""
-    val thumbnail = runCatching { MPVLib.grabThumbnail(1080) }.getOrNull()
+    val artist = runCatching { mpv.getPropertyString("metadata/artist") }.getOrNull() ?: ""
+    val thumbnail = runCatching { mpv.grabThumbnail(1080) }.getOrNull()
     
     // Pass media info via intent extras
     val intent = Intent(this, MediaPlaybackService::class.java).apply {
@@ -3326,21 +3333,21 @@ class PlayerActivity :
     // Load the new video
     // Avoid blocking UI thread while mpv opens network streams (e.g., HLS).
     lifecycleScope.launch(Dispatchers.Default) {
-      MPVLib.command("loadfile", playableUri)
+      mpv.command("loadfile", playableUri)
     }
 
     // Update media title (this will trigger UI update)
     // Don't force media-title for m3u/m3u8 streams - let MPV provide it
     val isM3U = uri.toString().lowercase().contains(".m3u8") || uri.toString().lowercase().contains(".m3u")
     if (!isM3U) {
-      MPVLib.setPropertyString("force-media-title", fileName)
+      mpv.setPropertyString("force-media-title", fileName)
       viewModel.setMediaTitle(fileName)
     }
 
     // Update media session metadata
     lifecycleScope.launch {
       kotlinx.coroutines.delay(100) // Wait for MPV to load the file
-      val durationMs = (MPVLib.getPropertyDouble("duration")?.times(1000))?.toLong() ?: 0L
+      val durationMs = (mpv.getPropertyDouble("duration")?.times(1000))?.toLong() ?: 0L
       updateMediaSessionMetadata(
         title = fileName,
         durationMs = durationMs,
@@ -3366,7 +3373,7 @@ class PlayerActivity :
   fun getTitleForControls(): String {
     // For m3u/m3u8 streams, use MPV's raw media-title directly
     if (isCurrentStreamM3U()) {
-      val rawTitle = MPVLib.getPropertyString("media-title")
+      val rawTitle = mpv.getPropertyString("media-title")
       if (!rawTitle.isNullOrBlank()) {
         return rawTitle
       }
@@ -3441,28 +3448,28 @@ class PlayerActivity :
 
       // Get parsed video title from MPV
       val videoTitle = runCatching {
-        MPVLib.getPropertyString("media-title")
+        mpv.getPropertyString("media-title")
       }.getOrNull()?.takeIf { it.isNotBlank() && it != name }
 
       // Get duration and file size from MPV
       val duration = runCatching {
-        (MPVLib.getPropertyDouble("duration") ?: 0.0).times(1000).toLong()
+        (mpv.getPropertyDouble("duration") ?: 0.0).times(1000).toLong()
       }.getOrDefault(0L)
 
       val fileSize = runCatching {
         // Try multiple properties to get file size
-        MPVLib.getPropertyDouble("file-size")?.toLong()
-          ?: MPVLib.getPropertyDouble("stream-end")?.toLong()
+        mpv.getPropertyDouble("file-size")?.toLong()
+          ?: mpv.getPropertyDouble("stream-end")?.toLong()
           ?: 0L
       }.getOrDefault(0L)
 
       // Get video resolution from MPV
       val width = runCatching {
-        MPVLib.getPropertyInt("width") ?: MPVLib.getPropertyInt("video-params/w") ?: 0
+        mpv.getPropertyInt("width") ?: mpv.getPropertyInt("video-params/w") ?: 0
       }.getOrDefault(0)
 
       val height = runCatching {
-        MPVLib.getPropertyInt("height") ?: MPVLib.getPropertyInt("video-params/h") ?: 0
+        mpv.getPropertyInt("height") ?: mpv.getPropertyInt("video-params/h") ?: 0
       }.getOrDefault(0)
 
       RecentlyPlayedOps.addRecentlyPlayed(

@@ -27,6 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.viceren.tplayer.R
+import androidx.compose.ui.res.stringResource
 import com.viceren.tplayer.domain.network.NetworkConnection
 
 @Composable
@@ -187,7 +189,7 @@ fun NetworkConnectionCard(
                   contentDescription = null,
                   modifier = Modifier.padding(end = 8.dp),
                 )
-                Text("浏览")
+                Text(stringResource(R.string.browse))
               }
 
               FilledTonalButton(
@@ -202,7 +204,7 @@ fun NetworkConnectionCard(
                   contentDescription = null,
                   modifier = Modifier.padding(end = 8.dp),
                 )
-                Text("断开连接")
+                Text(stringResource(R.string.disconnect))
               }
             }
           }
@@ -220,7 +222,7 @@ fun NetworkConnectionCard(
                 contentDescription = null,
                 modifier = Modifier.padding(end = 8.dp),
               )
-              Text("连接")
+              Text(stringResource(R.string.connect))
             }
           }
         }

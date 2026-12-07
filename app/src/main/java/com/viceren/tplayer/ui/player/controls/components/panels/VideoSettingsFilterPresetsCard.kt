@@ -20,6 +20,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.viceren.tplayer.R
 import androidx.compose.ui.unit.dp
 import com.viceren.tplayer.preferences.DecoderPreferences
 import com.viceren.tplayer.preferences.preference.collectAsState
@@ -65,7 +67,7 @@ fun VideoSettingsFilterPresetsCard(modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
       ) {
         Icon(Icons.Default.AutoAwesome, null)
-        Text("滤镜预设")
+        Text(stringResource(R.string.filter_presets))
       }
     },
     colors = panelCardsColors(),

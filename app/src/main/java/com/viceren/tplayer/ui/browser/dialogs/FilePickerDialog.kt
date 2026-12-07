@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.viceren.tplayer.R
 import com.viceren.tplayer.utils.storage.StorageVolumeUtils
 import java.io.File
 
@@ -276,7 +278,10 @@ fun FilePickerDialog(
                     }
                     if (storageVolumes.isEmpty()) {
                       item {
-                         Text("未找到存储设备", modifier = Modifier.padding(16.dp))
+                         Text(
+                            stringResource(R.string.no_storage_devices_found),
+                            modifier = Modifier.padding(16.dp),
+                          )
                       }
                     }
                   } else {
@@ -296,7 +301,10 @@ fun FilePickerDialog(
                     }
                     if (folders.isEmpty() && files.isEmpty()) {
                       item {
-                         Text("没有文件夹或支持的文件", modifier = Modifier.padding(16.dp))
+                         Text(
+                            stringResource(R.string.no_folders_or_supported_files),
+                            modifier = Modifier.padding(16.dp),
+                          )
                       }
                     }
                   }
@@ -313,7 +321,7 @@ fun FilePickerDialog(
                     shape = MaterialTheme.shapes.extraLarge,
                     // Reduced padding for the button itself if needed, or rely on Row padding
                   ) {
-                    Text("取消", fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.generic_cancel), fontWeight = FontWeight.Medium)
                   }
               }
           }

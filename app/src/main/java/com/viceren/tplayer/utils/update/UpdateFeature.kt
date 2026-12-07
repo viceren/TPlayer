@@ -26,11 +26,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.viceren.tplayer.BuildConfig
+import com.viceren.tplayer.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,7 +79,9 @@ data class Asset(
 class UpdateManager(
     private val context: Context
 ) {
-    private val client = OkHttpClient()
+    // 更新检查走统一客户端：原先用裸 OkHttpClient()，读超时是默认 10s，
+    // 且独享一套连接池；现在与全工程共享。
+    private val client: OkHttpClient get() = com.viceren.tplayer.di.HttpClients.default
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun checkForUpdate(forceShow: Boolean = false): Release? {
@@ -404,6 +408,7 @@ fun UpdateDialog(
 ) {
     val downloadSize = release.assets.find { it.name.endsWith(".apk") }?.size ?: 0L
     val formattedDate = formatDate(release.publishedAt)
+    val unknownSize = stringResource(R.string.unknown_size)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -417,7 +422,7 @@ fun UpdateDialog(
         title = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = if (actionLabel == "Install") "已准备好安装" else "有可用更新",
+                    text = if (actionLabel == "Install") stringResource(R.string.ready_to_install) else stringResource(R.string.update_available),
                     style = MaterialTheme.typography.titleLarge
                 )
                 Spacer(modifier = Modifier.height(4.dp))
@@ -436,10 +441,10 @@ fun UpdateDialog(
             ) {
                 if (actionLabel != "Install") {
                     // Show version info for update available state
-                    InfoRow(label = "当前版本", value = currentVersion)
-                    InfoRow(label = "最新版本", value = release.tagName.removePrefix("v"))
-                    InfoRow(label = "发布日期", value = formattedDate)
-                    InfoRow(label = "大小", value = formatFileSize(downloadSize))
+                    InfoRow(label = stringResource(R.string.current_version), value = currentVersion)
+                    InfoRow(label = stringResource(R.string.latest_version), value = release.tagName.removePrefix("v"))
+                    InfoRow(label = stringResource(R.string.release_date), value = formattedDate)
+                    InfoRow(label = stringResource(R.string.size_label), value = formatFileSize(downloadSize, unknownSize))
                 }
 
                 if (isDownloading) {
@@ -448,7 +453,7 @@ fun UpdateDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "正在下载...", style = MaterialTheme.typography.bodySmall)
+                        Text(text = stringResource(R.string.downloading), style = MaterialTheme.typography.bodySmall)
                         Text(text = "${progress.toInt()}%", style = MaterialTheme.typography.bodySmall)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -464,7 +469,7 @@ fun UpdateDialog(
         confirmButton = {
             if (!isDownloading) {
                 Button(onClick = onAction) {
-                    Text(if (actionLabel == "Install") "安装" else "下载")
+                    Text(if (actionLabel == "Install") stringResource(R.string.install) else stringResource(R.string.download))
                 }
             }
         },
@@ -473,11 +478,11 @@ fun UpdateDialog(
                 Row {
                     if (actionLabel != "Install") {
                         TextButton(onClick = onIgnore) {
-                            Text("忽略")
+                            Text(stringResource(R.string.ignore))
                         }
                     }
                     TextButton(onClick = onDismiss) {
-                        Text("取消")
+                        Text(stringResource(R.string.cancel))
                     }
                 }
             }
@@ -506,8 +511,8 @@ private fun InfoRow(label: String, value: String) {
     }
 }
 
-private fun formatFileSize(size: Long): String {
-    if (size <= 0) return "未知大小"
+private fun formatFileSize(size: Long, unknownLabel: String): String {
+    if (size <= 0) return unknownLabel
     val units = arrayOf("B", "KB", "MB", "GB", "TB")
     val digitGroups = (Math.log10(size.toDouble()) / Math.log10(1024.0)).toInt()
     return String.format("%.1f %s", size / Math.pow(1024.0, digitGroups.toDouble()), units[digitGroups])

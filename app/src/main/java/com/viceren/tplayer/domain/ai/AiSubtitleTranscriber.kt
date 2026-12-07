@@ -136,6 +136,13 @@ class AiSubtitleTranscriber(
                         channel.close(ce)
                         throw ce
                     } catch (t: Throwable) {
+                        // 抽音轨失败必须让上层看到具体原因（块号 + 时间区间 + 原始异常），
+                        // 否则界面只会显示"失败"，无法区分是解码问题还是取消
+                        Log.e(
+                            TAG,
+                            "audio extraction failed at chunk ${plan.size} (from ${plan.firstOrNull()?.first ?: 0}ms): ${t.message}",
+                            t,
+                        )
                         channel.close(t)
                     }
                 }

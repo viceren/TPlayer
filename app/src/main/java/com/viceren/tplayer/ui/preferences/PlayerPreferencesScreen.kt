@@ -162,7 +162,7 @@ object PlayerPreferencesScreen : Screen {
               SwitchPreference(
                 value = autoPiPOnNavigation,
                 onValueChange = preferences.autoPiPOnNavigation::set,
-                title = { Text("自动画中画") },
+                title = { Text(stringResource(R.string.auto_picture_in_picture)) },
                 summary = {
                   Text(
                     text = "按下主页键或返回键时自动进入画中画模式",
@@ -177,7 +177,7 @@ object PlayerPreferencesScreen : Screen {
               SwitchPreference(
                 value = keepScreenOnWhenPaused,
                 onValueChange = preferences.keepScreenOnWhenPaused::set,
-                title = { Text("暂停时保持屏幕常亮") },
+                title = { Text(stringResource(R.string.keep_screen_on_when_paused)) },
                 summary = {
                   Text(
                     text = if (keepScreenOnWhenPaused)
@@ -330,7 +330,7 @@ object PlayerPreferencesScreen : Screen {
               SwitchPreference(
                 value = showDynamicSpeedOverlay,
                 onValueChange = preferences.showDynamicSpeedOverlay::set,
-                title = { Text("动态速度浮层") },
+                title = { Text(stringResource(R.string.dynamic_speed_overlay)) },
                 summary = { 
                   Text(
                     "长按并滑动时显示速度控制浮层",
@@ -397,7 +397,7 @@ object PlayerPreferencesScreen : Screen {
               SwitchPreference(
                 value = showSystemNavigationBar,
                 onValueChange = preferences.showSystemNavigationBar::set,
-                title = { Text("控制按钮显示时显示导航栏") },
+                title = { Text(stringResource(R.string.show_navigation_bar_with_controls)) },
               )
               
               PreferenceDivider()

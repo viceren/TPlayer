@@ -81,6 +81,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import android.util.Log
+import com.viceren.tplayer.R
 import com.viceren.tplayer.domain.browser.FileSystemItem
 import com.viceren.tplayer.domain.media.model.VideoFolder
 import com.viceren.tplayer.preferences.AppearancePreferences
@@ -309,7 +310,7 @@ object FolderListScreen : Screen {
                 onSearch = { },
                 expanded = false,
                 onExpandedChange = { },
-                placeholder = { Text("搜索文件夹和视频...") },
+                placeholder = { Text(stringResource(R.string.search_folders_and_videos)) },
                 leadingIcon = {
                   Icon(
                     imageVector = Icons.Filled.Search,
@@ -450,7 +451,7 @@ object FolderListScreen : Screen {
                   TooltipAnchorPosition.Above
                 }
               ),
-              tooltip = { PlainTooltip { Text("切换菜单") } },
+              tooltip = { PlainTooltip { Text(stringResource(R.string.toggle_menu)) } },
               state = rememberTooltipState(),
             ) {
               ToggleFloatingActionButton(

@@ -56,8 +56,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.viceren.tplayer.R
 import com.viceren.tplayer.database.repository.PlaylistRepository
 import com.viceren.tplayer.domain.media.model.Video
 import com.viceren.tplayer.preferences.GesturePreferences
@@ -198,7 +200,7 @@ data class PlaylistDetailScreen(val playlistId: Int) : Screen {
                 onSearch = { },
                 expanded = false,
                 onExpandedChange = { },
-                placeholder = { Text("搜索视频...") },
+                placeholder = { Text(stringResource(R.string.search_videos)) },
                 leadingIcon = {
                   Icon(
                     imageVector = Icons.Filled.Search,
@@ -529,7 +531,10 @@ data class PlaylistDetailScreen(val playlistId: Int) : Screen {
           onDismiss = { showUrlDialog = false },
           onCopy = {
             val clipboardManager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            val clip = android.content.ClipData.newPlainText("串流 URL", urlDialogContent)
+            val clip = android.content.ClipData.newPlainText(
+              context.getString(R.string.stream_url),
+              urlDialogContent,
+            )
             clipboardManager.setPrimaryClip(clip)
             android.widget.Toast.makeText(context, "URL 已复制到剪贴板", android.widget.Toast.LENGTH_SHORT).show()
           }
@@ -712,7 +717,7 @@ private fun StreamUrlDialog(
 ) {
   androidx.compose.material3.AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("串流 URL") },
+    title = { Text(stringResource(R.string.stream_url)) },
     text = {
       Text(
         text = url,
@@ -732,12 +737,12 @@ private fun StreamUrlDialog(
           contentDescription = null,
           modifier = Modifier.padding(end = 4.dp).size(18.dp)
         )
-        Text("复制")
+        Text(stringResource(R.string.copy))
       }
     },
     dismissButton = {
       androidx.compose.material3.TextButton(onClick = onDismiss) {
-        Text("关闭")
+        Text(stringResource(R.string.close))
       }
     },
   )
@@ -808,7 +813,10 @@ private fun RemoveFromPlaylistDialog(
         onClick = onDismiss,
         shape = MaterialTheme.shapes.extraLarge,
       ) {
-        Text("取消", fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+        Text(
+            stringResource(R.string.generic_cancel),
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+          )
       }
     },
     containerColor = MaterialTheme.colorScheme.surface,

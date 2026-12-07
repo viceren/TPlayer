@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.res.stringResource
+import com.viceren.tplayer.R
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -116,7 +118,7 @@ class MediaInfoActivity : ComponentActivity() {
     var error by remember { mutableStateOf<String?>(null) }
     var textContent by remember { mutableStateOf<String?>(null) }
     var fullMediaInfoText by remember { mutableStateOf<String?>(null) }
-    var fileName by remember { mutableStateOf("媒体文件") }
+    var fileName by remember { mutableStateOf(getString(R.string.media_file)) }
     var fileUri by remember { mutableStateOf<Uri?>(null) }
     var mediaInfo by remember { mutableStateOf<MediaInfoOps.MediaInfoData?>(null) }
 
@@ -148,7 +150,7 @@ class MediaInfoActivity : ComponentActivity() {
       }
 
       if (uri == null) {
-        error = "未提供媒体文件"
+        error = getString(R.string.no_media_file_provided)
         isLoading = false
         return@LaunchedEffect
       }
@@ -160,14 +162,14 @@ class MediaInfoActivity : ComponentActivity() {
         context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
           val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
           if (nameIndex >= 0 && cursor.moveToFirst()) {
-            cursor.getString(nameIndex) ?: uri.lastPathSegment ?: "未知文件"
+            cursor.getString(nameIndex) ?: uri.lastPathSegment ?: getString(R.string.unknown_file)
           } else {
-            uri.lastPathSegment ?: "未知文件"
+            uri.lastPathSegment ?: getString(R.string.unknown_file)
           }
-        } ?: uri.lastPathSegment ?: "未知文件"
+        } ?: uri.lastPathSegment ?: getString(R.string.unknown_file)
       } catch (e: Exception) {
         Log.e(TAG, "Error getting file name", e)
-        uri.lastPathSegment ?: "未知文件"
+        uri.lastPathSegment ?: getString(R.string.unknown_file)
       }
 
       // Load media info
@@ -186,11 +188,11 @@ class MediaInfoActivity : ComponentActivity() {
 
             isLoading = false
           }.onFailure { e ->
-            error = e.message ?: "加载媒体信息失败"
+            error = e.message ?: getString(R.string.failed_to_load_media_info)
             isLoading = false
           }
         } catch (e: Exception) {
-          error = e.message ?: "未知错误"
+          error = e.message ?: getString(R.string.unknown_error)
           isLoading = false
         }
       }
@@ -202,7 +204,7 @@ class MediaInfoActivity : ComponentActivity() {
           title = {
             Column {
               Text(
-                text = "媒体信息",
+                text = stringResource(R.string.media_info),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
               )
@@ -217,7 +219,7 @@ class MediaInfoActivity : ComponentActivity() {
           },
           navigationIcon = {
             IconButton(onClick = onBack) {
-              Icon(Icons.AutoMirrored.Default.ArrowBack, contentDescription = "返回")
+              Icon(Icons.AutoMirrored.Default.ArrowBack, contentDescription = stringResource(R.string.back))
             }
           },
           actions = {
@@ -236,7 +238,7 @@ class MediaInfoActivity : ComponentActivity() {
                 ) {
                   Icon(
                     imageVector = Icons.Filled.ContentCopy,
-                    contentDescription = "复制",
+                    contentDescription = stringResource(R.string.copy),
                   )
                 }
 
@@ -255,7 +257,7 @@ class MediaInfoActivity : ComponentActivity() {
                 ) {
                   Icon(
                     imageVector = Icons.Filled.Share,
-                    contentDescription = "分享",
+                    contentDescription = stringResource(R.string.share),
                   )
                 }
               }
@@ -298,7 +300,7 @@ class MediaInfoActivity : ComponentActivity() {
           modifier = Modifier.size(48.dp),
         )
         Text(
-          text = "正在分析媒体文件...",
+          text = stringResource(R.string.analyzing_media_file),
           style = MaterialTheme.typography.bodyLarge,
           fontWeight = FontWeight.Medium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -322,7 +324,7 @@ class MediaInfoActivity : ComponentActivity() {
         shape = MaterialTheme.shapes.extraLarge,
       ) {
         Text(
-          text = "错误：$errorMessage",
+          text = stringResource(R.string.error_with_message, errorMessage),
           style = MaterialTheme.typography.bodyLarge,
           fontWeight = FontWeight.Medium,
           color = MaterialTheme.colorScheme.onErrorContainer,
@@ -339,7 +341,7 @@ class MediaInfoActivity : ComponentActivity() {
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
       ) {
-        Text("正在加载详细信息...")
+        Text(stringResource(R.string.loading_detailed_information))
       }
       return
     }
@@ -362,7 +364,7 @@ class MediaInfoActivity : ComponentActivity() {
 
       // Footer
       Text(
-        text = "由 TPlayer 使用 MediaInfoLib 生成",
+        text = stringResource(R.string.generated_by_tplayer),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
@@ -496,9 +498,9 @@ class MediaInfoActivity : ComponentActivity() {
   private suspend fun copyToClipboard(content: String, fileName: String) {
     withContext(Dispatchers.Main) {
       val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-      val clip = android.content.ClipData.newPlainText("媒体信息 - $fileName", content)
+      val clip = android.content.ClipData.newPlainText(getString(R.string.media_info_clip_label, fileName), content)
       clipboard.setPrimaryClip(clip)
-      Toast.makeText(this@MediaInfoActivity, "已复制到剪贴板", Toast.LENGTH_SHORT).show()
+      Toast.makeText(this@MediaInfoActivity, getString(R.string.copied_to_clipboard), Toast.LENGTH_SHORT).show()
     }
   }
 
@@ -519,18 +521,18 @@ class MediaInfoActivity : ComponentActivity() {
           val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_STREAM, fileUri)
-            putExtra(Intent.EXTRA_SUBJECT, "媒体信息 - $fileName")
-            putExtra(Intent.EXTRA_TEXT, "媒体信息：$fileName")
+            putExtra(Intent.EXTRA_SUBJECT, getString(R.string.media_info_subject, fileName))
+            putExtra(Intent.EXTRA_TEXT, getString(R.string.media_info_body, fileName))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
           }
 
-          startActivity(Intent.createChooser(shareIntent, "分享媒体信息"))
+          startActivity(Intent.createChooser(shareIntent, getString(R.string.share_media_info)))
         }
       } catch (e: Exception) {
         withContext(Dispatchers.Main) {
           Toast.makeText(
             this@MediaInfoActivity,
-            "分享失败：${e.message}",
+            getString(R.string.share_failed, e.message),
             Toast.LENGTH_LONG,
           ).show()
         }
