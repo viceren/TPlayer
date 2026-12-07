@@ -111,15 +111,32 @@ android {
     }
   }
 
-  // Room 迁移测试（#32）：MigrationTestHelper 从 androidTest assets 的
-  // schemas/<数据库类名>/<version>.json 读取导出的 schema，与 Room 插件的
-  // $projectDir/schemas 输出目录保持一致
+  // Room 迁移测试（#32）：Room 插件导出的 schema 目录是「包名.首字母小写类名」
+  // （com.viceren.tplayer.database.mpvExDatabase），而 MigrationTestHelper 在
+  // androidTest assets 里按「com.viceren.tplayer.database.MpvExDatabase/<n>.json」
+  // 查找。此任务把每个 schema 子目录复制到构建目录，目录名末段首字母复原为大写。
+  val stageRoomSchemasForAndroidTest by tasks.registering(Sync::class) {
+    File(projectDir, "schemas").listFiles()
+      ?.filter { it.isDirectory }
+      ?.forEach { dir ->
+        val fixed = dir.name.substringBeforeLast('.') + "." +
+          dir.name.substringAfterLast('.').replaceFirstChar { it.uppercaseChar() }
+        from(dir) { into(fixed) }
+      }
+    into(layout.buildDirectory.dir("androidTest-room-schemas"))
+  }
+
   sourceSets {
     named("androidTest") {
-      // AGP 9：srcDir/setSrcDirs 已废弃，改用 directories 可变集合（元素为路径字符串）
-      assets.directories.add(File(projectDir, "schemas").absolutePath)
+      assets.directories.add(
+        layout.buildDirectory.dir("androidTest-room-schemas").get().asFile.absolutePath,
+      )
     }
   }
+
+  // 保证 schema 目录在 androidTest 资源合并前就绪
+  tasks.matching { it.name.startsWith("merge") && it.name.endsWith("AndroidTestAssets") }
+    .configureEach { dependsOn(stageRoomSchemasForAndroidTest) }
 
   @Suppress("UnstableApiUsage")
   androidResources {

@@ -5,10 +5,6 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.viceren.tplayer.database.entities.VideoMetadataEntity
-import com.viceren.tplayer.di.MIGRATION_1_2
-import com.viceren.tplayer.di.MIGRATION_2_3
-import com.viceren.tplayer.di.MIGRATION_3_4
-import com.viceren.tplayer.di.MIGRATION_4_5
 import com.viceren.tplayer.di.MIGRATION_5_6
 import com.viceren.tplayer.di.MIGRATION_6_7
 import com.viceren.tplayer.di.MIGRATION_7_8
@@ -24,9 +20,10 @@ import org.junit.runner.RunWith
 /**
  * Room 数据库迁移测试（#32 首批）。
  *
- * - [migrateFrom5To9] / [migrateFullChainFrom1To9]：用 app/schemas 导出的 schema
- *   建库后逐步迁移到最新版本 9，`runMigrationsAndValidate` 会校验迁移结果与
- *   9.json 完全等价（含被删表的检查）。
+ * - [migrateFrom5To9]：用 app/schemas 导出的 schema 建库后逐步迁移到最新版本 9，
+ *   `runMigrationsAndValidate` 会校验迁移结果与 9.json 完全等价（含被删表的检查）。
+ *   注意：导出的 schema 最早只到 5.json（v1-v4 历史 schema 未保留），
+ *   因此全链路测试从 5 开始。
  * - [daoReadWriteAfterMigrationToLatest]：迁移后用真实 Room 实例做 DAO 读写断言，
  *   确认迁移后的表结构与 DAO 查询匹配（column 缺失会在运行期暴露）。
  *
@@ -44,7 +41,7 @@ class MpvExDatabaseMigrationTest {
   @After
   fun tearDown() {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
-    listOf(DB_5_TO_9, DB_1_TO_9, DB_DAO).forEach { context.deleteDatabase(it) }
+    listOf(DB_5_TO_9, DB_DAO).forEach { context.deleteDatabase(it) }
   }
 
   @Test
@@ -54,24 +51,6 @@ class MpvExDatabaseMigrationTest {
       DB_5_TO_9,
       9,
       true,
-      MIGRATION_5_6,
-      MIGRATION_6_7,
-      MIGRATION_7_8,
-      MIGRATION_8_9,
-    ).close()
-  }
-
-  @Test
-  fun migrateFullChainFrom1To9() {
-    helper.createDatabase(DB_1_TO_9, 1).close()
-    helper.runMigrationsAndValidate(
-      DB_1_TO_9,
-      9,
-      true,
-      MIGRATION_1_2,
-      MIGRATION_2_3,
-      MIGRATION_3_4,
-      MIGRATION_4_5,
       MIGRATION_5_6,
       MIGRATION_6_7,
       MIGRATION_7_8,
@@ -116,7 +95,6 @@ class MpvExDatabaseMigrationTest {
 
   private companion object {
     const val DB_5_TO_9 = "mig-5to9-test"
-    const val DB_1_TO_9 = "mig-1to9-test"
     const val DB_DAO = "mig-dao-test"
   }
 }

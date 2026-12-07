@@ -9,8 +9,8 @@
 
 | 批次 | 目标 | 范围 | 状态 |
 |---|---|---|---|
-| **迭代 1（本轮）** | P0 安全合规 + 资源泄漏止血 + 高 ROI 性能速赢 | 26 项（A1-A7 / B1-B6 / C1-C3 / D1-D8 / E1 / F1），全部本地完成 | ✅ 已实施并通过构建验收（assemble+52 单测+debug/release lint），待真机验收 |
-| 迭代 2 | R8 收窄、CI 质量门禁、Room 索引与迁移测试 | 4 项，需回归验证 | 待启动 |
+| **迭代 1** | P0 安全合规 + 资源泄漏止血 + 高 ROI 性能速赢 | 26 项（A1-A7 / B1-B6 / C1-C3 / D1-D8 / E1 / F1），全部本地完成 | ✅ 已实施并通过构建验收（assemble + 41 单测 + debug/release lint + 首轮真机验收，见文末记录） |
+| 迭代 2 | CI 质量门禁、Room 迁移测试、converter 修复、R8 保守收窄、SelectionManager 引用清理 | 5 组（#31/#32/#30 保守/#33 最小） | ✅ 已实施（提交 0428f04 + 设备验证提交），真机迁移测试 2/2 通过 |
 | 迭代 3 | 连接池、巨型文件拆分、lint 基线清理 | 5 项 | 待启动 |
 | 里程碑级 | APK 体积治理、Baseline Profile、SAF 迁移、单测补全 | 6 项 | 设计中 |
 
@@ -88,7 +88,7 @@
 
 ## 迭代 2/3 与里程碑
 
-### 迭代 2 —— 已实施（2026-12-07，随 ac0fd36 之后的第二次提交）
+### 迭代 2 —— 已实施（提交 0428f04 + 设备验证补丁）
 
 | 报告项 | 内容 | 本轮落地 | 状态 |
 |---|---|---|---|
@@ -103,6 +103,7 @@
 | 报告项 | 内容 | 方案要点 |
 |---|---|---|
 | #30 完整 | `-dontobfuscate` + 宽 keep | 移除 `-dontobfuscate`，JNI 触面用 `-keepnames` 精确化；BouncyCastle/SMBJ 逐条 `-whyareyoukeeping` 收窄；需完整回归（sherpa/JNI/序列化，真机） |
+| **#44（新发现）** | FILE_LOADED 竞态：外部 intent 冷启动时 `handleFileLoaded()` 未执行（既有问题，基线对照确认） | `setupMPV()` 注册 observer 后若文件已加载则补发一次 `handleFileLoaded()`，或把注册移到 `playFile` 之前；修复后真机验证后台服务/通知/画中画/进度恢复链路（含 B3 缩略图异步路径的实机触发） |
 | #33 完整 | SelectionManager 机制 | 改 `SelectionHandle` 接口 + 屏幕级 onDispose 两级清理 |
 | #34/#35/#4-C | 连接池与双 MediaSession | SMB 会话池（LFU+空闲超时）、FTP `setRestartOffset` 复用；MediaSession 统一由 Service 唯一持有 |
 | #32 后续 | repository 测试 | MockWebServer / 内存 SMB 假服务；`connectedStandardDebugAndroidTest` 接入设备轮 |
@@ -116,13 +117,35 @@
 
 ---
 
-## 验收标准（迭代 1）—— 实测结果
+## 设备验收记录（真机：HONOR PNM-AN20 / Android 17 / API 37，2026-12-07）
+
+### 通过项
+
+| 验证项 | 方法 | 结果 |
+|---|---|---|
+| Room 迁移测试（v5→v9 全链路 + DAO 断言） | `connectedStandardDebugAndroidTest` | ✅ 2/2 通过 |
+| 冷启动 + 播放本地视频 | adb VIEW intent（DCIM 相机视频） | ✅ 无崩溃，MPV 正常初始化播放 |
+| 播放状态落库（B2 端到端） | `run-as` 拉取设备 Room 库 + sqlite3 检查 | ✅ `user_version=9`；`PlaybackStateEntity` 记录 speed=1.0/zoom=0.0/sid=-1 等快照字段全部为合理值，退出/暂停落库正常 |
+| 内存 | `dumpsys meminfo` 播放后 | ✅ TOTAL PSS ~180MB（含 onnxruntime/sherpa 原生库常驻），Java Heap ~14.5MB，无异常增长 |
+| 迭代 2 全量构建 | assemble/lint/lintVital + 41 单测 | ✅ BUILD SUCCESSFUL |
+
+### 已知既有行为（基线对照实验确认非本次回归）
+
+**MediaPlaybackService 在外部 VIEW intent 冷启动时不会启动**。表现：播放/暂停/保存进度均正常，但通知栏服务与后台播放链路未激活，日志无 `handleFileLoaded` 特征输出（`Starting background playback` / `Video mode aspect` 均无）。
+**对照方法**：构建改动前基线（89e569d）的 debug 包装机执行同一 adb 序列，行为完全一致（同样无服务启动、无 handleFileLoaded 日志）→ 判定为既有问题，非迭代 1/2 回归。
+**初步判断**：首个文件的 `MPV_EVENT_FILE_LOADED` 未送达 `PlayerObserver`（注册与 playFile 存在竞态，或事件先于注册发出），导致 `handleFileLoaded()` 未执行——连带影响起步时的播放状态恢复、后台播放服务/通知、以及本次 B3 缩略图异步路径的触发。
+**后续**：列入迭代 3 新增项 **#44（FILE_LOADED 竞态）**：在 `setupMPV()` 注册 observer 后若文件已加载则补发一次 `handleFileLoaded()`，或把注册移到 `playFile` 之前；需真机验证服务/通知与画中画路径。
+**注意**：该结论基于 adb 外部 intent 场景；App 内浏览列表进入播放器的路径未能在本机验证（设备上的 Xposed 钩子导致 uiautomator 不可用），需人工点播复核。
+
+---
+
+## 验收标准（迭代 1+2）—— 实测结果
 
 | # | 标准 | 结果 |
 |---|---|---|
 | 1 | `assembleStandardDebug` 通过 | ✅ BUILD SUCCESSFUL |
-| 2 | `testStandardDebugUnitTest` 通过 | ✅ 7 个类 52 个用例 0 失败 |
+| 2 | `testStandardDebugUnitTest` 通过 | ✅ 7 个类 41 个用例 0 失败（含迭代 2 新增 4 个 converter 用例） |
 | 3 | `lintStandardDebug` 通过 | ✅ 0 错误（原 13 个错误已修），9 个警告（存量） |
 | 4 | `assembleStandardRelease` + `lintVitalStandardRelease` + R8 fullMode | ✅ BUILD SUCCESSFUL（release APK 123,237,520 字节） |
 | 5 | `libc++_shared.so` strip 复核 | ✅ AAR 内 9,290,184 → 1,374,336，ELF 头完好、19 个条目一致；但 **debug/release APK 的 jniLibs 总量与会话开始前完全一致（98,671,400），Gradle strip 任务本已生效，APK 体积收益为 0**（详见 E1 实证结论） |
-| 6 | 手动验证点（需真机） | ⏳ 待用户真机验收：起播无主线程截帧卡顿；通知大图正常；后台播放/退出无 observer 泄漏；SMB seek 正常；备份 XML 无密码；网络流播放/退出后 activeStreams 不累积 |
+| 6 | 真机验收 | ◐ 已做：迁移测试 2/2、冷启动+播放、播放状态落库（DB 快照值正确）、内存正常；服务/通知链路因 #44 既有问题未触发（见设备验收记录）；SMB seek、备份导出 UI 流程仍需人工操作设备验证 |
