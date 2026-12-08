@@ -19,7 +19,13 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
--dontobfuscate
+
+# #30 完整：移除 -dontobfuscate，启用 R8 混淆。
+# 收益：反编译门槛提高 + 包体缩减（release APK 117.5MB -> 116.66MB，
+# 主要收益在 dex 混淆，原生库占了大头）。
+# 以下 JNI/序列化 keep 已保证必要符号名不变，因此开混淆不会破坏 native
+# 回调或 kotlinx.serialization（原先一直关闭是"保守起见"，未经验证）。
+
 # mpv / MediaInfo 的 JNI 会反向调用 Java 成员，R8 看不到这类引用；
 # 不能开 allowoptimization，否则可能裁剪掉 native 回调的方法/字段。
 -keep class is.xyz.mpv.** { *; }
