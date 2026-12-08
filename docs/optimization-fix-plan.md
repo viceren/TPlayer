@@ -246,10 +246,96 @@
 
 | 报告项 | 内容 | 要点 | 工作量 |
 |---|---|---|---|
-| #38 | 巨型文件拆分 | PlayerActivity(3653 行) 按域拆：intent 解析 / 生命周期清理 / 控制装配 / 播放状态持久化；`PlayerViewModel`(1944 行)；`VideoCard` grid/list 双份重复实现抽公共子组件 | 持续 |
-| #40 | 原生库按需分发 | onnxruntime 21.7MB + sherpa 9.7MB + llama/ggml 4.5MB 全量进包（APK ≥92MB）；迁 Play Asset Delivery 或首用下载；`subfont.ttf` 14MB 评估必要性 | 大 |
-| #41 | 启动性能 | `:macrobenchmark` + Baseline Profile（AGP 9 已有 art-profile 任务，接入 `profileinstaller` 采集）；`App.onCreate` 全盘扫描改 MediaStore 观察者 + WorkManager | 大/中 |
-| #42 | SAF 迁移 | 目录浏览从 `MANAGE_EXTERNAL_STORAGE` 迁 SAF（Play 政策风险；DocumentFile/FSAF 依赖已就位） | 中 |
+| #38 | 巨型文件拆分 | PlayerActivity 按域拆；`PlayerViewModel`；`VideoCard` grid/list 双份重复实现抽公共子组件 | 见下方拆分进度 |
+| #40 | 原生库按需分发 | 见下方「#40 体积决策材料」 | 大 |
+| #41 | 启动性能 | 见下方「#41 决策材料」 | 大/中 |
+| #42 | SAF 迁移 | 见下方「#42 决策材料」 | 中 |
+| #8 收尾 | cleartext 收敛 | 见下方「#8 决策材料」 | 待产品决策 |
+
+---
+
+### #38 拆分进度
+
+| 域 | 状态 |
+|---|---|
+| Intent/URI/文件名解析（原 1418–1600） | ✅ 迭代 9b → `PlayerUtils.kt` 8 个顶层函数 |
+| MPV 资源同步 config/fonts（原 1115–1240） | ✅ 迭代 9b → `MpvAssetSyncer.kt` |
+| HTTP Header 构造（原 1250–1320） | ✅ 迭代 12 → `HttpHeaderBuilder.kt` + 10 单测 |
+| viewBinding / View constraintlayout | ✅ 迭代 13 移除（真机回归通过） |
+| 系统 UI / Window flags（897–970） | 待拆（纯窗口操作，低耦合） |
+| 播放状态保存/恢复（2277–2563） | 待拆（已用 `playbackStateHandoffScope` 收敛） |
+| MPV Event Observers（1619–2563） | 待拆（最大最耦合，需独立迭代+真机回归） |
+| 播放列表管理（3289–3776） | 待拆 |
+
+累计 **3776 → 3613 行**。
+
+---
+
+### #40 体积决策材料（release APK 实测 116.66MB）
+
+| 分类 | 大小 | 占比 |
+|---|---|---|
+| `lib/arm64-v8a/*.so`（25 个） | **94.10 MB** | 80.7% |
+| `assets/*`（106 个） | **15.78 MB** | 13.5% |
+| `classes*.dex` | 11.16 MB | 9.6% |
+| `res/`（618 个） | 0.47 MB | 0.4% |
+| META-INF | 0.07 MB | — |
+
+**原生库 Top10：**
+
+| 大小 | 库 | 用途 |
+|---|---|---|
+| 20.68 MB | `libonnxruntime.so` | AI 字幕（ASR 语言识别 / 翻译） |
+| 15.60 MB | `libtranslate_jni.so` | GGUF 神经翻译 |
+| 11.60 MB | `libavcodec.so` | 播放解码 |
+| 11.53 MB | `libmpv.so` | 播放器核心 |
+| 7.60 MB | `libmediainfo.so` | 音轨/字幕探测 |
+| 4.49 MB | `libsherpa-onnx-jni.so` | 本地 ASR 引擎 |
+| 4.20 MB | `libsherpa-onnx-c-api.so` | 本地 ASR 引擎 |
+| 4.07 MB | `libavfilter.so` | 滤镜 |
+| 3.35 MB | `libllama.so` | GGUF 翻译推理 |
+| 2.75 MB | `libavformat.so` | 解封装 |
+
+**assets Top3：** `subfont.ttf` **14.02 MB**、`silero_vad.onnx` 0.61MB、`tflite_langid.tflite.jpg` 0.30MB
+
+**关键实证**：`subfont.ttf` 在源码中零引用，但 **`Utils.copyAssets`（mpv-android AAR）每次冷启动都会把它与 `cacert.pem` 一起拷进 filesDir**，作为 libass 字幕渲染的回退字体——功能必需、不可删；副作用是每次冷启动 14MB 写入，可优化为"首次渲染字幕时再拷"。
+
+**决策建议（需拍板）**：
+1. **AI 库按需分发**：onnxruntime(20.7) + translate_jni(15.6) + sherpa(8.7) + llama(3.4) = **48.4MB**，仅"AI 字幕/翻译"在用。迁 Play Asset Delivery 可把基础包降到 ~68MB。
+2. 代价：首次开启 AI 功能要等下载；无网场景不可用；需处理下载失败与版本兼容。
+3. 替代（成本低得多）：**基础 APK + 模型/引擎按需下载**（在线模型本就是下载模式，扩展到 so）——不必拆分原生库。
+
+---
+
+### #41 启动性能决策材料
+
+**现状**：`App.onCreate` 已有 `FastThumbnails.initialize`（主线程必需）、媒体扫描限频 6 小时一次、缓存维护异步化。
+
+**未做**：Baseline Profile / macrobenchmark（AGP 9 已有 `art-profile` 任务，需加 `profileinstaller` + `:macrobenchmark` 模块采集）；全盘扫描改 MediaStore `ContentObserver` + WorkManager。
+
+**建议**：先做 Baseline Profile（收益直接、风险低）；全盘扫描改造排后（限频方案已缓解主问题）。
+
+---
+
+### #42 SAF 迁移决策材料
+
+**现状**：`AndroidManifest` 声明 `MANAGE_EXTERNAL_STORAGE`；浏览走自研 `FolderViewScanner`/`TreeViewScanner` + FSAF（依赖已就位）。
+
+**风险**：Play 商店对该权限有用途声明要求；不迁移可能影响上架。
+
+**代价**：SAF 只暴露用户授权的目录，无法"浏览整个存储"，需重设计浏览入口（影响现有 UX，产品需确认）。
+
+---
+
+### #8 cleartext 收敛决策材料
+
+**现状**：`network_security_config.xml` 全局 `cleartextTrafficPermitted="true"` + 信任用户 CA——为 SMB/FTP/WebDAV 保留的功能通道（WebDAV 默认 http + Basic 认证）。
+
+**风险**：同网中间人可 MITM 在线 API（Wyzie 字幕搜索 / 在线 ASR / 更新检查）；这些请求不带认证 cookie，但**响应内容可被篡改**（如替换字幕下载地址）。
+
+**收敛方案**（已写在配置注释）：`base-config` 默认禁 cleartext → 对 NAS 局域网域名单独 `domain-config` 放行 → 仅在用户显式开启时信任用户 CA → WebDAV 默认切 HTTPS。
+
+**需产品确认**：用户 NAS 大量存在自签名证书 + 明文 http；过度收紧会导致"原本能连的 NAS 连不上"。建议保留"用户可临时允许"的逃生门。
 
 ---
 
