@@ -37,10 +37,50 @@ object NetworkSessionPool {
   private const val TAG = "NetworkSessionPool"
 
   /** 单池最大并发会话数（超出后按 LFU 淘汰最冷者） */
-  private const val MAX_ENTRIES = 4
+  internal const val MAX_ENTRIES = 4
 
   /** 空闲超过该时长即回收（保守：播放暂停 10min 以内不会被误杀） */
-  private const val IDLE_TTL_MS = 10 * 60 * 1000L
+  internal const val IDLE_TTL_MS = 10 * 60 * 1000L
+
+  // ==================== 淘汰策略（纯逻辑，可单测） ====================
+
+  /**
+   * 池条目的可观测快照：淘汰决策只需要这三个字段。
+   *
+   * 被测对象是**策略**而非 IO——真实会话句柄需要 SMBClient/FTPClient，
+   * JVM 单测里无法构造；把决策依据抽象成这 3 个字段后即可完整覆盖
+   * LFU/上限/TTL 三条路径。
+   */
+  internal data class PoolEntrySnapshot(
+    val key: Long,
+    val lastUsedMs: Long,
+    val useCount: Long,
+  )
+
+  /**
+   * 选出"最该淘汰"的条目：使用次数最少的优先；次数相同时最近最少用的优先。
+   *
+   * 两者都相同则返回 key 最小者——保证**确定性**（同输入必同输出），
+   * 避免淘汰行为随迭代顺序漂移而难以复现。
+   */
+  internal fun selectEvictionTarget(entries: Collection<PoolEntrySnapshot>): Long? =
+    entries
+      .minWithOrNull(
+        compareBy<PoolEntrySnapshot> { it.useCount }
+          .thenBy { it.lastUsedMs }
+          .thenBy { it.key },
+      )?.key
+
+  /** 在 [nowMs] 时刻已空闲超时的条目 key（供 sweeper 批量回收）。 */
+  internal fun selectIdleKeys(
+    entries: Collection<PoolEntrySnapshot>,
+    nowMs: Long,
+    idleTtlMs: Long = IDLE_TTL_MS,
+  ): List<Long> =
+    entries
+      .filter { nowMs - it.lastUsedMs > idleTtlMs }
+      .map { it.key }
+      .sorted()
 
   /**
    * 单个 SMB 会话句柄。代理用 [diskShare] 拿 share，读失败时调 [invalidateShare]
@@ -188,8 +228,11 @@ object NetworkSessionPool {
     }
   }
 
+  /** 持锁调用：选出最该淘汰的条目。委托 [selectEvictionTarget] 保证策略单一真相源。 */
   private fun coldestEntry(): Long? =
-    entries.values.minWithOrNull(compareBy({ it.useCount }, { it.lastUsed }))?.key
+    selectEvictionTarget(
+      entries.values.map { PoolEntrySnapshot(it.key, it.lastUsed, it.useCount) },
+    )
 
   /** 持锁调用：移除并关闭指定会话 */
   private fun evictLocked(key: Long) {
@@ -237,17 +280,23 @@ object NetworkSessionPool {
     null
   }
 
-  /** 周期性清理空闲会话：由代理的 sweeper 线程调用 */
+  /** 周期性清理空闲会话：由代理的 sweeper 线程调用。判定委托 [selectIdleKeys]。 */
   fun sweepIdle(nowMs: Long = System.currentTimeMillis()) {
     lock.withLock {
-      entries.entries.removeAll { (key, entry) ->
-        val idle = nowMs - entry.lastUsed
-        if (idle > IDLE_TTL_MS) {
-          runCatching { entry.close() }
-          Log.d(TAG, "recycled idle session: $key")
-          true
-        } else {
-          false
+      val idleKeys =
+        selectIdleKeys(
+          entries.values.map { PoolEntrySnapshot(it.key, it.lastUsed, it.useCount) },
+          nowMs,
+        ).toSet()
+      if (idleKeys.isNotEmpty()) {
+        entries.entries.removeAll { (key, entry) ->
+          if (key in idleKeys) {
+            runCatching { entry.close() }
+            Log.d(TAG, "recycled idle session: $key")
+            true
+          } else {
+            false
+          }
         }
       }
     }
