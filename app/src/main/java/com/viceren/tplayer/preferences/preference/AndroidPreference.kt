@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.stateIn
 sealed class AndroidPreference<T>(
   private val preferences: SharedPreferences,
   private val keyFlow: Flow<String?>,
+  private val scope: CoroutineScope,
   private val key: String,
   private val defaultValue: T,
 ) : Preference<T> {
@@ -63,12 +64,23 @@ sealed class AndroidPreference<T>(
 
   override fun stateIn(scope: CoroutineScope): StateFlow<T> = changes().stateIn(scope, SharingStarted.Eagerly, get())
 
+  /**
+   * 共享 StateFlow（#17）：每个偏好实例只构建一次，全部订阅者（屏幕上每张
+   * 卡片）共用；订阅者全部退出 5s 后释放上游，重新订阅时以当前值启动。
+   */
+  private val sharedState: StateFlow<T> by lazy {
+    changes().stateIn(scope, SharingStarted.WhileSubscribed(5_000), get())
+  }
+
+  override fun sharedStateFlow(): StateFlow<T> = sharedState
+
   class StringPrimitive(
     preferences: SharedPreferences,
     keyFlow: Flow<String?>,
+    scope: CoroutineScope,
     key: String,
     defaultValue: String,
-  ) : AndroidPreference<String>(preferences, keyFlow, key, defaultValue) {
+  ) : AndroidPreference<String>(preferences, keyFlow, scope, key, defaultValue) {
     override fun read(
       preferences: SharedPreferences,
       key: String,
@@ -87,9 +99,10 @@ sealed class AndroidPreference<T>(
   class LongPrimitive(
     preferences: SharedPreferences,
     keyFlow: Flow<String?>,
+    scope: CoroutineScope,
     key: String,
     defaultValue: Long,
-  ) : AndroidPreference<Long>(preferences, keyFlow, key, defaultValue) {
+  ) : AndroidPreference<Long>(preferences, keyFlow, scope, key, defaultValue) {
     override fun read(
       preferences: SharedPreferences,
       key: String,
@@ -108,9 +121,10 @@ sealed class AndroidPreference<T>(
   class IntPrimitive(
     preferences: SharedPreferences,
     keyFlow: Flow<String?>,
+    scope: CoroutineScope,
     key: String,
     defaultValue: Int,
-  ) : AndroidPreference<Int>(preferences, keyFlow, key, defaultValue) {
+  ) : AndroidPreference<Int>(preferences, keyFlow, scope, key, defaultValue) {
     override fun read(
       preferences: SharedPreferences,
       key: String,
@@ -129,9 +143,10 @@ sealed class AndroidPreference<T>(
   class FloatPrimitive(
     preferences: SharedPreferences,
     keyFlow: Flow<String?>,
+    scope: CoroutineScope,
     key: String,
     defaultValue: Float,
-  ) : AndroidPreference<Float>(preferences, keyFlow, key, defaultValue) {
+  ) : AndroidPreference<Float>(preferences, keyFlow, scope, key, defaultValue) {
     override fun read(
       preferences: SharedPreferences,
       key: String,
@@ -150,9 +165,10 @@ sealed class AndroidPreference<T>(
   class BooleanPrimitive(
     preferences: SharedPreferences,
     keyFlow: Flow<String?>,
+    scope: CoroutineScope,
     key: String,
     defaultValue: Boolean,
-  ) : AndroidPreference<Boolean>(preferences, keyFlow, key, defaultValue) {
+  ) : AndroidPreference<Boolean>(preferences, keyFlow, scope, key, defaultValue) {
     override fun read(
       preferences: SharedPreferences,
       key: String,
@@ -171,9 +187,10 @@ sealed class AndroidPreference<T>(
   class StringSetPrimitive(
     preferences: SharedPreferences,
     keyFlow: Flow<String?>,
+    scope: CoroutineScope,
     key: String,
     defaultValue: Set<String>,
-  ) : AndroidPreference<Set<String>>(preferences, keyFlow, key, defaultValue) {
+  ) : AndroidPreference<Set<String>>(preferences, keyFlow, scope, key, defaultValue) {
     override fun read(
       preferences: SharedPreferences,
       key: String,
@@ -192,11 +209,12 @@ sealed class AndroidPreference<T>(
   class Object<T>(
     preferences: SharedPreferences,
     keyFlow: Flow<String?>,
+    scope: CoroutineScope,
     key: String,
     defaultValue: T,
     val serializer: (T) -> String,
     val deserializer: (String) -> T,
-  ) : AndroidPreference<T>(preferences, keyFlow, key, defaultValue) {
+  ) : AndroidPreference<T>(preferences, keyFlow, scope, key, defaultValue) {
     override fun read(
       preferences: SharedPreferences,
       key: String,

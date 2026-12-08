@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
@@ -37,8 +38,11 @@ class NetworkRepository(
 
   /**
    * Get all saved connections as a Flow
+   *
+   * distinctUntilChanged（#19）：Room 的同值刷新（如仅时间戳变化的 UPDATE）
+   * 原样透传会让“网络连接”页每次都重组整表（含口令对象）。
    */
-  fun getAllConnections(): Flow<List<NetworkConnection>> = dao.getAllConnections()
+  fun getAllConnections(): Flow<List<NetworkConnection>> = dao.getAllConnections().distinctUntilChanged()
 
   /**
    * Get connections that should auto-connect on launch

@@ -98,7 +98,20 @@
 | #33 | SelectionManager 静态字段 | 最小安全化：`FileSystemBrowserScreen` 的 `DisposableEffect.onDispose` 里 `updateSelectionState(false, false, null)`，离开浏览器即释放持有 Activity Context 的引用 | ◐ 部分（完整改造待下轮） |
 | 备注 | release 单测 | 本项目 AGP 9 **不生成** `testStandardReleaseUnitTest` 任务（实测任务列表确认），CI 以 `lintVitalStandardRelease` 覆盖 R8/资源裁剪路径 + debug 单测全量，workflow 注释已说明 | 结论记录 |
 
-### 迭代 3 / 里程碑（待排期）
+### 迭代 4 —— 已实施（2026-12-08）
+
+| # | 项目 | 落地 | 状态 |
+|---|---|---|---|
+| #17 | 卡片级偏好订阅泛滥 | `AndroidPreferenceStore` 的 keyFlow 改为 `shareIn`（**全进程仅一个 SharedPreferences 监听器**，原先每个 `collectAsState` 订阅都会 register/unregister 一个）；每个偏好实例缓存一个 `sharedStateFlow()`（WhileSubscribed 5s），所有卡片订阅共享同一条上游；`collectAsState()` 改用它 | ✅ 构建验证 |
+| #19 | N+1 查询 + Room 索引 | `PlaybackStateDao.getVideoDataByTitles` + 仓库层 400 条/片 `IN` 查询；`VideoListViewModel.loadPlaybackInfo` 与 `FolderListViewModel.calculateNewVideoCounts` 改批量（先在文件夹间汇总标题再一次查询）；`RecentlyPlayedEntity` 补 filePath/timestamp/playlistId 索引、`PlaylistItemEntity` 补 (playlistId,filePath) 复合索引；**schema 9→10 + MIGRATION_9_10**（CREATE INDEX IF NOT EXISTS） | ✅ 构建验证；真机迁移测试待设备重连 |
+| #12 数据层 | WebDavClient Sardine 生命周期 | `OkHttpSardine(HttpClients.default)` 复用进程级 OkHttpClient（原默认构造自建连接池，`disconnect()` 无法释放）；`getFileStream` 复用已连接的实例（原每条流新建一套） | ✅ 构建验证 |
+| 数据层小项 | 仓库层健壮性 | PlaylistDao 新增 `appendItems`/`deleteItemsAndTouchPlaylist`/`clearItemsAndTouchPlaylist`/`reorderPlaylistItemsAndTouch` 四个 `@Transaction` 默认方法（position 计算、updatedAt 刷新、写入单事务原子提交，修观察者闪烁 + 并发 position 重复）；RecentlyPlayedDao 新增 `@Transaction upsertRecentlyPlayed`（修读-改写竞态重复行）；Provider 两个缓存改 `ConcurrentHashMap`；两处仓库 Flow 加 `distinctUntilChanged` | ✅ 构建验证 |
+| #24 | ON_RESUME 软刷新 | `BaseBrowserViewModel.onScreenResumed()`（默认无操作）+ 两个 ViewModel 软实现（直接 reload，不清缓存/不扫描/无 1.5s 延迟）；ON_RESUME 调用点切换 | ✅ 构建验证 |
+| #21 | 控制层重组下沉 | 根层移除 time-pos/precisePosition/preciseDuration/duration 收集，新增 `PlaybackSeekbar` 包装把 24fps 变化限制在进度条自身；GestureHandler 的 pause/duration/time-pos/speed 改为手势 lambda 内直读 MPV 属性 | ✅ 构建验证 |
+
+---
+
+## 迭代 3 / 里程碑（待排期）
 
 ### 迭代 3 —— 已实施（2026-12-07）
 
@@ -115,13 +128,13 @@
 
 | 报告项 | 内容 | 位置 | 要点 | 工作量 |
 |---|---|---|---|---|
-| #17 | 卡片级偏好订阅泛滥（滚动性能） | `Preference.kt:42`、`VideoCard/FolderCard` | 每个可见 item 自建 `callbackFlow` 注册 6–8 个 SP 监听器（20 item = 160+），滚动时反复注册/注销，任何偏好变更全屏重组。改：偏好模块 `stateIn(appScope)` 单例，屏幕级收集后以普通参数下传 | 1–2 天 |
-| #19 | N+1 查询 + Room 索引 | `FolderListViewModel/VideoListViewModel`、`RecentlyPlayedEntity` | 500 视频文件夹 = 500 次单条 Room 往返；`filePath`/`timestamp` 查询全表扫。DAO 加 `IN (:titles)` 批查 + 索引（随 schema 10 迁移，带 MigrationTestHelper 用例） | 1–2 天 |
-| #21 | PlayerControls 根层高频流重组 | `PlayerControls.kt:191`、`GestureHandler.kt:89` | 根组合直接收集 `time-pos` 等（每秒 ~24 次重组整段控件树）。`precisePosition` 下沉到 `SeekbarWithTimers`，手势位置改 `pointerInput` 内直读 | 1.5 天 |
-| #24 | ON_RESUME “硬刷新” | `FileSystemBrowserViewModel.kt:171` | 每次从播放器返回：清全部缓存 + 全盘媒体扫描 + 固定 1500ms 延迟 → 列表空白闪烁。区分软恢复与下拉刷新 | 0.5 天 |
-| #2 完整 | 凭据入库加密 | `NetworkConnection`（Room 明文） | 导出已在迭代 1 修复，DB 内口令仍明文。EncryptedSharedPreferences/KeyStore 包装后入库 + 一次数据兼容迁移（与 #19 的 schema 10 合并做） | 1–2 天 |
-| #12 数据层 | WebDavClient Sardine 生命周期失管 | `WebDavClient.kt:47` | 每条流新建 `OkHttpSardine`（独立连接池/线程池），`disconnect()` 不关闭。改用项目统一 `HttpClients` + Basic 拦截器 | 0.5 天 |
-| 数据层小项合集 | 仓库层健壮性 | `PlaylistRepository`、`RecentlyPlayedRepositoryImpl`、`NetworkRepository` | 播放列表写入非事务（观察者闪烁、并发 position 重复）；读-改写竞态包 `withTransaction`；两处 `mutableMapOf` 改 `ConcurrentHashMap`；仓库层 Flow 统一 `distinctUntilChanged()` | 合计 1 天 |
+| #17 | 卡片级偏好订阅泛滥（滚动性能） | `Preference.kt:42`、`VideoCard/FolderCard` | 每个可见 item 自建 `callbackFlow` 注册 6–8 个 SP 监听器（20 item = 160+），滚动时反复注册/注销，任何偏好变更全屏重组。改：偏好模块 `stateIn(appScope)` 单例，屏幕级收集后以普通参数下传 | 1–2 天 | ✅ 迭代 4 完成 |
+| #19 | N+1 查询 + Room 索引 | `FolderListViewModel/VideoListViewModel`、`RecentlyPlayedEntity` | 500 视频文件夹 = 500 次单条 Room 往返；`filePath`/`timestamp` 查询全表扫。DAO 加 `IN (:titles)` 批查 + 索引（随 schema 10 迁移，带 MigrationTestHelper 用例） | 1–2 天 | ✅ 迭代 4 完成 |
+| #21 | PlayerControls 根层高频流重组 | `PlayerControls.kt:191`、`GestureHandler.kt:89` | 根组合直接收集 `time-pos` 等（每秒 ~24 次重组整段控件树）。`precisePosition` 下沉到 `SeekbarWithTimers`，手势位置改 `pointerInput` 内直读 | 1.5 天 | ✅ 迭代 4 完成 |
+| #24 | ON_RESUME “硬刷新” | `FileSystemBrowserViewModel.kt:171` | 每次从播放器返回：清全部缓存 + 全盘媒体扫描 + 固定 1500ms 延迟 → 列表空白闪烁。区分软恢复与下拉刷新 | 0.5 天 | ✅ 迭代 4 完成 |
+| #2 完整 | 凭据入库加密 | `NetworkConnection`（Room 明文） | 导出已在迭代 1 修复，DB 内口令仍明文。EncryptedSharedPreferences/KeyStore 包装后入库 + 一次数据兼容迁移（与 #19 的 schema 10 合并做） | 1–2 天 | 待做（#19 迁移已就位，加密可在 schema 11 单独做） |
+| #12 数据层 | WebDavClient Sardine 生命周期失管 | `WebDavClient.kt:47` | 每条流新建 `OkHttpSardine`（独立连接池/线程池），`disconnect()` 不关闭。改用项目统一 `HttpClients` + Basic 拦截器 | 0.5 天 | ✅ 迭代 4 完成 |
+| 数据层小项合集 | 仓库层健壮性 | `PlaylistRepository`、`RecentlyPlayedRepositoryImpl`、`NetworkRepository` | 播放列表写入非事务（观察者闪烁、并发 position 重复）；读-改写竞态包 `withTransaction`；两处 `mutableMapOf` 改 `ConcurrentHashMap`；仓库层 Flow 统一 `distinctUntilChanged()` | 合计 1 天 | ✅ 迭代 4 完成 |
 
 #### B. 中优先级（网络/播放体验，多需真机）
 

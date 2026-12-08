@@ -102,22 +102,31 @@ class VideoListViewModel(
 
   override fun refresh() {
     Log.d(tag, "Hard refreshing video list for bucket: $bucketId")
-    
+
     // Set loading state
     _isLoading.value = true
-    
+
     // Clear cache to force fresh data from filesystem
     MediaFileRepository.clearCache()
     FolderViewScanner.clearCache()
-    
+
     // Trigger media scan before loading to ensure MediaStore is up-to-date
     triggerMediaScan()
-    
+
     // Wait a bit for MediaStore to update, then reload
     viewModelScope.launch(Dispatchers.IO) {
       delay(1500) // Give MediaStore time to index
       loadVideos()
     }
+  }
+
+  /**
+   * 屏幕恢复可见时直接重新加载（#24）：保留缓存与元数据富化结果，
+   * 不清缓存、不扫描、无 1.5s 等待，从播放器返回时列表立即恢复。
+   */
+  override fun onScreenResumed() {
+    Log.d(tag, "Soft reloading video list on resume for bucket: $bucketId")
+    viewModelScope.launch(Dispatchers.IO) { loadVideos() }
   }
 
   private fun loadVideos() {
@@ -199,10 +208,14 @@ class VideoListViewModel(
   }
 
   private suspend fun loadPlaybackInfo(videos: List<Video>) {
+    // 批量取播放状态（#19）：原实现逐视频单条查询，500 个视频 = 500 次独立查询
+    val playbackStates = playbackStateRepository.getVideoDataByTitles(videos.map { it.displayName })
+    // 偏好读取移到循环外：SharedPreferences 读取不应随视频数重复
+    val watchedThreshold = browserPreferences.watchedThreshold.get()
+
     val videosWithInfo =
       videos.map { video ->
-        val playbackState = playbackStateRepository.getVideoDataByTitle(video.displayName)
-        val watchedThreshold = browserPreferences.watchedThreshold.get()
+        val playbackState = playbackStates[video.displayName]
 
         // Calculate watch progress (0.0 to 1.0)
         val progress = if (playbackState != null && video.duration > 0) {

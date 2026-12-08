@@ -14,7 +14,8 @@ import androidx.room.PrimaryKey
       onDelete = ForeignKey.CASCADE,
     ),
   ],
-  indices = [Index(value = ["playlistId"])],
+  // #19：getPlaylistItemByPath / updatePlayHistory 按 (playlistId, filePath) 查
+  indices = [Index(value = ["playlistId"]), Index(value = ["playlistId", "filePath"])],
 )
 data class PlaylistItemEntity(
   @PrimaryKey(autoGenerate = true) val id: Int = 0,

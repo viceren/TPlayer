@@ -356,6 +356,24 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
  * - Ensures PlaybackStateEntity has the correct schema by recreating the table
  * - Preserves all existing data during the migration
  */
+/**
+ * Migration from version 9 to version 10（#19：补索引）
+ *
+ * - RecentlyPlayedEntity：filePath / timestamp / playlistId
+ * - PlaylistItemEntity：(playlistId, filePath) 复合索引
+ * 这些表的写路径此前均为全表扫描。
+ */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+  override fun migrate(db: SupportSQLiteDatabase) {
+    android.util.Log.d("Migration_9_10", "Starting migration from version 9 to 10 (indices)")
+    db.execSQL("CREATE INDEX IF NOT EXISTS index_RecentlyPlayedEntity_filePath ON RecentlyPlayedEntity(filePath)")
+    db.execSQL("CREATE INDEX IF NOT EXISTS index_RecentlyPlayedEntity_timestamp ON RecentlyPlayedEntity(timestamp)")
+    db.execSQL("CREATE INDEX IF NOT EXISTS index_RecentlyPlayedEntity_playlistId ON RecentlyPlayedEntity(playlistId)")
+    db.execSQL("CREATE INDEX IF NOT EXISTS index_PlaylistItemEntity_playlistId_filePath ON PlaylistItemEntity(playlistId, filePath)")
+    android.util.Log.d("Migration_9_10", "Migration completed successfully")
+  }
+}
+
 val MIGRATION_8_9 = object : Migration(8, 9) {
   override fun migrate(db: SupportSQLiteDatabase) {
     try {
@@ -475,7 +493,7 @@ val DatabaseModule =
       Room
         .databaseBuilder(context, MpvExDatabase::class.java, "mpvex.db")
         .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
         .apply {
           // Debug 保留应急重建；Release 必须暴露迁移缺失，不能静默清空用户历史与收藏。
           if (BuildConfig.DEBUG) fallbackToDestructiveMigration(true)

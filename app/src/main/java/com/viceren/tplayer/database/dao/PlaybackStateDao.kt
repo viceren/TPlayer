@@ -13,6 +13,13 @@ interface PlaybackStateDao {
   @Query("SELECT * FROM PlaybackStateEntity WHERE mediaTitle = :mediaTitle LIMIT 1")
   suspend fun getVideoDataByTitle(mediaTitle: String): PlaybackStateEntity?
 
+  /**
+   * 批量按标题取播放状态（#19）：列表页原先逐视频单条查询，
+   * 500 个视频就是 500 次独立查询。调用方需分片（SQLite 参数上限）。
+   */
+  @Query("SELECT * FROM PlaybackStateEntity WHERE mediaTitle IN (:mediaTitles)")
+  suspend fun getVideoDataByTitles(mediaTitles: List<String>): List<PlaybackStateEntity>
+
   @Query("DELETE FROM PlaybackStateEntity")
   suspend fun clearAllPlaybackStates()
 

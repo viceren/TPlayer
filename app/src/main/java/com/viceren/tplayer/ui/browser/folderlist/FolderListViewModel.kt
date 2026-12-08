@@ -230,32 +230,41 @@ class FolderListViewModel(
         val thresholdMillis = thresholdDays * 24 * 60 * 60 * 1000L
         val currentTime = System.currentTimeMillis()
 
-        val foldersWithCounts = folders.map { folder ->
-          try {
-            // Get all videos in this folder
-            val videos = com.viceren.tplayer.repository.MediaFileRepository
-              .getVideosInFolder(getApplication(), folder.bucketId, browserPreferences)
-
-            // Count new unplayed videos
-            val newCount = videos.count { video ->
-              // Check if video was modified within threshold days
-              val videoAge = currentTime - (video.dateModified * 1000)
-              val isRecent = videoAge <= thresholdMillis
-
-              // Check if video has been played
-              // A video is considered "played" if it has any playback state
-              val playbackState = playbackStateRepository.getVideoDataByTitle(video.displayName)
-              val isUnplayed = playbackState == null
-
-              isRecent && isUnplayed
-            }
-
-            FolderWithNewCount(folder, newCount)
-          } catch (e: Exception) {
-            Log.e(TAG, "Error counting new videos for folder ${folder.name}", e)
-            FolderWithNewCount(folder, 0)
+        // 先在文件夹间收集全部视频，一次性批量取播放状态（#19）：
+          // 原实现每个文件夹的每个视频都单条查询（100 文件夹 × 50 视频 = 5000 次）
+          val videosByFolder = folders.associate { folder ->
+            folder to runCatching {
+              com.viceren.tplayer.repository.MediaFileRepository
+                .getVideosInFolder(getApplication(), folder.bucketId, browserPreferences)
+            }.getOrDefault(emptyList())
           }
-        }
+          val playbackStates = playbackStateRepository.getVideoDataByTitles(
+            videosByFolder.values.flatten().map { it.displayName },
+          )
+
+          val foldersWithCounts = folders.map { folder ->
+            try {
+              val videos = videosByFolder[folder].orEmpty()
+
+              // Count new unplayed videos
+              val newCount = videos.count { video ->
+                // Check if video was modified within threshold days
+                val videoAge = currentTime - (video.dateModified * 1000)
+                val isRecent = videoAge <= thresholdMillis
+
+                // Check if video has been played
+                // A video is considered "played" if it has any playback state
+                val isUnplayed = playbackStates[video.displayName] == null
+
+                isRecent && isUnplayed
+              }
+
+              FolderWithNewCount(folder, newCount)
+            } catch (e: Exception) {
+              Log.e(TAG, "Error counting new videos for folder ${folder.name}", e)
+              FolderWithNewCount(folder, 0)
+            }
+          }
 
         _foldersWithNewCount.value = foldersWithCounts
       } catch (e: Exception) {

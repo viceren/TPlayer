@@ -4,6 +4,7 @@ import com.viceren.tplayer.database.dao.RecentlyPlayedDao
 import com.viceren.tplayer.database.entities.RecentlyPlayedEntity
 import com.viceren.tplayer.domain.recentlyplayed.repository.RecentlyPlayedRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 class RecentlyPlayedRepositoryImpl(
   private val recentlyPlayedDao: RecentlyPlayedDao,
@@ -19,29 +20,10 @@ class RecentlyPlayedRepositoryImpl(
     launchSource: String?,
     playlistId: Int?,
   ) {
-    // Check if there's an existing entry for this file
-    val existingEntry = recentlyPlayedDao.getByFilePath(filePath)
-    
-    if (existingEntry != null) {
-      // Update existing entry, but preserve the original launchSource
-      val entity = RecentlyPlayedEntity(
-        id = existingEntry.id,
-        filePath = filePath,
-        fileName = fileName,
-        videoTitle = videoTitle ?: existingEntry.videoTitle,
-        duration = if (duration > 0) duration else existingEntry.duration,
-        fileSize = if (fileSize > 0) fileSize else existingEntry.fileSize,
-        width = if (width > 0) width else existingEntry.width,
-        height = if (height > 0) height else existingEntry.height,
-        timestamp = System.currentTimeMillis(),
-        // Preserve the original launch source when reopening the same file
-        launchSource = existingEntry.launchSource,
-        playlistId = playlistId ?: existingEntry.playlistId,
-      )
-      recentlyPlayedDao.insert(entity)
-    } else {
-      // Create a new entry
-      val entity = RecentlyPlayedEntity(
+    // 读-改-写合并整体下沉到 DAO 的 @Transaction 默认方法（#19）：原仓库层
+    // 先查再插，同一文件被快速连续播放两次时会双查双插产生重复历史行。
+    recentlyPlayedDao.upsertRecentlyPlayed(
+      RecentlyPlayedEntity(
         filePath = filePath,
         fileName = fileName,
         videoTitle = videoTitle,
@@ -52,9 +34,8 @@ class RecentlyPlayedRepositoryImpl(
         timestamp = System.currentTimeMillis(),
         launchSource = launchSource,
         playlistId = playlistId,
-      )
-      recentlyPlayedDao.insert(entity)
-    }
+      ),
+    )
   }
 
   override suspend fun getLastPlayed(): RecentlyPlayedEntity? = recentlyPlayedDao.getLastPlayed()
@@ -71,7 +52,7 @@ class RecentlyPlayedRepositoryImpl(
     recentlyPlayedDao.getRecentlyPlayed(limit)
 
   override fun observeRecentlyPlayed(limit: Int): Flow<List<RecentlyPlayedEntity>> =
-    recentlyPlayedDao.observeRecentlyPlayed(limit)
+    recentlyPlayedDao.observeRecentlyPlayed(limit).distinctUntilChanged()
 
   override suspend fun getRecentlyPlayedBySource(
     launchSource: String,

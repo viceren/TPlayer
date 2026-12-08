@@ -40,58 +40,23 @@ class PlaylistRepository(private val playlistDao: PlaylistDao) {
   fun observePlaylistById(playlistId: Int): Flow<PlaylistEntity?> = playlistDao.observePlaylistById(playlistId)
 
   // Playlist item operations
+  // 注意：以下写操作全部委托给 PlaylistDao 的 @Transaction 默认方法
+  // （position 计算、updatedAt 刷新与写入在同一事务内完成），避免仓库层多次
+  // 往返导致观察者看到中间态、并发添加 position 重复（#19 仓库层小项）。
   suspend fun addItemToPlaylist(playlistId: Int, filePath: String, fileName: String) {
-    val maxPosition = playlistDao.getMaxPosition(playlistId) ?: -1
-    playlistDao.insertPlaylistItem(
-      PlaylistItemEntity(
-        playlistId = playlistId,
-        filePath = filePath,
-        fileName = fileName,
-        position = maxPosition + 1,
-        addedAt = System.currentTimeMillis(),
-      ),
-    )
-    // Update playlist's updatedAt timestamp
-    getPlaylistById(playlistId)?.let { playlist ->
-      updatePlaylist(playlist)
-    }
+    playlistDao.appendItems(playlistId, listOf(filePath to fileName))
   }
 
   suspend fun addItemsToPlaylist(playlistId: Int, items: List<Pair<String, String>>) {
-    val maxPosition = playlistDao.getMaxPosition(playlistId) ?: -1
-    val now = System.currentTimeMillis()
-    val playlistItems = items.mapIndexed { index, (filePath, fileName) ->
-      PlaylistItemEntity(
-        playlistId = playlistId,
-        filePath = filePath,
-        fileName = fileName,
-        position = maxPosition + 1 + index,
-        addedAt = now,
-      )
-    }
-    playlistDao.insertPlaylistItems(playlistItems)
-    // Update playlist's updatedAt timestamp
-    getPlaylistById(playlistId)?.let { playlist ->
-      updatePlaylist(playlist)
-    }
+    playlistDao.appendItems(playlistId, items)
   }
 
   suspend fun removeItemFromPlaylist(item: PlaylistItemEntity) {
-    playlistDao.deletePlaylistItem(item)
-    // Update playlist's updatedAt timestamp
-    getPlaylistById(item.playlistId)?.let { playlist ->
-      updatePlaylist(playlist)
-    }
+    playlistDao.deleteItemsAndTouchPlaylist(listOf(item))
   }
 
   suspend fun removeItemsFromPlaylist(items: List<PlaylistItemEntity>) {
-    if (items.isEmpty()) return
-    // Use batch delete for better performance and to avoid race conditions
-    playlistDao.deletePlaylistItems(items)
-    // Update playlist's updatedAt timestamp
-    getPlaylistById(items.first().playlistId)?.let { playlist ->
-      updatePlaylist(playlist)
-    }
+    playlistDao.deleteItemsAndTouchPlaylist(items)
   }
 
   suspend fun removeItemById(itemId: Int) {
@@ -99,10 +64,7 @@ class PlaylistRepository(private val playlistDao: PlaylistDao) {
   }
 
   suspend fun clearPlaylist(playlistId: Int) {
-    playlistDao.deleteAllItemsFromPlaylist(playlistId)
-    getPlaylistById(playlistId)?.let { playlist ->
-      updatePlaylist(playlist)
-    }
+    playlistDao.clearItemsAndTouchPlaylist(playlistId)
   }
 
   fun observePlaylistItems(playlistId: Int): Flow<List<PlaylistItemEntity>> =
@@ -118,10 +80,8 @@ class PlaylistRepository(private val playlistDao: PlaylistDao) {
     playlistDao.getPlaylistItemCount(playlistId)
 
   suspend fun reorderPlaylistItems(playlistId: Int, newOrder: List<Int>) {
-    playlistDao.reorderPlaylistItems(playlistId, newOrder)
-    getPlaylistById(playlistId)?.let { playlist ->
-      updatePlaylist(playlist)
-    }
+    // 全部条目重排 + updatedAt 刷新在 DAO 的同一事务内完成（#19）
+    playlistDao.reorderPlaylistItemsAndTouch(playlistId, newOrder)
   }
 
   // Helper to get playlist items as URIs for playback

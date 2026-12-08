@@ -13,6 +13,56 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface PlaylistDao {
+  // ==================== 组合事务（#19 仓库层小项）====================
+  // 原仓库层写法：getMaxPosition -> insert -> getPlaylistById -> updatePlaylist，
+  // 四次独立往返、观察者先看到中间态（列表闪烁）、并发添加读到同一个
+  // maxPosition 导致 position 重复。改为 DAO 默认方法 + @Transaction 后，
+  // 写入与观察者通知都是单次原子提交。
+
+  /** 追加条目（position 在事务内计算）并刷新播放列表 updatedAt */
+  @Transaction
+  suspend fun appendItems(
+    playlistId: Int,
+    items: List<Pair<String, String>>,
+  ): List<PlaylistItemEntity> {
+    val maxPosition = getMaxPosition(playlistId) ?: -1
+    val now = System.currentTimeMillis()
+    val entities =
+      items.mapIndexed { index, (filePath, fileName) ->
+        PlaylistItemEntity(
+          playlistId = playlistId,
+          filePath = filePath,
+          fileName = fileName,
+          position = maxPosition + 1 + index,
+          addedAt = now,
+        )
+      }
+    insertPlaylistItems(entities)
+    getPlaylistById(playlistId)?.let { playlist ->
+      updatePlaylist(playlist.copy(updatedAt = now))
+    }
+    return entities
+  }
+
+  /** 批量删除条目并刷新 updatedAt */
+  @Transaction
+  suspend fun deleteItemsAndTouchPlaylist(items: List<PlaylistItemEntity>) {
+    if (items.isEmpty()) return
+    deletePlaylistItems(items)
+    getPlaylistById(items.first().playlistId)?.let { playlist ->
+      updatePlaylist(playlist.copy(updatedAt = System.currentTimeMillis()))
+    }
+  }
+
+  /** 清空条目并刷新 updatedAt */
+  @Transaction
+  suspend fun clearItemsAndTouchPlaylist(playlistId: Int) {
+    deleteAllItemsFromPlaylist(playlistId)
+    getPlaylistById(playlistId)?.let { playlist ->
+      updatePlaylist(playlist.copy(updatedAt = System.currentTimeMillis()))
+    }
+  }
+
   // Playlist operations
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertPlaylist(playlist: PlaylistEntity): Long
@@ -79,6 +129,17 @@ interface PlaylistDao {
   suspend fun reorderPlaylistItems(playlistId: Int, newOrder: List<Int>) {
     newOrder.forEachIndexed { index, itemId ->
       updateItemPosition(itemId, index)
+    }
+  }
+
+  /** 重排并在同一事务内刷新 updatedAt（#19：原仓库层分三次独立完成） */
+  @Transaction
+  suspend fun reorderPlaylistItemsAndTouch(playlistId: Int, newOrder: List<Int>) {
+    newOrder.forEachIndexed { index, itemId ->
+      updateItemPosition(itemId, index)
+    }
+    getPlaylistById(playlistId)?.let { playlist ->
+      updatePlaylist(playlist.copy(updatedAt = System.currentTimeMillis()))
     }
   }
 

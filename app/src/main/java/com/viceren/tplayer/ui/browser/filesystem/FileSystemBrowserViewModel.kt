@@ -170,23 +170,32 @@ class FileSystemBrowserViewModel(
    */
   override fun refresh() {
     Log.d(TAG, "Hard refreshing current directory: ${_currentPath.value}")
-    
+
     // Set loading state
     _isLoading.value = true
-    
+
     // Clear all caches to force fresh data from filesystem
     MediaFileRepository.clearCache()
     FolderViewScanner.clearCache()
     TreeViewScanner.clearCache()
-    
+
     // Trigger media scan to ensure MediaStore is up-to-date
     triggerMediaScan()
-    
+
     // Wait for MediaStore to update, then reload
     viewModelScope.launch(Dispatchers.IO) {
       delay(1500) // Give MediaStore time to index
       loadCurrentDirectory()
     }
+  }
+
+  /**
+   * 屏幕恢复可见时直接重新加载当前目录（#24）：不清缓存、不触发媒体扫描、
+   * 无 1.5s 固定延迟——从播放器返回时列表立即恢复，不再空白闪烁。
+   */
+  override fun onScreenResumed() {
+    Log.d(TAG, "Soft reloading current directory on resume: ${_currentPath.value}")
+    viewModelScope.launch(Dispatchers.IO) { loadCurrentDirectory() }
   }
   
   /**

@@ -36,6 +36,17 @@ abstract class BaseBrowserViewModel(
   abstract fun refresh()
 
   /**
+   * 屏幕 ON_RESUME 时的轻量恢复（#24）。
+   *
+   * 与 [refresh]（下拉刷新：清缓存 + 触发媒体扫描 + 固定 1.5s 等待）不同，
+   * 从播放器返回等“恢复可见”场景只需要重新加载当前数据，不清缓存、不扫描、
+   * 无延迟——原来 ON_RESUME 直接走 [refresh]，用户会看到列表空白/闪烁 1.5s。
+   *
+   * 默认实现为无操作（调用方自行决定是否需要恢复加载）。
+   */
+  open fun onScreenResumed() {}
+
+  /**
    * Delete videos from storage
    * Automatically removes from recently played history and invalidates cache
    *

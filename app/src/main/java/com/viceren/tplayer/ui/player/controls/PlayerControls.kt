@@ -110,6 +110,8 @@ import com.viceren.tplayer.ui.player.controls.components.ControlsButton
 import com.viceren.tplayer.ui.player.controls.components.MultipleSpeedPlayerUpdate
 import com.viceren.tplayer.ui.player.controls.components.SeekPlayerUpdate
 import com.viceren.tplayer.ui.player.controls.components.SeekbarWithTimers
+import com.viceren.tplayer.preferences.SeekbarStyle
+import dev.vivvvek.seeker.Segment
 import com.viceren.tplayer.ui.player.controls.components.SlideToUnlock
 import com.viceren.tplayer.ui.player.controls.components.SpeedControlSlider
 import com.viceren.tplayer.ui.player.controls.components.TextPlayerUpdate
@@ -161,6 +163,50 @@ fun <T> playerControlsEnterAnimationSpec(): FiniteAnimationSpec<T> =
     easing = LinearOutSlowInEasing,
   )
 
+/**
+ * 播放进度条包装（#21）。
+ *
+ * precisePosition（~24fps）、preciseDuration 与 duration 原来在 PlayerControls
+ * 根层收集，播放期间整段控制层（ConstraintLayout + 十余个 AnimatedVisibility +
+ * 全部按钮）每秒重组约 24 次。收进本函数后，高频变化只重组进度条自身，
+ * 控制层其余部分保持稳定。
+ */
+@Composable
+private fun PlaybackSeekbar(
+  viewModel: PlayerViewModel,
+  onValueChange: (Float) -> Unit,
+  onValueChangeFinished: () -> Unit,
+  timersInverted: Pair<Boolean, Boolean>,
+  positionTimerOnClick: () -> Unit,
+  durationTimerOnCLick: () -> Unit,
+  chapters: List<Segment>,
+  paused: Boolean,
+  seekbarStyle: SeekbarStyle,
+  loopStart: Float?,
+  loopEnd: Float?,
+  modifier: Modifier = Modifier,
+) {
+  val precisePosition by viewModel.precisePosition.collectAsState()
+  val preciseDuration by viewModel.preciseDuration.collectAsState()
+  val duration by MPVLib.propInt["duration"].collectAsState()
+
+  SeekbarWithTimers(
+    position = precisePosition,
+    duration = if (preciseDuration > 0) preciseDuration else duration?.toFloat() ?: 0f,
+    onValueChange = onValueChange,
+    onValueChangeFinished = onValueChangeFinished,
+    timersInverted = timersInverted,
+    positionTimerOnClick = positionTimerOnClick,
+    durationTimerOnCLick = durationTimerOnCLick,
+    chapters = chapters.toImmutableList(),
+    paused = paused,
+    seekbarStyle = seekbarStyle,
+    loopStart = loopStart,
+    loopEnd = loopEnd,
+    modifier = modifier,
+  )
+}
+
 @OptIn(
   ExperimentalAnimationGraphicsApi::class,
   ExperimentalMaterial3Api::class,
@@ -188,10 +234,9 @@ fun PlayerControls(
   val seekBarShown by viewModel.seekBarShown.collectAsState()
   val pausedForCache by MPVLib.propBoolean["paused-for-cache"].collectAsState()
   val paused by MPVLib.propBoolean["pause"].collectAsState()
-  val duration by MPVLib.propInt["duration"].collectAsState()
-  val position by MPVLib.propInt["time-pos"].collectAsState()
-  val precisePosition by viewModel.precisePosition.collectAsState()
-  val preciseDuration by viewModel.preciseDuration.collectAsState()
+  // 注意（#21）：time-pos / precisePosition / preciseDuration / duration 的收集
+  // 已下沉到 [PlaybackSeekbar]——它们播放期间高频变化（precisePosition 24fps），
+  // 在根层收集会让整个控制层每秒重组约 24 次。
   val playbackSpeed by MPVLib.propFloat["speed"].collectAsState()
   val doubleTapSeekAmount by viewModel.doubleTapSeekAmount.collectAsState()
   val showDoubleTapOvals by playerPreferences.showDoubleTapOvals.collectAsState()
@@ -913,9 +958,8 @@ fun PlayerControls(
           val seekbarStyle by appearancePreferences.seekbarStyle.collectAsState()
           var wasPlayerAlreadyPaused by remember { mutableStateOf(false) }
 
-          SeekbarWithTimers(
-            position = precisePosition,
-            duration = if (preciseDuration > 0) preciseDuration else duration?.toFloat() ?: 0f,
+          PlaybackSeekbar(
+            viewModel = viewModel,
             onValueChange = {
               if (!isSeeking) {
                 // First drag frame - pause playback
@@ -943,7 +987,7 @@ fun PlayerControls(
               playerPreferences.invertDuration.set(!invertDuration)
             },
             positionTimerOnClick = {},
-            chapters = chapters.toImmutableList(),
+            chapters = chapters,
             paused = paused ?: false,
             seekbarStyle = seekbarStyle,
             loopStart = abLoopA?.toFloat(),

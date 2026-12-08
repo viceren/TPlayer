@@ -7,6 +7,7 @@ import com.viceren.tplayer.domain.network.NetworkFile
 import com.thegrizzlylabs.sardineandroid.Sardine
 import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine
 import com.thegrizzlylabs.sardineandroid.DavResource
+import com.viceren.tplayer.di.HttpClients
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.InputStream
@@ -47,7 +48,10 @@ class WebDavClient(private val connection: NetworkConnection) : NetworkClient {
   override suspend fun connect(): Result<Unit> =
     withContext(Dispatchers.IO) {
       try {
-        val client = OkHttpSardine()
+        // 复用进程级 OkHttpClient（连接池/线程池共享，#12 数据层）：OkHttpSardine
+        // 默认构造会自建 OkHttpClient，每个 WebDAV 连接/每条流各持一份连接池与
+        // 线程池，且 disconnect() 无法释放它们。
+        val client = OkHttpSardine(HttpClients.default)
         if (!connection.isAnonymous) {
           client.setCredentials(connection.username, connection.password)
         }
@@ -65,6 +69,8 @@ class WebDavClient(private val connection: NetworkConnection) : NetworkClient {
 
   override suspend fun disconnect() {
     withContext(Dispatchers.IO) {
+      // sardine 不持有独立资源（OkHttpClient 为进程级共享），直接释放引用即可；
+      // 真正的连接由共享客户端的空闲连接池回收。
       sardine = null
     }
   }
@@ -135,12 +141,10 @@ class WebDavClient(private val connection: NetworkConnection) : NetworkClient {
   override suspend fun getFileStream(path: String): Result<InputStream> =
     withContext(Dispatchers.IO) {
       try {
-        // Create a fresh Sardine client for this stream to avoid connection conflicts
-        val streamClient = OkHttpSardine()
-
-        if (!connection.isAnonymous) {
-          streamClient.setCredentials(connection.username, connection.password)
-        }
+        // 复用已连接的 Sardine 实例（原实现每条流都新建一个 OkHttpSardine =
+        // 每个流一套连接池/线程池；现在共享 OkHttpClient，连接池按 keep-alive
+        // 自动复用，无需也不应为每条流新建客户端）
+        val streamClient = sardine ?: return@withContext Result.failure(Exception("Not connected"))
 
         val url = buildUrl(path)
         val rawStream = streamClient.get(url)

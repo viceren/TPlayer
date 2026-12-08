@@ -377,7 +377,9 @@ fun FileSystemBrowserScreen(path: String? = null) {
   DisposableEffect(lifecycleOwner) {
     val observer = LifecycleEventObserver { _, event ->
       if (event == Lifecycle.Event.ON_RESUME) {
-        viewModel.refresh()
+        // 恢复可见用软刷新（#24）：保留缓存、无 1.5s 等待；真正的下拉刷新
+        // 仍走 viewModel.refresh()（清缓存 + 媒体扫描）
+        viewModel.onScreenResumed()
       }
     }
     lifecycleOwner.lifecycle.addObserver(observer)

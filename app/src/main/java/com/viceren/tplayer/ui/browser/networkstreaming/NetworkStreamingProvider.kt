@@ -9,8 +9,10 @@ import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.util.Log
 import com.viceren.tplayer.domain.network.NetworkConnection
+import com.viceren.tplayer.ui.browser.networkstreaming.clients.NetworkClient
 import com.viceren.tplayer.ui.browser.networkstreaming.clients.NetworkClientFactory
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * ContentProvider for streaming network files to MPV player
@@ -19,10 +21,10 @@ class NetworkStreamingProvider : ContentProvider() {
   companion object {
     private const val TAG = "NetworkStreamingProvider"
 
-    // Cache for active connections
-    private val connectionCache = mutableMapOf<Long, NetworkConnection>()
-    private val clientCache =
-      mutableMapOf<Long, com.viceren.tplayer.ui.browser.networkstreaming.clients.NetworkClient>()
+    // 缓存从 Binder 线程池并发访问，必须用并发容器（#19：原 mutableMapOf 在
+    // 并发 put/iterate 下可能抛 ConcurrentModificationException 或丢条目）
+    private val connectionCache = ConcurrentHashMap<Long, NetworkConnection>()
+    private val clientCache = ConcurrentHashMap<Long, NetworkClient>()
 
     fun getUri(context: android.content.Context, connectionId: Long, filePath: String): Uri {
       val authority = "${context.packageName}.networkstreaming"

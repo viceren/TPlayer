@@ -25,8 +25,8 @@ import com.viceren.tplayer.domain.network.NetworkConnection
     PlaylistEntity::class,
     PlaylistItemEntity::class,
   ],
-  // 9：修复部分旧库中 PlaybackStateEntity 仍停留在旧列结构的问题（见 MIGRATION_8_9）
-  version = 9,
+  // 10：为 RecentlyPlayedEntity / PlaylistItemEntity 补索引（#19，见 MIGRATION_9_10）
+  version = 10,
   exportSchema = true,
 )
 @TypeConverters(NetworkProtocolConverter::class)

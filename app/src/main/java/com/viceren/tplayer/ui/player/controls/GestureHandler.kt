@@ -85,12 +85,12 @@ fun GestureHandler(
   val gesturePreferences = koinInject<GesturePreferences>()
   val panelShown by viewModel.panelShown.collectAsState()
   val allowGesturesInPanels by playerPreferences.allowGesturesInPanels.collectAsState()
-  val paused by MPVLib.propBoolean["pause"].collectAsState()
-  val duration by MPVLib.propInt["duration"].collectAsState()
-  val position by MPVLib.propInt["time-pos"].collectAsState()
-  val playbackSpeed by MPVLib.propFloat["speed"].collectAsState()
   val controlsShown by viewModel.controlsShown.collectAsState()
   val areControlsLocked by viewModel.areControlsLocked.collectAsState()
+  // 注意（#21）：pause / duration / time-pos / speed 原先在根层 collectAsState，
+  // 其中 time-pos 播放期间持续变化，会让整个手势层（Box + 各类指示器）频繁
+  // 重组。它们都只在 pointerInput 的挂起 lambda 内被读取，改为手势触发时
+  // 直接读 MPV 属性——语义等价（更"新鲜"），且不再产生无谓重组。
   val seekAmount by viewModel.doubleTapSeekAmount.collectAsState()
   val isSeekingForwards by viewModel.isSeekingForwards.collectAsState()
   val useSingleTapForCenter by gesturePreferences.useSingleTapForCenter.collectAsState()
@@ -352,14 +352,14 @@ fun GestureHandler(
           val mpvVolumeGestureSens = 0.017f
 
           // Original speed for long press
-          var originalSpeed = playbackSpeed ?: 1f
+          var originalSpeed = MPVLib.getPropertyFloat("speed") ?: 1f
 
           // Track long press separately
           var longPressTriggered = false
           val longPressDelay = 500L
           var longPressJob = coroutineScope.launch {
             delay(longPressDelay)
-            if (!longPressTriggered && paused == false) {
+            if (!longPressTriggered && MPVLib.getPropertyBoolean("pause") == false) {
               val distance = sqrt(
                 (down.position.x - startPosition.x) * (down.position.x - startPosition.x) +
                 (down.position.y - startPosition.y) * (down.position.y - startPosition.y)
@@ -370,7 +370,7 @@ fun GestureHandler(
                 isLongPressing = true
                 longPressTriggeredDuringTouch = true
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                originalSpeed = playbackSpeed ?: 1f
+                originalSpeed = MPVLib.getPropertyFloat("speed") ?: 1f
                 // Ramp speed up incrementally to avoid audio filter stutter
                 val startSpeed = originalSpeed
                 val targetSpeed = multipleSpeedGesture
@@ -454,7 +454,7 @@ fun GestureHandler(
                   when (gestureType) {
                     "speed_control" -> {
                       if (!showDynamicSpeedOverlay) return@forEach
-                      if (isLongPressing && isDynamicSpeedControlActive && paused == false) {
+                      if (isLongPressing && isDynamicSpeedControlActive && MPVLib.getPropertyBoolean("pause") == false) {
                         change.consume()
 
                         val speedPresets = listOf(0.25f, 0.5f, 1.0f, 1.5f, 2.0f, 2.5f, 3.0f, 4.0f)
@@ -840,10 +840,10 @@ fun GestureHandler(
                     
                     gestureType = "horizontal_seek"
                     hasStartedSeeking = true
-                    initialVideoPosition = position?.toFloat() ?: 0f
+                    initialVideoPosition = MPVLib.getPropertyInt("time-pos")?.toFloat() ?: 0f
                     
                     // Pause before seeking to prevent decoder stalls
-                    wasPlayerAlreadyPaused = paused ?: false
+                    wasPlayerAlreadyPaused = MPVLib.getPropertyBoolean("pause") ?: false
                     if (!wasPlayerAlreadyPaused) {
                       viewModel.pause()
                     }
@@ -857,7 +857,7 @@ fun GestureHandler(
                     // Calculate seek amount based on horizontal movement
                     val seekAmount = deltaX * seekSensitivity
                     val targetPosition = (initialVideoPosition + seekAmount).coerceAtLeast(0f)
-                    val maxDuration = duration?.toFloat() ?: 0f
+                    val maxDuration = MPVLib.getPropertyInt("duration")?.toFloat() ?: 0f
                     val clampedPosition = targetPosition.coerceAtMost(maxDuration)
                     
                     // Use the same seeking mechanism as seekbar scrubbing

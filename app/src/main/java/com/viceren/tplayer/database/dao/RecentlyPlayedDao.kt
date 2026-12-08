@@ -4,11 +4,42 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.viceren.tplayer.database.entities.RecentlyPlayedEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface RecentlyPlayedDao {
+  /**
+   * 插入或合并“最近播放”记录（#19 仓库层小项）。
+   *
+   * 读-改-写整体在事务内完成：原实现在仓库层先查再插，同一文件被快速连续
+   * 播放两次时会双查双插，产生重复历史行。合并规则与原先一致：
+   * - 保留原始 launchSource / playlistId
+   * - 新值 > 0 才覆盖已有元数据（时长/尺寸/分辨率）
+   * - 标题采纳新值（为空时保留旧值）
+   */
+  @Transaction
+  suspend fun upsertRecentlyPlayed(entity: RecentlyPlayedEntity) {
+    val existing = getByFilePath(entity.filePath)
+    if (existing != null) {
+      insert(
+        entity.copy(
+          id = existing.id,
+          launchSource = existing.launchSource,
+          videoTitle = entity.videoTitle ?: existing.videoTitle,
+          duration = if (entity.duration > 0) entity.duration else existing.duration,
+          fileSize = if (entity.fileSize > 0) entity.fileSize else existing.fileSize,
+          width = if (entity.width > 0) entity.width else existing.width,
+          height = if (entity.height > 0) entity.height else existing.height,
+          playlistId = entity.playlistId ?: existing.playlistId,
+        ),
+      )
+    } else {
+      insert(entity)
+    }
+  }
+
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insert(recentlyPlayed: RecentlyPlayedEntity)
 
