@@ -2,15 +2,20 @@ package com.viceren.tplayer.ui.player
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Log
+import androidx.core.net.toUri
 import com.viceren.tplayer.ui.player.PlayerActivity.Companion.TAG
+import com.viceren.tplayer.utils.media.HttpUtils
 import `is`.xyz.mpv.MPVNode
 import `is`.xyz.mpv.Utils
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.net.URLDecoder
 
 /**
  * Storage path constants for Android's various storage locations.
@@ -253,4 +258,166 @@ inline fun <reified T> MPVNode.toObject(json: Json): T {
   val jsonString = toJson()
   val sanitizedJson = sanitizeJsonString(jsonString)
   return json.decodeFromString<T>(sanitizedJson)
+}
+
+// ==================== Intent / URI / 文件名解析（#38a：从 PlayerActivity 迁出） ====================
+//
+// 这一组函数只依赖传入的 Context 与 Intent/Uri，不触碰 Activity 的任何字段，
+// 是从 PlayerActivity 中抽出的最完整自包含域（原 1418-1600 行）。
+
+/**
+ * 从 Intent 解析出文件路径（#38a）。
+ *
+ * 支持三种入口：VIEW（data）、SEND（EXTRA_STREAM 或 EXTRA_TEXT）、
+ * 以及自定义的 "uri" extra。
+ */
+internal fun parsePathFromIntent(intent: Intent, context: Context): String? =
+  when (intent.action) {
+    Intent.ACTION_VIEW -> intent.data?.resolveUri(context)
+    Intent.ACTION_SEND -> parsePathFromSendIntent(intent, context)
+    else -> intent.getStringExtra("uri")
+  }
+
+/**
+ * 从 SEND Intent 解析文件路径（#38a）。
+ *
+ * 优先 EXTRA_STREAM（Uri），其次 EXTRA_TEXT（可解析为层级化 URI 的文本）。
+ */
+internal fun parsePathFromSendIntent(intent: Intent, context: Context): String? =
+  if (intent.hasExtra(Intent.EXTRA_STREAM)) {
+    val uri =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+      } else {
+        @Suppress("DEPRECATION")
+        intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+      }
+    uri?.resolveUri(context)
+  } else {
+    intent.getStringExtra(Intent.EXTRA_TEXT)?.let { text ->
+      val uri = text.trim().toUri()
+      if (uri.isHierarchical && !uri.isRelative) {
+        uri.resolveUri(context)
+      } else {
+        null
+      }
+    }
+  }
+
+/**
+ * 从 Intent 提取并解析文件名（#38a）。
+ *
+ * 优先级：title extra → filename extra → content resolver 显示名 → URI 推断。
+ * 都不可得时返回空串。
+ */
+internal fun getFileNameFromIntent(
+  intent: Intent,
+  context: Context,
+  displayNameResolver: (Uri) -> String?,
+): String {
+  // First check if a custom title/filename was provided via intent extras
+  intent.getStringExtra("title")?.let { return it }
+  intent.getStringExtra("filename")?.let { return it }
+
+  val uri = extractUriFromIntent(intent) ?: return ""
+
+  // Try content resolver first for content:// URIs
+  displayNameResolver(uri)?.let { return it }
+
+  // Extract filename from URL/URI
+  return extractFileNameFromUri(uri)
+}
+
+/**
+ * 从 URI 推断文件名（#38a），正确处理 URL 编码与网络流。
+ *
+ * 网络流（http/https）会去掉 query/fragment；本地文件保留 `#`
+ * （它可能是文件名的合法部分）。
+ */
+internal fun extractFileNameFromUri(uri: Uri): String {
+  // For HTTP/HTTPS URLs, extract from path (will be updated async via HTTP headers)
+  if (HttpUtils.isNetworkStream(uri)) {
+    // Get the last path segment and decode URL encoding
+    val path = uri.path ?: return uri.host ?: "Network Stream"
+    val lastSegment = path.substringAfterLast("/")
+
+    if (lastSegment.isNotBlank()) {
+      // Decode URL encoding (e.g., %20 -> space)
+      return try {
+        URLDecoder.decode(lastSegment, "UTF-8")
+          .substringBefore("?") // Remove query parameters
+          .substringBefore("#") // Remove fragments (only for network streams)
+          .takeIf { it.isNotBlank() } ?: uri.host ?: "Network Stream"
+      } catch (e: Exception) {
+        lastSegment
+          .substringBefore("?")
+          .substringBefore("#")
+      }
+    }
+
+    // If no filename in path, use hostname
+    return uri.host ?: "Network Stream"
+  }
+
+  // For file:// and content:// URIs - preserve # characters as they're part of the filename
+  val lastSegment = uri.lastPathSegment?.substringAfterLast("/") ?: uri.path ?: "未知视频"
+
+  // For local files, only decode URL encoding but preserve # characters
+  return try {
+    URLDecoder.decode(lastSegment, "UTF-8")
+  } catch (e: Exception) {
+    lastSegment
+  }
+}
+
+/**
+ * 从 Intent 提取 URI（#38a）。
+ *
+ * `text/plain` 类型取 EXTRA_TEXT 并解析；其余取 data 或 EXTRA_STREAM。
+ */
+internal fun extractUriFromIntent(intent: Intent): Uri? =
+  if (intent.type == "text/plain") {
+    intent.getStringExtra(Intent.EXTRA_TEXT)?.toUri()
+  } else {
+    intent.data ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+    } else {
+      @Suppress("DEPRECATION")
+      intent.getParcelableExtra(Intent.EXTRA_STREAM)
+    }
+  }
+
+/**
+ * 通过 content resolver 查询 URI 的显示名（#38a）。
+ *
+ * 查询失败/无记录时返回 null，由调用方回退到 URI 推断。
+ */
+internal fun getDisplayNameFromUri(uri: Uri, context: Context): String? =
+  runCatching {
+    context.contentResolver
+      .query(
+        uri,
+        arrayOf(MediaStore.MediaColumns.DISPLAY_NAME),
+        null,
+        null,
+        null,
+      )?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
+      }
+  }.onFailure { e ->
+    Log.e(TAG, "Error getting display name from URI", e)
+  }.getOrNull()
+
+/**
+ * 把 Intent 的 URI 转成 MPV 可播放的字符串（#38a）。
+ *
+ * content:// 走 openContentFd 解析（可能得到 fd:// 或真实路径）；其余原样返回。
+ */
+internal fun getPlayableUriFromIntent(intent: Intent, context: Context): String? {
+  val uri = parsePathFromIntent(intent, context) ?: return null
+  return if (uri.startsWith("content://")) {
+    uri.toUri().openContentFd(context)
+  } else {
+    uri
+  }
 }

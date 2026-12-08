@@ -115,6 +115,18 @@
 
 ---
 
+## 迭代 9 —— 已实施（2026-12-08）
+
+| # | 项目 | 落地 | 状态 |
+|---|---|---|---|
+| #38a | 巨型文件拆分（PlayerActivity） | 按"自包含优先"原则完成两域抽取，**3776 → 3514 行（-262）**：<br>① **Intent/URI/文件名解析域** → `PlayerUtils.kt`（8 个顶层函数：`parsePathFromIntent`/`parsePathFromSendIntent`/`getFileNameFromIntent`/`extractFileNameFromUri`/`extractUriFromIntent`/`getDisplayNameFromUri`/`getPlayableUriFromIntent` + 保留 Activity 薄委托），原 1418-1600 行只依赖 Context，零 Activity 字段访问<br>② **MPV 资源同步域** → 新建 [`MpvAssetSyncer.kt`](app/src/main/java/com/viceren/tplayer/ui/player/MpvAssetSyncer.kt)（config/fonts 同步 + 偏好兜底 + 两个大小写不敏感查找，`MpvAssetSyncer.from(context, ...)` 一次性授权 contentResolver/filesDir，之后不持 Activity 引用） | ✅ 构建验证（单测+assemble+lint+androidTest 全过） |
+
+**拆分原则（后续域沿用）**：优先抽"只依赖 Context/Intent、不碰 Activity 字段"的域——这类抽取行为等价、零风险；强耦合域（播放状态持久化、MediaSession、播放列表、MPV 事件 observer）留到各自独立迭代并配真机回归。
+
+**剩余待拆域**（按耦合度从低到高）：`HTTP Header 解析`（1287-1417）< `系统 UI/Window flags`（897-970）< `播放状态保存/恢复`（2277-2563，已用 `playbackStateHandoffScope` 收敛）< `MPV Event Observers`（1619-2563，最大也是最耦合的一域）。
+
+---
+
 ## 迭代 8 —— 已实施（2026-12-08）
 
 | # | 项目 | 落地 | 状态 |

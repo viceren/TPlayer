@@ -171,6 +171,16 @@ class PlayerActivity :
   private val mpv: MpvGateway by inject()
 
   /**
+   * MPV 用户资源目录同步器（#38a）。
+   *
+   * 懒构造：把本 Activity 的 contentResolver / filesDir 一次性授权给同步器，
+   * 之后同步逻辑不再引用 Activity，也就不再有生命周期泄漏风险。
+   */
+  private val assetSyncer: MpvAssetSyncer by lazy {
+    MpvAssetSyncer.from(this, advancedPreferences, subtitlesPreferences, fileManager)
+  }
+
+  /**
    * Track selector for automatic audio/subtitle selection
    */
   private val trackSelector: TrackSelector by lazy {
@@ -1119,37 +1129,7 @@ class PlayerActivity :
    * Also caches the content in preferences for the config editor.
    */
   private fun syncConfigFiles(tree: DocumentFile) {
-    for (configName in listOf("mpv.conf", "input.conf")) {
-      runCatching {
-        val configFile = findFileCaseInsensitive(tree, configName)
-        if (configFile != null && configFile.exists() && configFile.canRead()) {
-          contentResolver.openInputStream(configFile.uri)?.use { input ->
-            val content = input.bufferedReader().readText()
-            File(filesDir, configName).writeText(content)
-            // Cache in preferences for the config editor
-            when (configName) {
-              "mpv.conf" -> advancedPreferences.mpvConf.set(content)
-              "input.conf" -> advancedPreferences.inputConf.set(content)
-            }
-            Log.d(TAG, "Synced config: $configName (${content.length} chars)")
-          }
-        } else {
-          // Config not in directory, fall back to preferences
-          val prefContent = when (configName) {
-            "mpv.conf" -> advancedPreferences.mpvConf.get()
-            "input.conf" -> advancedPreferences.inputConf.get()
-            else -> ""
-          }
-          File(filesDir, configName).apply {
-            if (!exists()) createNewFile()
-            if (prefContent.isNotBlank()) writeText(prefContent)
-          }
-          Log.d(TAG, "Config not found in directory, used preferences: $configName")
-        }
-      }.onFailure { e ->
-        Log.e(TAG, "Error syncing config: $configName", e)
-      }
-    }
+    assetSyncer.syncConfigFiles(tree)
   }
 
   // ==================== Fonts Sync ====================
@@ -1160,55 +1140,7 @@ class PlayerActivity :
    * Also syncs from the subtitle preferences font folder if set.
    */
   private fun syncFonts(tree: DocumentFile) {
-    val internalFontsDir = File(filesDir, "fonts")
-    internalFontsDir.mkdirs()
-
-    val fontsSubdir = findSubdirCaseInsensitive(tree, "fonts")
-    val sourceDir = fontsSubdir ?: tree
-    val fontExtensions = setOf("ttf", "otf", "ttc", "woff", "woff2")
-    var count = 0
-
-    sourceDir.listFiles().forEach { file ->
-      if (!file.isFile) return@forEach
-      val name = file.name ?: return@forEach
-      val ext = name.substringAfterLast('.', "").lowercase()
-      if (ext !in fontExtensions) return@forEach
-
-      val target = File(internalFontsDir, name)
-      // Skip if font already exists (fonts can be large)
-      if (target.exists()) return@forEach
-
-      runCatching {
-        contentResolver.openInputStream(file.uri)?.use { input ->
-          target.outputStream().use { output ->
-            input.copyTo(output)
-          }
-          count++
-          Log.d(TAG, "Synced font: $name")
-        }
-      }.onFailure { e ->
-        Log.e(TAG, "Error syncing font: $name", e)
-      }
-    }
-
-    // Also sync from subtitle preferences font folder if set
-    runCatching {
-      val fontsFolderUri = subtitlesPreferences.fontsFolder.get()
-      if (fontsFolderUri.isNotBlank()) {
-        val destDir = fileManager.fromPath("${filesDir.path}/fonts")
-        if (!fileManager.exists(destDir)) {
-          fileManager.createDir(fileManager.fromPath(filesDir.path), "fonts")
-        }
-        val fontsDir = fileManager.fromUri(fontsFolderUri.toUri())
-        if (fontsDir != null && fileManager.exists(fontsDir)) {
-          fileManager.copyDirectoryWithContent(fontsDir, destDir, false)
-        }
-      }
-    }.onFailure { e ->
-      Log.e(TAG, "Error syncing subtitle fonts: ${e.message}")
-    }
-
-    Log.d(TAG, "Fonts sync: $count file(s) from MPV directory")
+    assetSyncer.syncFonts(tree)
   }
 
   // ==================== Helpers ====================
@@ -1217,31 +1149,14 @@ class PlayerActivity :
    * Fallback: copies config from preferences when no user MPV directory is set.
    */
   private fun copyMPVConfigFromPreferences() {
-    runCatching {
-      File(filesDir, "mpv.conf").apply {
-        if (!exists()) createNewFile()
-        val content = advancedPreferences.mpvConf.get()
-        if (content.isNotBlank()) writeText(content)
-      }
-      File(filesDir, "input.conf").apply {
-        if (!exists()) createNewFile()
-        val content = advancedPreferences.inputConf.get()
-        if (content.isNotBlank()) writeText(content)
-      }
-      // Ensure fonts directory exists even without user dir
-      File(filesDir, "fonts").mkdirs()
-    }.onFailure { e ->
-      Log.e(TAG, "Error creating fallback config files", e)
-    }
+    assetSyncer.copyConfigFromPreferences()
   }
 
   /**
    * Finds a subdirectory by name (case-insensitive) within a DocumentFile.
    */
-  private fun findSubdirCaseInsensitive(parent: DocumentFile, name: String): DocumentFile? =
-    parent.listFiles().firstOrNull {
-      it.isDirectory && it.name?.equals(name, ignoreCase = true) == true
-    }
+  private fun findSubdirCaseInsensitive(parent: DocumentFile, name: String) =
+    assetSyncer.findSubdirCaseInsensitive(parent, name)
 
   /**
    * Finds a file by name (case-insensitive) within a DocumentFile.
@@ -1415,116 +1330,32 @@ class PlayerActivity :
    * @param intent The intent containing the file URI
    * @return The resolved file path, or null if not found
    */
-  private fun parsePathFromIntent(intent: Intent): String? =
-    when (intent.action) {
-      Intent.ACTION_VIEW -> intent.data?.resolveUri(this)
-      Intent.ACTION_SEND -> parsePathFromSendIntent(intent)
-      else -> intent.getStringExtra("uri")
-    }
+  // ==================== Intent / URI / 文件名解析（#38a：已迁至 PlayerUtils.kt） ====================
 
   /**
-   * Parses the file path from a SEND intent.
-   *
-   * This method checks the intent extras for the file path.
-   *
-   * @param intent The SEND intent
-   * @return The resolved file path, or null if not found
+   * 从 Intent 解析文件路径。实现见 [parsePathFromIntent]（PlayerUtils）。
    */
-  private fun parsePathFromSendIntent(intent: Intent): String? =
-    if (intent.hasExtra(Intent.EXTRA_STREAM)) {
-      val uri = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-        intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-      } else {
-        @Suppress("DEPRECATION")
-        intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-      }
-      uri?.resolveUri(this@PlayerActivity)
-    } else {
-      intent.getStringExtra(Intent.EXTRA_TEXT)?.let { text ->
-        val uri = text.trim().toUri()
-        if (uri.isHierarchical && !uri.isRelative) {
-          uri.resolveUri(this)
-        } else {
-          null
-        }
-      }
-    }
+  private fun parsePathFromIntent(intent: Intent) = com.viceren.tplayer.ui.player.parsePathFromIntent(intent, this)
 
   /**
-   * Extracts and resolves the file name from the intent.
+   * 从 Intent 提取文件名。实现见 [getFileNameFromIntent]（PlayerUtils）。
    *
-   * @param intent The intent containing the file URI
-   * @return The display name of the file, or empty string if not found
+   * 显示名查询委托给本 Activity 持有的实现，使其继续复用现有 content resolver 包装。
    */
-  private fun getFileName(intent: Intent): String {
-    // First check if a custom title/filename was provided via intent extras
-    intent.getStringExtra("title")?.let { return it }
-    intent.getStringExtra("filename")?.let { return it }
-
-    val uri = extractUriFromIntent(intent) ?: return ""
-
-    // Try content resolver first for content:// URIs
-    getDisplayNameFromUri(uri)?.let { return it }
-
-    // Extract filename from URL/URI
-    return extractFileNameFromUri(uri)
-  }
-
-  /**
-   * Extracts filename from URI, handling URL encoding and network URLs properly.
-   * For network streams, returns a temporary name that will be updated async via HTTP headers.
-   *
-   * @param uri The URI to extract filename from
-   * @return The extracted filename
-   */
-  private fun extractFileNameFromUri(uri: Uri): String {
-    // For HTTP/HTTPS URLs, extract from path (will be updated async via HTTP headers)
-    if (HttpUtils.isNetworkStream(uri)) {
-      // Get the last path segment and decode URL encoding
-      val path = uri.path ?: return uri.host ?: "Network Stream"
-      val lastSegment = path.substringAfterLast("/")
-
-      if (lastSegment.isNotBlank()) {
-        // Decode URL encoding (e.g., %20 -> space)
-        return try {
-          java.net.URLDecoder.decode(lastSegment, "UTF-8")
-            .substringBefore("?") // Remove query parameters
-            .substringBefore("#") // Remove fragments (only for network streams)
-            .takeIf { it.isNotBlank() } ?: uri.host ?: "Network Stream"
-        } catch (e: Exception) {
-          lastSegment
-            .substringBefore("?")
-            .substringBefore("#")
-        }
-      }
-
-      // If no filename in path, use hostname
-      return uri.host ?: "Network Stream"
+  private fun getFileName(intent: Intent): String =
+    com.viceren.tplayer.ui.player.getFileNameFromIntent(intent, this) { uri ->
+      getDisplayNameFromUri(uri)
     }
 
-    // For file:// and content:// URIs - preserve # characters as they're part of the filename
-    val lastSegment = uri.lastPathSegment?.substringAfterLast("/") ?: uri.path ?: "未知视频"
-    
-    // For local files, only decode URL encoding but preserve # characters
-    return try {
-      java.net.URLDecoder.decode(lastSegment, "UTF-8")
-    } catch (e: Exception) {
-      lastSegment
-    }
-  }
-
   /**
-   * Gets the display title for a playlist item URI.
-   *
-   * @param uri The URI to get the title for
-   * @return The display name/title of the file
+   * 播放列表项的显示标题。实现见 [extractFileNameFromUri]（PlayerUtils）。
    */
   internal fun getPlaylistItemTitle(uri: Uri): String {
     // Try content resolver first for content:// URIs
     getDisplayNameFromUri(uri)?.let { return it }
 
     // Extract filename from URL/URI
-    return extractFileNameFromUri(uri)
+    return com.viceren.tplayer.ui.player.extractFileNameFromUri(uri)
   }
 
   /**
@@ -1539,59 +1370,14 @@ class PlayerActivity :
   }
 
   /**
-   * Extracts the URI from the intent based on intent type.
-   *
-   * @param intent The intent to extract URI from
-   * @return The extracted URI, or null if not found
+   * 通过 content resolver 查询 URI 显示名。实现见 [getDisplayNameFromUri]（PlayerUtils）。
    */
-  private fun extractUriFromIntent(intent: Intent): Uri? =
-    if (intent.type == "text/plain") {
-      intent.getStringExtra(Intent.EXTRA_TEXT)?.toUri()
-    } else {
-      intent.data ?: if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-        intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-      } else {
-        @Suppress("DEPRECATION")
-        intent.getParcelableExtra(Intent.EXTRA_STREAM)
-      }
-    }
+  private fun getDisplayNameFromUri(uri: Uri) = com.viceren.tplayer.ui.player.getDisplayNameFromUri(uri, this)
 
   /**
-   * Queries the content resolver to get the display name for a URI.
-   *
-   * @param uri The URI to query
-   * @return The display name, or null if not found
+   * 把 Intent 的 URI 转成 MPV 可播放字符串。实现见 [getPlayableUriFromIntent]（PlayerUtils）。
    */
-  private fun getDisplayNameFromUri(uri: Uri): String? =
-    runCatching {
-      contentResolver
-        .query(
-          uri,
-          arrayOf(MediaStore.MediaColumns.DISPLAY_NAME),
-          null,
-          null,
-          null,
-        )?.use { cursor ->
-          if (cursor.moveToFirst()) cursor.getString(0) else null
-        }
-    }.onFailure { e ->
-      Log.e(TAG, "Error getting display name from URI", e)
-    }.getOrNull()
-
-  /**
-   * Converts the intent URI to a playable URI string for MPV.
-   *
-   * @param intent The intent containing the file URI
-   * @return A playable URI string, or null if unable to resolve
-   */
-  private fun getPlayableUri(intent: Intent): String? {
-    val uri = parsePathFromIntent(intent) ?: return null
-    return if (uri.startsWith("content://")) {
-      uri.toUri().openContentFd(this)
-    } else {
-      uri
-    }
-  }
+  private fun getPlayableUri(intent: Intent) = com.viceren.tplayer.ui.player.getPlayableUriFromIntent(intent, this)
 
   /**
    * Handles device configuration changes.
