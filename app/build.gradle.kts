@@ -326,6 +326,9 @@ dependencies {
   // #32：为只在"保存文件"路径才用到 Context/Preferences 的 HTTP repository
   // 提供桩件，使 search() 这类纯网络契约可在 JVM 单测中验证
   testImplementation(libs.mockito.kotlin)
+  // JVM 单测里 android.jar 的 org.json.JSONObject 是 stub（抛 not-mocked）。
+  // OnlineAsrClient 解析响应体要用 JSONObject，补一个真实实现到测试类路径。
+  testImplementation("org.json:json:20250517")
 
   // Room 迁移测试（#32）：MigrationTestHelper + AndroidJUnit4
   androidTestImplementation(libs.room.testing)

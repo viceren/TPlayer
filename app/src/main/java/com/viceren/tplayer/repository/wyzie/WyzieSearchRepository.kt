@@ -204,10 +204,18 @@ class WyzieSearchRepository(
     private val context: Context,
     private val client: OkHttpClient,
     private val json: Json,
-    private val preferences: SubtitlesPreferences
+    private val preferences: SubtitlesPreferences,
+    /**
+     * Wyzie API 根地址（#32 测试可注入化）。默认官方域名；
+     * 单元测试传入 MockWebServer 地址，避免硬编码 DNS 依赖。
+     */
+    private val baseUrl: String = DEFAULT_BASE_URL
 ) {
     // Wyzie 已迁移到 sub.wyzie.io，/search 端点必须携带 key 且要用 TMDb/IMDb id 检索
-    private val baseUrl = "https://sub.wyzie.io"
+
+    companion object {
+        const val DEFAULT_BASE_URL = "https://sub.wyzie.io"
+    }
 
     suspend fun search(
         query: String,
