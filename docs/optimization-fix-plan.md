@@ -115,6 +115,29 @@
 
 ---
 
+## 迭代 15 —— 已实施（2026-12-08）
+
+| # | 项目 | 落地 | 状态 |
+|---|---|---|---|
+| #44 根因 | FILE_LOADED 事件确定性丢失 | **根因：`isExiting` 自锁死**。`PlayerObserver.event()` 无条件 `if (isExiting) return` 拦掉所有事件，而 `isExiting` 唯一由 `MPV_EVENT_PLAYBACK_RESTART` 复位——该事件本身又被同一守卫拦下。一旦退出流程与首次加载交叠，FILE_LOADED 与 PLAYBACK_RESTART 双双丢失且**永不复位**。修复：PLAYBACK_RESTART 作为"退出态反转"信号放行 | ✅ 构建验证；待真机确认 backfill 不再触发 |
+| #38 追加 | 系统 UI/Window flags 域 | **评估后决定不拆**：强耦合 Activity 的 `window`/`windowInsetsController`/`pipHelper`，抽出只增参数传递噪音而无收益 | ✅ 已决策 |
+
+---
+
+## 迭代 10–14 —— 已实施（2026-12-08）
+
+| 提交 | # | 项目 | 落地 |
+|---|---|---|---|
+| `17332f8` | #2 | 凭据入库加密 | `CredentialCrypto`（AndroidKeyStore AES/GCM，每条独立 IV，AEAD 完整性）；boundary 收口在 `NetworkRepository`（写出加密/读入解密）；消除 `NetworkBrowserScreen` 直接注入 DAO 的绕过路径；启动时一次性迁移存量明文（SP 标志位，失败重试）；`androidTest` 8 个用例 |
+| `17332f8` | — | 构建图缺陷修复 | 迭代 2 潜伏缺陷：`stageRoomSchemasForAndroidTest` 输出被 lint 的 androidTest model/analyze 任务读取但未声明依赖，Gradle 9 隐式依赖校验在同一次构建里跑 lint+androidTest 时必失败。已补 `dependsOn` |
+| `df94863` | #32 | repository 层测试 | Wyzie 8 例（含 **API Key 脱敏**、语言本地过滤、画质加权排序）+ Online ASR 7 例（fail fast、multipart 形状、临时文件清理）；两个仓库的 `BASE_URL` 改为可注入；单测 41→62 |
+| `c10415e` | #38a | HTTP Header 构造域 | `HttpHeaderBuilder.kt` + 10 单测（重点是 MPV `http-header-fields` 的逗号转义）；PlayerActivity 改薄委托 |
+| `58cb650` | #14 | viewBinding 移除 | `player_layout.xml` 根 ConstraintLayout→FrameLayout + findViewById；移除 `buildFeatures.viewBinding` 与 View 版 constraintlayout。**第一版方案被真机否决**：SurfaceView 构造器强转 AttributeSet 为 XmlBlock.Parser，伪造桩件必崩。真机回归三层叠加正常 |
+| `078ace5` | #30 | 启用 R8 混淆 | 移除 `-dontobfuscate`，release APK 117.5→116.66MB；`-whyareyoukeeping` 实证 BouncyCastle（JCE Provider 反射注册）与 SMBJ（库内成员互引）的宽 keep **不可安全收窄**。混淆后 release 包待真机回归 |
+| `7a2f13c` | #40/#41/#42/#8 | 里程碑决策材料 | APK 体积实测拆解（lib 94.1MB 占 80.7%）、Top10 原生库用途、`subfont.ttf` 实证结论、四条路线代价对比 |
+
+---
+
 ## 迭代 9b —— 已实施（2026-12-08）
 
 | # | 项目 | 落地 | 状态 |

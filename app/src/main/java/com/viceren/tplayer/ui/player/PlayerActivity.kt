@@ -1600,6 +1600,9 @@ class PlayerActivity :
       }
 
       MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> {
+        // #44 根因：isExiting 是"退出中"标志，只能由本事件复位。若它此前被
+        // 误置（退出流程与首次加载交叠），此处必须无条件清零，否则
+        // PlayerObserver 的守卫会继续吞掉后续事件形成自锁死。
         player.isExiting = false
         if (!isReady) {
           isReady = true
