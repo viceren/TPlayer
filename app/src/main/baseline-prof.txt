@@ -1,0 +1,28 @@
+# Baseline Profile 起始集（#41）
+#
+# 这是**人工维护的最小集合**，只覆盖"点击图标到列表可交互"这条必经路径。
+# 完整 profile 应由 :baselineprofile 模块在真机采集（macrobenchmark）后生成
+# baseline-prof.txt 覆盖本文件——见计划文档「#41 决策材料」。
+#
+# 格式（ART profile，每行一条规则）：
+#   <类型><flags><描述符>
+# 类型：H=Hot（启动必需）、S=Startup（随启动加载）、P=Post-startup
+# 描述符：L<类>;  （类加载）  或  L<类>;-><方法><签名>  （方法）
+#
+#  cuid 说明：以下条目来自代码走查（冷启动必经），非真机采样；
+# 真机采样得到的规则通常更多也更准确。合成的 baseline.prof 只有
+# 在 release 构建中生成，需要 profileinstaller 在首启时安装。
+
+# ---- 启动必经：Application/Koin/Compose ----
+HSPLcom/viceren/tplayer/App;->onCreate()V
+HSPLcom/viceren/tplayer/ui/browser/MainActivity;->onCreate(Landroid/os/Bundle;)V
+
+# ---- Compose 首次组合的关键路径 ----
+HSPLandroidx/compose/ui/platform/AndroidComposeView;->onAttachedToWindow()V
+HSPLandroidx/compose/runtime/Composer;->startReplaceGroup(I)V
+
+# ---- 播放器主界面（从列表点进来的第二条必经路径） ----
+HSPLcom/viceren/tplayer/ui/player/PlayerActivity;->onCreate(Landroid/os/Bundle;)V
+
+# ---- Room 首次查询（设置/数据页） ----
+HSPLcom/viceren/tplayer/database/MpvExDatabase;-><init>()V

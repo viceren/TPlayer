@@ -6,6 +6,8 @@ kotlin = "2.3.20"
 # 测试基建（#32）
 kotlinxCoroutinesTest = "1.10.2"
 mockitoKotlin = "5.4.0"
+# 启动性能（#41）：Baseline Profile 安装器
+profileInstaller = "1.4.1"
 composeBom = "2026.03.00"
 activityCompose = "1.13.0"
 koin = "4.2.0"
@@ -28,6 +30,9 @@ lazycolumnscrollbar = { module = "com.github.nanihadesuka:LazyColumnScrollbar", 
 nanohttpd = { module = "org.nanohttpd:nanohttpd", version.ref = "nanohttpd" }
 sardine-android = { module = "com.github.thegrizzlylabs:sardine-android", version.ref = "sardineAndroid" }
 saveable = { group = "androidx.compose.runtime", name = "runtime-saveable", version = "1.10.5" }
+# #41：安装 Baseline Profile；AGP 的 art-profile 任务在 release 时自动把
+# src/main/baseline-prof.txt 合成 baseline.prof 并打进 APK，运行时由本库安装。
+profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileInstaller" }
 androidx-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
 androidx-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }

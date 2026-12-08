@@ -112,6 +112,12 @@ android {
     baseline = file("lint-baseline.xml")
   }
 
+  // 注（#41）：AGP 的 baselineProfile {} DSL 需 androidx.baselineprofile
+  // **Gradle 插件**才可用（不是 AGP 内置）。当前只做"零插件"的一半：
+  // profileinstaller 依赖 + 手工 baseline-prof.txt（AGP 会自动打包并在
+  // release 合成 baseline.prof）。自动采集需引入 :baselineprofile 模块，
+  // 属新 Gradle 模块的基建改动，留待独立迭代（见计划文档 #41 决策材料）。
+
   packaging {
     resources {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -282,6 +288,10 @@ dependencies {
   implementation(libs.mediasession)
   implementation(libs.androidx.documentfile)
   implementation(libs.saveable)
+  // #41 启动性能：Baseline Profile 安装器。AGP release 构建会自动把
+  // app/src/main/baseline-prof.txt（或 androidx.startup 生成的 profile）
+  // 合成为 baseline.prof 打进 APK；本库在首启时将其安装到 ART。
+  implementation(libs.profileinstaller)
 
   implementation(platform(libs.koin.bom))
   implementation(libs.bundles.koin)
