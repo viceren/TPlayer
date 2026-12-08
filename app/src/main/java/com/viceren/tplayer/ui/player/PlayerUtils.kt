@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Log
@@ -285,13 +284,8 @@ internal fun parsePathFromIntent(intent: Intent, context: Context): String? =
  */
 internal fun parsePathFromSendIntent(intent: Intent, context: Context): String? =
   if (intent.hasExtra(Intent.EXTRA_STREAM)) {
-    val uri =
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-      } else {
-        @Suppress("DEPRECATION")
-        intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-      }
+    // minSdk 35 (>=TIRAMISU)：直接用带类型的 API，无需旧版分支
+    val uri = intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
     uri?.resolveUri(context)
   } else {
     intent.getStringExtra(Intent.EXTRA_TEXT)?.let { text ->
@@ -379,12 +373,8 @@ internal fun extractUriFromIntent(intent: Intent): Uri? =
   if (intent.type == "text/plain") {
     intent.getStringExtra(Intent.EXTRA_TEXT)?.toUri()
   } else {
-    intent.data ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-    } else {
-      @Suppress("DEPRECATION")
-      intent.getParcelableExtra(Intent.EXTRA_STREAM)
-    }
+    // minSdk 35 (>=TIRAMISU)：带类型 API 恒定可用
+    intent.data ?: intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
   }
 
 /**

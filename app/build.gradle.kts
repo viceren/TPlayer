@@ -95,6 +95,16 @@ android {
     buildConfig = true
   }
 
+  testOptions {
+    unitTests {
+      // #32：让 JVM 单测中的 android.jar 方法返回默认值（null/0/false）而不是抛
+      // "Method not mocked"。HTTP repository 的 search() 路径只用到 Log.e /
+      // Uri.encode 这类无副作用的 stub 方法；不引入 Robolectric 的成本即可
+      // 让 MockWebServer 契约测试跑在纯 JVM 上。
+      isReturnDefaultValues = true
+    }
+  }
+
   lint {
     // 既有 Compose 资源读取等错误先纳入基线，后续只阻断新增 lint 错误
     baseline = file("lint-baseline.xml")
@@ -298,6 +308,14 @@ dependencies {
   implementation(libs.reorderable)
 
   testImplementation("junit:junit:4.13.2")
+  // #32：repository 层 HTTP 测试基建。MockWebServer 用本地 Socket 起真实 HTTP
+  // 服务，可断言请求的 path/query/header 与响应解析、错误分支。
+  // 用 okhttp 同版本，避免测试与生产客户端行为不一致。
+  testImplementation("com.squareup.okhttp3:mockwebserver:${libs.versions.okhttp.get()}")
+  testImplementation(libs.kotlinx.coroutines.test)
+  // #32：为只在"保存文件"路径才用到 Context/Preferences 的 HTTP repository
+  // 提供桩件，使 search() 这类纯网络契约可在 JVM 单测中验证
+  testImplementation(libs.mockito.kotlin)
 
   // Room 迁移测试（#32）：MigrationTestHelper + AndroidJUnit4
   androidTestImplementation("androidx.room:room-testing:2.8.4")

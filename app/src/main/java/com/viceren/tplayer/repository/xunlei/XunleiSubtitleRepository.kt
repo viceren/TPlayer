@@ -58,11 +58,16 @@ class XunleiSubtitleRepository(
     private val context: Context,
     private val client: OkHttpClient,
     private val json: Json,
-    private val preferences: SubtitlesPreferences
+    private val preferences: SubtitlesPreferences,
+    /**
+     * API 根地址（#32 测试可注入化）。默认直连迅雷官方域名；
+     * 单元测试传入 MockWebServer 地址，避免硬编码 DNS 依赖。
+     */
+    private val baseUrl: String = DEFAULT_BASE_URL
 ) {
     companion object {
         private const val TAG = "XunleiSubtitleRepository"
-        private const val BASE_URL = "http://api-shoulei-ssl.xunlei.com"
+        const val DEFAULT_BASE_URL = "http://api-shoulei-ssl.xunlei.com"
         private val SUBTITLE_EXTENSIONS = setOf("srt", "ass", "ssa", "vtt", "sub")
         private val FILENAME_SANITIZE_REGEX = Regex("[^a-zA-Z0-9._-]")
     }
@@ -72,7 +77,7 @@ class XunleiSubtitleRepository(
      */
     suspend fun search(name: String): Result<List<XunleiResult>> = withContext(Dispatchers.IO) {
         try {
-            val url = "$BASE_URL/oracle/subtitle?name=${Uri.encode(name)}"
+            val url = "$baseUrl/oracle/subtitle?name=${Uri.encode(name)}"
             val request = Request.Builder().url(url).build()
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string() ?: ""

@@ -115,6 +115,20 @@
 
 ---
 
+## 迭代 9b —— 已实施（2026-12-08）
+
+| # | 项目 | 落地 | 状态 |
+|---|---|---|---|
+| #32a | repository 层测试基建 + 首批用例 | 新增依赖：`mockwebserver`（与 okhttp 同版本）、`kotlinx-coroutines-test`、`mockito-kotlin`，全部纳入版本目录（消除 `UseTomlInstead` 告警）；`testOptions.unitTests.isReturnDefaultValues = true` 让 `Log.e`/`Uri.encode` 等 stub 方法返回默认值而非抛异常，使 HTTP 契约测试跑在纯 JVM 上；`XunleiSubtitleRepository` 的 `BASE_URL` 改为可注入构造参数（默认值不变，顺带消除硬编码） | ✅ 6/6 通过 |
+| #32a 首例 | `XunleiSubtitleRepositoryTest` | 6 个用例覆盖 `search()` 契约：请求 method/path/query、HTTP 非 2xx → failure(带状态码)、api code≠0 → failure、data 空 → failure、非法 JSON → 优雅 failure、成功路径字段映射（simple_name→displayName 优先、languages 首个、空值回退链） | ✅ 0 失败 |
+| #38a 顺带 | ObsoleteSdkInt 清理 | 迁出的两处 `SDK_INT >= TIRAMISU` 判断在 minSdk=35 下恒真，简化为直接调用带类型 API，lint 警告 -2 | ✅ |
+
+**测试基建说明（重要）**：
+- JVM 单测下 `android.util.Log` / `android.net.Uri.encode` 会抛 "not mocked"，靠 `isReturnDefaultValues` 解决；因此**只能断言服务端契约**（路径、参数名存在性），真实 URL 编码行为需 androidTest 覆盖——已在代码注释标注
+- `mockito-kotlin` 用于桩化只在"保存文件"路径才用到的 `Context`/`SubtitlesPreferences`；若 `search()` 将来开始依赖它们，需改用 Robolectric
+
+---
+
 ## 迭代 9 —— 已实施（2026-12-08）
 
 | # | 项目 | 落地 | 状态 |

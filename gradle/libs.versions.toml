@@ -3,6 +3,9 @@ agp = "9.1.0"
 commonsNet = "3.13.0"
 smbj = "0.14.0"
 kotlin = "2.3.20"
+# 测试基建（#32）
+kotlinxCoroutinesTest = "1.10.2"
+mockitoKotlin = "5.4.0"
 composeBom = "2026.03.00"
 activityCompose = "1.13.0"
 koin = "4.2.0"
@@ -64,6 +67,8 @@ room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
 
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version = "1.2.1" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version = "1.6.2" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesTest" }
+mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version.ref = "mockitoKotlin" }
 
 
 kotlinx-immutable-collections = { module = "org.jetbrains.kotlinx:kotlinx-collections-immutable", version = "0.4.0" }
