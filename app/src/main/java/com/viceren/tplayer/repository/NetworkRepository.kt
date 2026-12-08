@@ -1,9 +1,11 @@
 package com.viceren.tplayer.repository
 
+import android.util.Log
 import com.viceren.tplayer.database.dao.NetworkConnectionDao
 import com.viceren.tplayer.domain.network.ConnectionStatus
 import com.viceren.tplayer.domain.network.NetworkConnection
 import com.viceren.tplayer.domain.network.NetworkFile
+import com.viceren.tplayer.security.CredentialCrypto
 import com.viceren.tplayer.ui.browser.networkstreaming.clients.NetworkClient
 import com.viceren.tplayer.ui.browser.networkstreaming.clients.NetworkClientFactory
 import kotlinx.coroutines.CoroutineScope
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
@@ -25,6 +28,27 @@ class NetworkRepository(
 ) {
   // Active network clients（并发访问：多个 viewModelScope/IO 线程与 Binder 线程池）
   private val activeClients = ConcurrentHashMap<Long, NetworkClient>()
+
+  // ==================== 凭据加密集成（#2 完整） ====================
+  //
+  // 口令在"出入 DAO"的边界上加解密：数据库里只会有密文，明文只出现在
+  // 调用方手里。这里是唯一收口点——NetworkBrowserScreen 原先直接注入
+  // NetworkConnectionDao 读口令，已改为经由本仓库，彻底消除绕过路径。
+  //
+  // 注意：`androidx.security` 的 EncryptedSharedPreferences 不适用于 Room
+  // （表数据本身要可查询/可迁移），因此口令列仍是普通 TEXT，但内容为密文。
+
+  /** 写路径：加密口令后入库。Keystore 不可用时抛错，绝不回落明文。 */
+  private fun NetworkConnection.withEncryptedPassword(): NetworkConnection {
+    if (password.isEmpty() || CredentialCrypto.isEncrypted(password)) return this
+    val encrypted = CredentialCrypto.encrypt(password)
+    checkNotNull(encrypted) { "CredentialCrypto.encrypt returned null (Keystore 不可用)" }
+    return copy(password = encrypted)
+  }
+
+  /** 读路径：解密口令。无法解密时保持密文，由上层在使用时报错而非静默使用。 */
+  private fun NetworkConnection.withDecryptedPassword(): NetworkConnection =
+    if (password.isEmpty()) this else copy(password = CredentialCrypto.decrypt(password) ?: password)
 
   /**
    * 应用级作用域：ViewModel.onCleared() 时 viewModelScope 已被取消，
@@ -42,28 +66,34 @@ class NetworkRepository(
    * distinctUntilChanged（#19）：Room 的同值刷新（如仅时间戳变化的 UPDATE）
    * 原样透传会让“网络连接”页每次都重组整表（含口令对象）。
    */
-  fun getAllConnections(): Flow<List<NetworkConnection>> = dao.getAllConnections().distinctUntilChanged()
+  fun getAllConnections(): Flow<List<NetworkConnection>> =
+    dao.getAllConnections()
+      .map { list -> list.map { it.withDecryptedPassword() } }
+      .distinctUntilChanged()
 
   /**
    * Get connections that should auto-connect on launch
    */
-  suspend fun getAutoConnectConnections(): List<NetworkConnection> = dao.getAutoConnectConnections()
+  suspend fun getAutoConnectConnections(): List<NetworkConnection> =
+    dao.getAutoConnectConnections().map { it.withDecryptedPassword() }
 
   /**
    * Get a connection by ID
    */
-  suspend fun getConnectionById(id: Long): NetworkConnection? = dao.getConnectionById(id)
+  suspend fun getConnectionById(id: Long): NetworkConnection? =
+    dao.getConnectionById(id)?.withDecryptedPassword()
 
   /**
    * Add a new connection
    */
-  suspend fun addConnection(connection: NetworkConnection): Long = dao.insert(connection)
+  suspend fun addConnection(connection: NetworkConnection): Long =
+    dao.insert(connection.withEncryptedPassword())
 
   /**
    * Update an existing connection
    */
   suspend fun updateConnection(connection: NetworkConnection) {
-    dao.update(connection)
+    dao.update(connection.withEncryptedPassword())
     // Disconnect and remove cached client if it exists
     // This ensures the next connection uses the updated credentials
     activeClients[connection.id]?.let { client ->
@@ -227,7 +257,8 @@ class NetworkRepository(
   ): Result<List<NetworkFile>> =
     try {
       // Always fetch the latest connection from database to ensure we have current credentials
-      val latestConnection = dao.getConnectionById(connection.id) ?: connection
+      // 解密在边界完成：这里拿到的是明文口令，客户端（SMB/FTP/WebDAV）直接可用
+      val latestConnection = dao.getConnectionById(connection.id)?.withDecryptedPassword() ?: connection
 
       // Check if we have an active client
       val existingClient = activeClients[connection.id]
@@ -295,5 +326,67 @@ class NetworkRepository(
     status: ConnectionStatus,
   ) {
     _connectionStatuses.value += (connectionId to status)
+  }
+
+  /**
+   * 一次性迁移（#2 完整）：把升级前写入的**明文口令**批量加密。
+   *
+   * 触发时机：repository 单例构造后由 App 启动时调用一次，用
+   * [MIGRATION_FLAG] 保证只跑一次（SP 标志位而非 schema 版本——口令列的
+   * 结构没有变化，不该为它 bump Room 版本）。
+   *
+   * 失败语义：单条加密失败（Keystore 异常）不阻断其余行，但整次迁移标记为
+   * 未完成，下次启动重试——不会把明文永久留在库内而不被发现。
+   */
+  suspend fun migratePlaintextCredentialsOnce(onMigrated: (encrypted: Int, total: Int) -> Unit = { _, _ -> }) {
+    if (migrationFlag.get()) return
+    val connections = dao.getAllConnectionsList()
+    val plaintextOnes = connections.filter { it.password.isNotEmpty() && !CredentialCrypto.isEncrypted(it.password) }
+    if (plaintextOnes.isEmpty()) {
+      migrationFlag.set(true)
+      onMigrated(0, connections.size)
+      return
+    }
+
+    var encrypted = 0
+    plaintextOnes.forEach { connection ->
+      val cipher = CredentialCrypto.encrypt(connection.password)
+      if (cipher != null) {
+        dao.updatePassword(connection.id, cipher)
+        encrypted++
+      } else {
+        Log.e(TAG, "migratePlaintextCredentials: encrypt failed for connection ${connection.id}")
+      }
+    }
+
+    val success = encrypted == plaintextOnes.size
+    migrationFlag.set(success)
+    Log.i(TAG, "migratePlaintextCredentials: $encrypted/${plaintextOnes.size} encrypted, success=$success")
+    onMigrated(encrypted, plaintextOnes.size)
+  }
+
+  /** 迁移标志位的存取：由调用方注入 SharedPreferences，避免本类直接依赖 Android 上下文 */
+  private var migrationFlag: MigrationFlag = NoOpMigrationFlag
+
+  /** 注入迁移标志位实现（App 启动时调用一次） */
+  fun setMigrationFlag(flag: MigrationFlag) {
+    migrationFlag = flag
+  }
+
+  /** 迁移标志位接口（便于测试替身与生产实现分离） */
+  interface MigrationFlag {
+    fun get(): Boolean
+
+    fun set(value: Boolean)
+  }
+
+  private object NoOpMigrationFlag : MigrationFlag {
+    override fun get(): Boolean = false
+
+    override fun set(value: Boolean) = Unit
+  }
+
+  private companion object {
+    const val TAG = "NetworkRepository"
   }
 }

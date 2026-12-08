@@ -152,6 +152,16 @@ android {
   tasks.matching { it.name.startsWith("merge") && it.name.endsWith("AndroidTestAssets") }
     .configureEach { dependsOn(stageRoomSchemasForAndroidTest) }
 
+  // Gradle 9 隐式依赖校验：lint 的 androidTest 模型/分析任务也会读取
+  // androidTest sourceSet 的 assets 目录（其中包含上面暂存的 Room schema）。
+  // 若不显式声明依赖，同一次构建里同时跑 lint 与 androidTest 时，
+  // stageRoomSchemasForAndroidTest 会因"输出被无依赖任务使用"校验失败。
+  // （该问题在迭代 2 引入时未暴露：当时 lint 与 androidTest 总是分开执行。）
+  tasks.matching {
+    (it.name.startsWith("generate") && it.name.endsWith("AndroidTestLintModel")) ||
+      (it.name.startsWith("lintAnalyze") && it.name.endsWith("AndroidTest"))
+  }.configureEach { dependsOn(stageRoomSchemasForAndroidTest) }
+
   // #12：分离自研 JNI 的完整调试符号（.so.dbg）供崩溃平台上传。
   // 线上 release 只带 .symtab（见 ndk.debugSymbolLevel），llama.cpp /
   // sherpa-onnx / libtplayer_llm 的原生崩溃栈需要 .so.dbg 才能还原符号。
@@ -318,9 +328,9 @@ dependencies {
   testImplementation(libs.mockito.kotlin)
 
   // Room 迁移测试（#32）：MigrationTestHelper + AndroidJUnit4
-  androidTestImplementation("androidx.room:room-testing:2.8.4")
-  androidTestImplementation("androidx.test.ext:junit:1.2.1")
-  androidTestImplementation("androidx.test:runner:1.6.2")
+  androidTestImplementation(libs.room.testing)
+  androidTestImplementation(libs.androidx.test.ext.junit)
+  androidTestImplementation(libs.androidx.test.runner)
 }
 
 /* ---------------- Git helpers ---------------- */

@@ -38,6 +38,18 @@ interface NetworkConnectionDao {
     timestamp: Long,
   )
 
+  /**
+   * 单列更新口令（#2 完整一次性迁移专用）。
+   *
+   * 只改 password 列而不触碰其他字段，避免整行 UPDATE 在并发编辑连接时
+   * 覆盖用户刚改好的主机名/端口。
+   */
+  @Query("UPDATE network_connections SET password = :password WHERE id = :id")
+  suspend fun updatePassword(
+    id: Long,
+    password: String,
+  )
+
   @Query("DELETE FROM network_connections WHERE id = :id")
   suspend fun deleteById(id: Long)
 

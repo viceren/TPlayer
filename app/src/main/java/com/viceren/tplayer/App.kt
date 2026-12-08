@@ -1,6 +1,7 @@
 package com.viceren.tplayer
 
 import android.app.Application
+import androidx.core.content.edit
 import com.viceren.tplayer.database.repository.VideoMetadataCacheRepository
 import com.viceren.tplayer.di.DatabaseModule
 import com.viceren.tplayer.di.FileManagerModule
@@ -8,6 +9,8 @@ import com.viceren.tplayer.di.PreferencesModule
 import com.viceren.tplayer.di.PlayerModule
 import com.viceren.tplayer.presentation.crash.CrashActivity
 import com.viceren.tplayer.presentation.crash.GlobalExceptionHandler
+import com.viceren.tplayer.repository.NetworkRepository
+import com.viceren.tplayer.security.CredentialCrypto
 import com.viceren.tplayer.utils.media.MediaLibraryEvents
 import `is`.xyz.mpv.FastThumbnails
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +26,7 @@ import org.koin.core.annotation.KoinExperimentalAPI
 class App : Application() {
   private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   private val metadataCache: VideoMetadataCacheRepository by inject()
+  private val networkRepository: NetworkRepository by inject()
 
   override fun onCreate() {
     super.onCreate()
@@ -42,6 +46,30 @@ class App : Application() {
     Thread.setDefaultUncaughtExceptionHandler(GlobalExceptionHandler(applicationContext, CrashActivity::class.java))
 
     FastThumbnails.initialize(this)
+
+    // 凭据加密一次性迁移（#2 完整）：把升级前遗留的明文口令批量加密。
+    // Keystore 就绪由 CredentialCrypto 惰性保证；单条失败会重试而不掩盖明文。
+    networkRepository.setMigrationFlag(
+      object : NetworkRepository.MigrationFlag {
+        private val prefs = getSharedPreferences("credential_migration", MODE_PRIVATE)
+
+        override fun get(): Boolean = prefs.getBoolean("plaintext_migrated", false)
+
+        override fun set(value: Boolean) {
+          prefs.edit(commit = true) { putBoolean("plaintext_migrated", value) }
+        }
+      },
+    )
+    applicationScope.launch {
+      runCatching {
+        networkRepository.migratePlaintextCredentialsOnce { encrypted, total ->
+          if (encrypted > 0) {
+            android.util.Log.i("App", "Credential migration: $encrypted/$total encrypted")
+          }
+        }
+        android.util.Log.d("App", "Credential key available: ${CredentialCrypto.isKeyAvailable()}")
+      }
+    }
 
     // Perform cache maintenance on app startup (non-blocking)
     applicationScope.launch {

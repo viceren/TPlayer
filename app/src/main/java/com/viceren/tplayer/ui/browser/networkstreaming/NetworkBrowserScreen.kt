@@ -160,11 +160,14 @@ private fun NetworkBrowserContent(
   modifier: Modifier = Modifier,
 ) {
   // Load connection details
-  val dao = org.koin.compose.koinInject<NetworkConnectionDao>()
+  // #2 完整：必须经由 NetworkRepository 读取——它会解密口令（DB 内存的是
+  // 密文）。原先这里直接注入 NetworkConnectionDao，拿到的是未解密的密文，
+  // 会让连接 silently 失败。
+  val repository: com.viceren.tplayer.repository.NetworkRepository = org.koin.compose.koinInject()
   var connection by remember { mutableStateOf<NetworkConnection?>(null) }
 
   LaunchedEffect(connectionId) {
-    connection = dao.getConnectionById(connectionId)
+    connection = repository.getConnectionById(connectionId)
   }
 
   // 列表状态提到分支外：原实现在 else 分支内 new LazyListState()，
