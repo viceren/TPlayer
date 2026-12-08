@@ -1248,46 +1248,17 @@ class PlayerActivity :
    * @param extras Bundle containing HTTP headers
    */
   private fun setHttpHeadersFromExtras(extras: Bundle?) {
-    // Build header map starting with auto-detected referer
-    val headerMap = mutableMapOf<String, String>()
+    // #38a：构造逻辑已迁至 HttpHeaderBuilder（纯函数、可单测）
+    val uri = com.viceren.tplayer.ui.player.extractUriFromIntent(intent)
+    val (userAgent, headerFields) = HttpHeaderBuilder.buildForIntent(uri, extras?.getStringArray("headers"))
 
-    // Automatically extract and set referer domain from the URL
-    val uri = extractUriFromIntent(intent)
-    if (uri != null && HttpUtils.isNetworkStream(uri)) {
-      HttpUtils.extractRefererDomain(uri)?.let { referer ->
-        headerMap["Referer"] = referer
-        Log.d(TAG, "Auto-detected Referer: $referer")
-      }
+    userAgent?.let {
+      mpv.setPropertyString("user-agent", it)
+      Log.d(TAG, "Set User-Agent from intent")
     }
-
-    // Process headers from extras (these can override the auto-detected referer)
-    extras?.getStringArray("headers")?.let { headers ->
-      if (headers.isEmpty()) return@let
-
-      if (headers[0].startsWith("User-Agent", ignoreCase = true)) {
-        mpv.setPropertyString("user-agent", headers[1])
-      }
-
-      if (headers.size > 2) {
-        headers
-          .asSequence()
-          .drop(2)
-          .chunked(2)
-          .filter { it.size == 2 }
-          .forEach { (key, value) ->
-            headerMap[key] = value
-          }
-      }
-    }
-
-    // Set all headers in MPV
-    if (headerMap.isNotEmpty()) {
-      val headersString = headerMap
-        .map { "${it.key}: ${it.value.replace(",", "\\,")}" }
-        .joinToString(",")
-
-      mpv.setPropertyString("http-header-fields", headersString)
-      Log.d(TAG, "Set HTTP headers: $headersString")
+    headerFields?.let {
+      mpv.setPropertyString("http-header-fields", it)
+      Log.d(TAG, "Set HTTP headers: $it")
     }
   }
 
@@ -1299,23 +1270,11 @@ class PlayerActivity :
    */
   private fun setHttpHeadersForUri(uri: Uri) {
     if (!HttpUtils.isNetworkStream(uri)) return
-
-    val headerMap = mutableMapOf<String, String>()
-
-    // Automatically extract and set referer domain from the URI
-    HttpUtils.extractRefererDomain(uri)?.let { referer ->
-      headerMap["Referer"] = referer
-      Log.d(TAG, "Auto-detected Referer for playlist item: $referer")
-    }
-
-    // Set all headers in MPV
-    if (headerMap.isNotEmpty()) {
-      val headersString = headerMap
-        .map { "${it.key}: ${it.value.replace(",", "\\,")}" }
-        .joinToString(",")
-
-      mpv.setPropertyString("http-header-fields", headersString)
-      Log.d(TAG, "Set HTTP headers for playlist item: $headersString")
+    // #38a：构造逻辑已迁至 HttpHeaderBuilder
+    val headerFields = HttpHeaderBuilder.buildForIntent(uri, null).second
+    headerFields?.let {
+      mpv.setPropertyString("http-header-fields", it)
+      Log.d(TAG, "Set HTTP headers for playlist item: $it")
     }
   }
 
