@@ -115,6 +115,16 @@
 
 ---
 
+## 迭代 7 —— 已实施（2026-12-08）
+
+| # | 项目 | 落地 | 状态 |
+|---|---|---|---|
+| #34（SMB 部分） | SMB 会话池 | 新建 [`NetworkSessionPool.kt`](app/src/main/java/com/viceren/tplayer/ui/browser/networkstreaming/proxy/NetworkSessionPool.kt)：按 connectionId 缓存已认证 SMB 会话（client/connection/session/share），`MAX_ENTRIES=4` + LFU 淘汰 + 10min 空闲 TTL + `sweepIdle()`；`NetworkStreamingProxy.getStreamWithOffsetSMB` 从池取会话（seek 不再重建 TCP+NTLM协商+session setup+connectShare）；读失败 `invalidateShare()` 触发下次重连；代理关闭/播放结束时 `clearAll()` | ✅ 构建验证（FTP 池化暂缓，见下） |
+| #34（FTP 部分） | FTP 会话池 | `NetworkSessionPool` 已内置 FTP 长连接 + `setRestartOffset` 复用能力，但代理侧接线涉及多路径尝试/CWD/编码协商，本轮未接；`getStreamWithOffsetFTP` 保持原“每次新建” | ⏸ 待接（需真机验证 REST 复用正确性） |
+| #13-A | 双 MediaSession 统一 | Activity 用 framework `MediaSession`、Service 用 `MediaSessionCompat`，两个独立会话 → 锁屏状态与播放器不同源。合并需重安排播放控制回调归属与后台生命周期，属高回归风险项 | ⏸ 待真机回归 |
+
+---
+
 ## 迭代 6 —— 已实施（2026-12-08）
 
 | # | 项目 | 落地 | 状态 |

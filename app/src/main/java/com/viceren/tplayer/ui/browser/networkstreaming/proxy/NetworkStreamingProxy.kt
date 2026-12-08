@@ -125,6 +125,8 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
    */
   fun unregisterAllStreams() {
     activeStreams.keys.toList().forEach { removeAndDisconnect(it) }
+    // 播放结束：会话也不再有消费方（#34）。手动后台播放/系统回收不会走到这里。
+    NetworkSessionPool.clearAll()
   }
 
   private fun removeAndDisconnect(streamId: String) {
@@ -151,6 +153,8 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
               .filter { now - it.value.lastAccessTime > STREAM_IDLE_TTL_MS }
               .map { it.key }
               .forEach { removeAndDisconnect(it) }
+            // SMB/FTP 会话池按自身 TTL 回收空闲会话（#34）
+            NetworkSessionPool.sweepIdle(now)
           } catch (e: InterruptedException) {
             return@Thread
           } catch (e: Exception) {
@@ -169,6 +173,8 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
   private fun cleanup() {
     val streamIds = activeStreams.keys.toList()
     streamIds.forEach { unregisterStream(it) }
+    // 代理关闭时一并释放全部 SMB/FTP 会话（#34）
+    NetworkSessionPool.clearAll()
   }
 
   override fun serve(session: IHTTPSession): Response {
@@ -814,26 +820,11 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
 
       Log.d(TAG, "  Final: share=$shareName, relativePath=$relativePath")
 
-      val smbConfig = SmbConfig.builder()
-        .withTimeout(120000, TimeUnit.MILLISECONDS) // Increase timeout for large seeks
-        .withSoTimeout(120000, TimeUnit.MILLISECONDS)
-        .withReadTimeout(120000, TimeUnit.MILLISECONDS)
-        .build()
-      val smbClient = SMBClient(smbConfig)
-      val connection = smbClient.connect(streamInfo.connection.host, streamInfo.connection.port)
-
-      val authContext = if (streamInfo.connection.isAnonymous) {
-        AuthenticationContext.anonymous()
-      } else {
-        AuthenticationContext(
-          streamInfo.connection.username,
-          streamInfo.connection.password.toCharArray(),
-          null,
-        )
-      }
-
-      val session = connection.authenticate(authContext)
-      val diskShare = session.connectShare(shareName) as DiskShare
+      // 从会话池取已认证会话（#34）：seek 不再重建 TCP + 协商 + 认证。
+      // 池未命中时内部会现建一次；建失败抛错由外层 catch 兜底为 null。
+      val holder = NetworkSessionPool.smbSession(streamInfo.connection, shareName)
+      val session = holder.session
+      val diskShare = holder.diskShare(shareName)
 
       // Open file with read access
       val file = diskShare.openFile(
@@ -880,6 +871,9 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
             return bytesRead
           } catch (e: Exception) {
             Log.e(TAG, "Error reading from SMB file: ${e.message}")
+            // 会话/连接可能已被服务端回收：标记 share 待重连，MPV 的下一轮
+            // Range 请求会触发重新 connectShare（#34）
+            runCatching { holder.invalidateShare() }
             return -1
           }
         }
@@ -901,22 +895,9 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
               fileHandle.close()
             } catch (_: Exception) {
             }
-            try {
-              diskShare.close()
-            } catch (_: Exception) {
-            }
-            try {
-              session.close()
-            } catch (_: Exception) {
-            }
-            try {
-              connection.close()
-            } catch (_: Exception) {
-            }
-            try {
-              smbClient.close()
-            } catch (_: Exception) {
-            }
+            // 会话（session/share/client）属于池，不在此销毁——seek 之后
+            // 同一连接的后续请求直接复用（#34）。只有流本身的文件句柄关闭。
+            // 读失败时调用方已通过 invalidateShare 标记 share 待重连。
           }
         }
       }
