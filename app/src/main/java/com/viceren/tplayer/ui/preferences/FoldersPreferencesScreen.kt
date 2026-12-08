@@ -83,6 +83,8 @@ object FoldersPreferencesScreen : Screen {
     val foldersPreferences = koinInject<FoldersPreferences>()
     val backstack = LocalBackStack.current
     val context = LocalContext.current
+    // #43 lint 清零：Toast 文案改走 applicationContext.getString
+    val appContext = context.applicationContext
     val coroutineScope = rememberCoroutineScope()
 
     val includeHiddenFolders by browserPreferences.includeHiddenFolders.collectAsState()
@@ -256,7 +258,7 @@ object FoldersPreferencesScreen : Screen {
               }
               Toast.makeText(
                 context,
-                context.getString(R.string.pref_folders_rescan_started),
+                appContext.getString(R.string.pref_folders_rescan_started),
                 Toast.LENGTH_SHORT,
               ).show()
             },

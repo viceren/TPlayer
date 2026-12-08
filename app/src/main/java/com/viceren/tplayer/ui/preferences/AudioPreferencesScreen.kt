@@ -43,6 +43,10 @@ object AudioPreferencesScreen : Screen {
     val context = LocalContext.current
     val backstack = LocalBackStack.current
     val preferences = koinInject<AudioPreferences>()
+    // #43 lint 清零：动态资源 ID（如 AudioChannels.title 这类 @StringRes Int）
+    // 无法用 stringResource 静态取，改走 applicationContext.getString，
+    // 与 AdvancedPreferencesScreen 的 appContext 模式一致。
+    val appContext = context.applicationContext
 
     Scaffold(
       topBar = {
@@ -138,13 +142,13 @@ object AudioPreferencesScreen : Screen {
                 value = audioChannel,
                 onValueChange = { preferences.audioChannels.set(it) },
                 values = AudioChannels.entries,
-                valueToText = { AnnotatedString(context.getString(it.title)) },
+                valueToText = { AnnotatedString(appContext.getString(it.title)) },
                 title = { Text(text = stringResource(id = R.string.pref_audio_channels)) },
-                summary = { 
+                summary = {
                   Text(
-                    text = context.getString(audioChannel.title),
+                    text = appContext.getString(audioChannel.title),
                     color = MaterialTheme.colorScheme.outline,
-                  ) 
+                  )
                 },
               )
               

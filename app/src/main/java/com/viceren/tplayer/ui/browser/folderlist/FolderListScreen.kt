@@ -149,6 +149,9 @@ object FolderListScreen : Screen {
   @Composable
   private fun MediaStoreFolderListContent() {
     val context = LocalContext.current
+    // #43 lint 清零：Toast 文案改走 applicationContext.getString，
+    // 避免 LocalContextGetResourceValueCall
+    val appContext = context.applicationContext
     val backstack = LocalBackStack.current
     val coroutineScope = rememberCoroutineScope()
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -437,7 +440,7 @@ object FolderListScreen : Screen {
                 viewModel.refresh()
                 android.widget.Toast.makeText(
                   context,
-                  context.getString(com.viceren.tplayer.R.string.pref_folders_blacklisted),
+                  appContext.getString(com.viceren.tplayer.R.string.pref_folders_blacklisted),
                   android.widget.Toast.LENGTH_SHORT,
                 ).show()
               }

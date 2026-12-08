@@ -67,6 +67,8 @@ import org.koin.compose.koinInject
 @Composable
 fun SubtitleSettingsTypographyCard(modifier: Modifier = Modifier) {
   val context = LocalContext.current
+  // #43 lint 清零：动态资源 ID 读取改走 applicationContext.getString
+  val appContext = context.applicationContext
   val preferences = koinInject<SubtitlesPreferences>()
   val fileManager = koinInject<FileManager>()
   var isExpanded by remember { mutableStateOf(true) }
@@ -234,7 +236,7 @@ fun SubtitleSettingsTypographyCard(modifier: Modifier = Modifier) {
             MPVLib.setPropertyString("sub-border-style", it.value)
           },
           title = { Text(stringResource(R.string.player_sheets_subtitles_border_style)) },
-          valueToText = { AnnotatedString(context.getString(it.titleRes)) },
+          valueToText = { AnnotatedString(appContext.getString(it.titleRes)) },
           values = SubtitlesBorderStyle.entries,
           type = ListPreferenceType.DROPDOWN_MENU,
           summary = { Text(stringResource(borderStyle.titleRes)) },

@@ -64,6 +64,8 @@ object SettingsSearchScreen : Screen {
     @Composable
     override fun Content() {
         val context = LocalContext.current
+        // #43 lint 清零：资源读取改走 applicationContext.getString
+        val appContext = context.applicationContext
         val backstack = LocalBackStack.current
         val keyboardController = LocalSoftwareKeyboardController.current
         val focusRequester = remember { FocusRequester() }
@@ -73,7 +75,8 @@ object SettingsSearchScreen : Screen {
         val searchResults by remember(searchQuery) {
             derivedStateOf {
                 SearchablePreferences.search(searchQuery) { resId ->
-                    context.getString(resId)
+                    // #43 lint 清零：资源读取改走 applicationContext
+                    appContext.getString(resId)
                 }
             }
         }

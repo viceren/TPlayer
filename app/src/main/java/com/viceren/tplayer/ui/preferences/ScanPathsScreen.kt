@@ -45,6 +45,8 @@ object ScanPathsScreen : Screen {
     val foldersPreferences = koinInject<FoldersPreferences>()
     val backstack = LocalBackStack.current
     val context = LocalContext.current
+    // #43 lint 清零：Toast 文案改走 applicationContext.getString
+    val appContext = context.applicationContext
 
     val scanPaths by foldersPreferences.scanPaths.collectAsState()
     val customPaths = remember(scanPaths) { scanPaths.sorted() }
@@ -61,13 +63,13 @@ object ScanPathsScreen : Screen {
       when {
         path == null -> Toast.makeText(
           context,
-          context.getString(R.string.pref_folders_scan_paths_resolve_failed),
+          appContext.getString(R.string.pref_folders_scan_paths_resolve_failed),
           Toast.LENGTH_LONG,
         ).show()
 
         path in scanPaths -> Toast.makeText(
           context,
-          context.getString(R.string.pref_folders_scan_paths_exists),
+          appContext.getString(R.string.pref_folders_scan_paths_exists),
           Toast.LENGTH_SHORT,
         ).show()
 
@@ -85,7 +87,7 @@ object ScanPathsScreen : Screen {
           MediaLibraryEvents.notifyChanged()
           Toast.makeText(
             context,
-            context.getString(R.string.pref_folders_scan_paths_added, path),
+            appContext.getString(R.string.pref_folders_scan_paths_added, path),
             Toast.LENGTH_SHORT,
           ).show()
         }

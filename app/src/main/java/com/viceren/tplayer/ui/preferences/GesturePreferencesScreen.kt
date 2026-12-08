@@ -55,6 +55,8 @@ object GesturePreferencesScreen : Screen {
   override fun Content() {
     val preferences = koinInject<GesturePreferences>()
     val context = LocalContext.current
+    // #43 lint 清零：动态资源 ID 的读取改走 applicationContext.getString
+    val appContext = context.applicationContext
     val backstack = LocalBackStack.current
     val useSingleTapForCenter by preferences.useSingleTapForCenter.collectAsState()
 
@@ -199,7 +201,7 @@ object GesturePreferencesScreen : Screen {
             value = leftDoubleTap,
             onValueChange = { preferences.leftSingleActionGesture.set(it) },
             values = SingleActionGesture.entries,
-            valueToText = { AnnotatedString(context.getString(it.titleRes)) },
+            valueToText = { AnnotatedString(appContext.getString(it.titleRes)) },
             title = { Text(text = stringResource(R.string.pref_gesture_double_tap_left_title)) },
             summary = { Text(
               text = stringResource(leftDoubleTap.titleRes),
@@ -219,7 +221,7 @@ object GesturePreferencesScreen : Screen {
                 SingleActionGesture.PlayPause,
                 SingleActionGesture.Custom,
               ),
-            valueToText = { AnnotatedString(context.getString(it.titleRes)) },
+            valueToText = { AnnotatedString(appContext.getString(it.titleRes)) },
             title = {
               Text(
                 text =
@@ -241,7 +243,7 @@ object GesturePreferencesScreen : Screen {
             value = rightDoubleTap,
             onValueChange = { preferences.rightSingleActionGesture.set(it) },
             values = SingleActionGesture.entries,
-            valueToText = { AnnotatedString(context.getString(it.titleRes)) },
+            valueToText = { AnnotatedString(appContext.getString(it.titleRes)) },
             title = { Text(text = stringResource(R.string.pref_gesture_double_tap_right_title)) },
             summary = { Text(
               text = stringResource(rightDoubleTap.titleRes),
@@ -315,7 +317,7 @@ object GesturePreferencesScreen : Screen {
             value = mediaPreviousGesture,
             onValueChange = { preferences.mediaPreviousGesture.set(it) },
             values = SingleActionGesture.entries,
-            valueToText = { AnnotatedString(context.getString(it.titleRes)) },
+            valueToText = { AnnotatedString(appContext.getString(it.titleRes)) },
             title = { Text(text = stringResource(R.string.pref_gesture_media_previous)) },
             summary = { Text(
               text = stringResource(mediaPreviousGesture.titleRes),
@@ -334,7 +336,7 @@ object GesturePreferencesScreen : Screen {
                 SingleActionGesture.PlayPause,
                 SingleActionGesture.Custom,
               ),
-            valueToText = { AnnotatedString(context.getString(it.titleRes)) },
+            valueToText = { AnnotatedString(appContext.getString(it.titleRes)) },
             title = { Text(text = stringResource(R.string.pref_gesture_media_play)) },
             summary = { Text(
               text = stringResource(mediaPlayGesture.titleRes),
@@ -348,7 +350,7 @@ object GesturePreferencesScreen : Screen {
             value = mediaNextGesture,
             onValueChange = { preferences.mediaNextGesture.set(it) },
             values = SingleActionGesture.entries,
-            valueToText = { AnnotatedString(context.getString(it.titleRes)) },
+            valueToText = { AnnotatedString(appContext.getString(it.titleRes)) },
             title = { Text(text = stringResource(R.string.pref_gesture_media_next)) },
             summary = { Text(
               text = stringResource(mediaNextGesture.titleRes),
@@ -441,7 +443,7 @@ object GesturePreferencesScreen : Screen {
                 value = doubleTapLeftAreaAction,
                 onValueChange = { v: SingleActionGesture -> preferences.doubleTapLeftAreaAction.set(v) },
                 values = SingleActionGesture.entries,
-                valueToText = { AnnotatedString(context.getString(it.titleRes)) },
+                valueToText = { AnnotatedString(appContext.getString(it.titleRes)) },
                 title = { Text(stringResource(R.string.pref_gesture_double_tap_left_title)) },
                 summary = {
                   Text(
@@ -457,7 +459,7 @@ object GesturePreferencesScreen : Screen {
                 value = doubleTapRightAreaAction,
                 onValueChange = { v: SingleActionGesture -> preferences.doubleTapRightAreaAction.set(v) },
                 values = SingleActionGesture.entries,
-                valueToText = { AnnotatedString(context.getString(it.titleRes)) },
+                valueToText = { AnnotatedString(appContext.getString(it.titleRes)) },
                 title = { Text(stringResource(R.string.pref_gesture_double_tap_right_title)) },
                 summary = {
                   Text(

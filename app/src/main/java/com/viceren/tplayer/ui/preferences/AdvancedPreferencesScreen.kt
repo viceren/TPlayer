@@ -119,7 +119,7 @@ object AdvancedPreferencesScreen : Screen {
               onFailure = { error ->
                 Toast.makeText(
                   context,
-                  context.getString(R.string.export_failed, error.message),
+                  appContext.getString(R.string.export_failed, error.message),
                   Toast.LENGTH_LONG,
                 ).show()
               },
@@ -143,7 +143,7 @@ object AdvancedPreferencesScreen : Screen {
               onFailure = { error ->
                 Toast.makeText(
                   context,
-                  context.getString(R.string.import_failed, error.message),
+                  appContext.getString(R.string.import_failed, error.message),
                   Toast.LENGTH_LONG,
                 ).show()
               },

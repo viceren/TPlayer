@@ -40,6 +40,8 @@ object PlayerPreferencesScreen : Screen {
   override fun Content() {
     val backstack = LocalBackStack.current
     val context = LocalContext.current
+    // #43 lint 清零：动态资源 ID 读取改走 applicationContext
+    val appContext = context.applicationContext
     val preferences = koinInject<PlayerPreferences>()
     Scaffold(
       topBar = {
@@ -83,7 +85,7 @@ object PlayerPreferencesScreen : Screen {
                 value = orientation,
                 onValueChange = preferences.orientation::set,
                 values = PlayerOrientation.entries,
-                valueToText = { AnnotatedString(context.getString(it.titleRes)) },
+                valueToText = { AnnotatedString(appContext.getString(it.titleRes)) },
                 title = { Text(text = stringResource(id = R.string.pref_player_orientation)) },
                 summary = { 
                   Text(

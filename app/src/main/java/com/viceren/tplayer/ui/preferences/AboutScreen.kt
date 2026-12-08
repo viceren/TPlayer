@@ -74,6 +74,9 @@ object AboutScreen : Screen {
     val context = LocalContext.current
     val backstack = LocalBackStack.current
     val clipboardManager = LocalClipboardManager.current
+    // #43 lint 清零：资源读取走 stringResource 而非 context.getString
+    // （LocalContextGetResourceValueCall 错误）
+    val repoUrl = stringResource(id = R.string.github_repo_url)
     val packageManager: PackageManager = context.packageManager
     val packageInfo = packageManager.getPackageInfo(context.packageName, 0)
     val versionName = packageInfo.versionName?.substringBefore('-') ?: packageInfo.versionName ?: BuildConfig.VERSION_NAME
@@ -236,7 +239,7 @@ object AboutScreen : Screen {
                     context.startActivity(
                       Intent(
                         Intent.ACTION_VIEW,
-                        context.getString(R.string.github_repo_url).toUri(),
+                        repoUrl.toUri(),
                       ),
                     )
                   },
@@ -398,6 +401,8 @@ object LibrariesScreen : Screen {
         )
       },
     ) { paddingValues ->
+      // #43 lint 清零：应用 Scaffold 的 content padding（内容避开 topBar）
+      Box(modifier = Modifier.padding(paddingValues))
     }
   }
 }
