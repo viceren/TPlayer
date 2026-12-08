@@ -199,7 +199,12 @@ object NetworkSessionPool {
     val cached = lock.withLock {
       entries[connection.id]?.ftp?.also { touch(connection.id) }
     }
-    if (cached != null) return cached
+    // 池里的会话可能已被对端关闭（超时/服务端回收）：失效则剔除并重建，
+    // 否则调用方拿到死连接会在第一次 read 时才失败。
+    if (cached != null) {
+      if (cached.client.isConnected) return cached
+      lock.withLock { evictLocked(connection.id) }
+    }
 
     return lock.withLock {
       entries[connection.id]?.ftp?.also { touch(connection.id) }?.let { return@withLock it }

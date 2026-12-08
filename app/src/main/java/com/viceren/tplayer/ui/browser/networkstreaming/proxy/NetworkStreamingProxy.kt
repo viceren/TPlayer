@@ -572,37 +572,15 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
    * Get FTP stream with offset using REST command (efficient seeking)
    */
   private suspend fun getStreamWithOffsetFTP(streamInfo: StreamInfo, offset: Long): InputStream? {
-    // Create a new FTP client for this specific range request
-    val ftpClient = org.apache.commons.net.ftp.FTPClient()
-
-    // Set UTF-8 encoding for proper handling of non-English characters
-    ftpClient.controlEncoding = "UTF-8"
-    ftpClient.setConnectTimeout(10000)
-    ftpClient.setDataTimeout(30000)
-    ftpClient.controlKeepAliveTimeout = 300
+    // #34：复用池中的 FTP 长连接。原先每个 Range 请求都新建连接 + 完整
+    // 控制连接握手，拖动进度条时每秒数次登录，是 seek 卡顿的主因之一。
+    // 池未命中时内部会现建一次（含 connect + login + binary/passive 模式）。
+    val holder = NetworkSessionPool.ftpSession(streamInfo.connection)
+    val ftpClient = holder.client
+    if (ftpClient.isConnected.not()) return null
 
     try {
-      // Connect
-      ftpClient.connect(streamInfo.connection.host, streamInfo.connection.port)
-
-      if (!org.apache.commons.net.ftp.FTPReply.isPositiveCompletion(ftpClient.replyCode)) {
-        ftpClient.disconnect()
-        return null
-      }
-
-      // Login
-      val loginSuccess = if (streamInfo.connection.isAnonymous) {
-        ftpClient.login("anonymous", "")
-      } else {
-        ftpClient.login(streamInfo.connection.username, streamInfo.connection.password)
-      }
-
-      if (!loginSuccess) {
-        ftpClient.disconnect()
-        return null
-      }
-
-      // Set binary mode and passive mode
+      // Set binary mode and passive mode（幂等，池化后每次请求都确认一次）
       ftpClient.setFileType(org.apache.commons.net.ftp.FTP.BINARY_FILE_TYPE)
       ftpClient.enterLocalPassiveMode()
 
@@ -617,7 +595,7 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
 
       // Change to base directory if needed
       if (streamInfo.connection.path != "/" && streamInfo.connection.path.isNotEmpty()) {
-        ftpClient.changeWorkingDirectory(streamInfo.connection.path)
+        runCatching { ftpClient.changeWorkingDirectory(streamInfo.connection.path) }
       }
 
       // Set restart position (offset) - this is the key for efficient seeking!
@@ -650,7 +628,9 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
       }
 
       if (rawStream == null) {
-        ftpClient.disconnect()
+        // 取流失败：不能直接 disconnect（连接归池所有），由池的 TTL/淘汰统一回收。
+        // 但要把 restart offset 清掉，避免污染同一会话上的下一次请求。
+        runCatching { ftpClient.setRestartOffset(0) }
         return null
       }
 
@@ -667,11 +647,12 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
           } catch (e: Exception) {
             // Ignore
           }
+          // #34：池化后控制连接必须保持打开（归池所有，seek 要复用）。
+          // 只需完成当前数据连接、清掉 restart offset，防止污染下一次请求。
           try {
             if (ftpClient.isConnected) {
-              ftpClient.completePendingCommand()
-              ftpClient.logout()
-              ftpClient.disconnect()
+              runCatching { ftpClient.completePendingCommand() }
+              runCatching { ftpClient.setRestartOffset(0) }
             }
           } catch (e: Exception) {
             // Ignore
@@ -682,9 +663,11 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
       return wrappedStream
 
     } catch (e: Exception) {
-      try {
-        ftpClient.disconnect()
-      } catch (_: Exception) {
+      // 异常路径同样不能 disconnect（连接归池所有）；清 offset 后交由池回收。
+      // 若控制连接已失效则从池中剔除，下次请求触发重建。
+      runCatching { ftpClient.setRestartOffset(0) }
+      if (ftpClient.isConnected.not()) {
+        NetworkSessionPool.evict(streamInfo.connection.id)
       }
       return null
     }
