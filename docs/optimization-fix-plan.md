@@ -98,7 +98,24 @@
 | #33 | SelectionManager 静态字段 | 最小安全化：`FileSystemBrowserScreen` 的 `DisposableEffect.onDispose` 里 `updateSelectionState(false, false, null)`，离开浏览器即释放持有 Activity Context 的引用 | ◐ 部分（完整改造待下轮） |
 | 备注 | release 单测 | 本项目 AGP 9 **不生成** `testStandardReleaseUnitTest` 任务（实测任务列表确认），CI 以 `lintVitalStandardRelease` 覆盖 R8/资源裁剪路径 + debug 单测全量，workflow 注释已说明 | 结论记录 |
 
-### 迭代 6 —— 已实施（2026-12-08）
+### 迭代 6b —— 真机回归发现的关键修复（2026-12-08）
+
+**背景**：迭代 5 的 #27（setupMPV IO 化）在真机上暴露了两个此前被掩盖的缺陷，本轮修复并用真机验证。
+
+| # | 问题 | 根因 | 修复 | 验证 |
+|---|---|---|---|---|
+| A | **原生 abort 崩溃**：`FORTIFY: pthread_mutex_lock called on a destroyed mutex`（SIGABRT in DefaultDispatch） | `MPVLib` 是进程级单例，`create/init/destroy` 不可重复执行：① setupMPV 移到 IO 线程后与 `FastThumbnails.initialize`（App.onCreate 主线程）及 MPVView surface 回调的初始化窗口竞争；② singleTask Activity 重建时旧实例清理与新实例初始化重叠 | ① setupMPV 回退为**主线程同步**执行（#27 的收益让位于正确性，过程记录在案）；② 新增 `mpvCoreRefCount` 进程级引用计数——仅首个实例 `create`/`destroy` 核心，非 owner 实例只增减计数 | ✅ 真机 `fatal_count: 0`，播放链路完整 |
+| B | setContentView 时序 | binding.root inflate 出 MPVView 即 attach window 初始化 VO，核心未就绪时 JNI 属未定义行为 | 保持 setContentView 在 setupMPV 之前 + 引用计数保证核心先就绪 | ✅ 同上 |
+
+**真机回归通过项**（HONOR PNM-AN20 / Android 17）：
+- Room 迁移测试 3/3（v5→v9、**v9→v10 新索引**、DAO 读写）
+- 播放全链路：URI 解析 → 自动播放列表 → **#44 兜底触发** → 后台服务启动 → 字幕偏好/音轨恢复 → 最近播放保存（元数据完整）
+- B5/B6 的 1Hz 循环：通知每秒更新、播放状态每秒轻量更新
+- 退出清理：服务随进程退出、无残留、无崩溃
+
+---
+
+## 迭代 6 —— 已实施（2026-12-08）
 
 | # | 项目 | 落地 | 状态 |
 |---|---|---|---|

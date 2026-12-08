@@ -256,7 +256,8 @@ class PlayerActivity :
 
   // #27：MPV 初始化异步化期间缓存的待播放 URI（initialize 完成后由
   // onMpvReady 消费），避免 setupMPV 还在 IO 准备资源时 playFile 打空。
-  private var pendingPlayFileUri: String? = null
+  // 本实例是否为 MPV 核心的 owner（决定销毁责任）；引用计数在 companion 中
+  private var ownsMpvCore = false
 
   // FILE_LOADED 兜底（#44）：每次请求加载文件 loadEpoch+1；事件或兜底命中后
   // 记录 handledLoadEpoch。某些时序下事件可能丢失（observer 注册/初始化竞态），
@@ -382,6 +383,9 @@ class PlayerActivity :
     // OPTIMIZATION: Set volume control stream so hardware buttons control media volume
     volumeControlStream = AudioManager.STREAM_MUSIC
 
+    // MPV 核心必须在 setContentView 之前就绪：binding.root inflate 出 MPVView
+    // 并 attach window 时 BaseMPVView 会初始化 VO；未就绪的核心 + 后续 JNI 会
+    // 触发原生 abort（详见 setupMPV 注释）。setupMPV 是同步的、在主线程执行。
     setupMPV()
     MediaPlaybackService.createNotificationChannel(this)
     castManager.attach(this)
@@ -451,9 +455,11 @@ class PlayerActivity :
     // Set HTTP headers (including referer) BEFORE playing the file
     setHttpHeadersFromExtras(intent.extras)
 
-    // #27：setupMPV 现在是异步的（资源准备在 IO），playFile 必须等 initialize
-    // 完成后再调用，否则 MPV 核心还没就绪。onMpvReady 触发时再播放。
-    pendingPlayFileUri = getPlayableUri(intent)
+    // setupMPV 是同步主线程执行，MPV 核心已就绪，可直接播放
+    getPlayableUri(intent)?.let {
+      player.playFile(it)
+      onFileLoadRequested()
+    }
 
     // Only set orientation immediately if NOT in Video mode
     // For Video mode, wait for video-params/aspect to become available
@@ -693,6 +699,14 @@ class PlayerActivity :
     runCatching { mpv.removeObserver(playerObserver) }
     thumbnailJob?.cancel()
 
+    // 非 owner 实例退出：只递减引用计数（核心由 owner 负责销毁）
+    if (!ownsMpvCore && mpvInitialized) {
+      if (mpvCoreRefCount > 0) mpvCoreRefCount--
+      Log.d(TAG, "MPV core released (non-owner, refCount=$mpvCoreRefCount)")
+      mpvInitialized = false
+      return
+    }
+
     // Don't cleanup MPV if we're doing manual background playback
     if (!isFinishing || isManualBackgroundPlayback) return
 
@@ -722,6 +736,12 @@ class PlayerActivity :
 
       mpv.destroy()
       mpvInitialized = false
+      // 仅核心 owner 负责销毁；销毁后引用计数归零
+      if (ownsMpvCore) {
+        ownsMpvCore = false
+        if (mpvCoreRefCount > 0) mpvCoreRefCount--
+        Log.d(TAG, "MPV core destroyed (refCount=$mpvCoreRefCount)")
+      }
     }.onFailure { e ->
       Log.e(TAG, "Error cleaning up MPV", e)
     }
@@ -950,39 +970,43 @@ class PlayerActivity :
    * MPV 初始化与首帧播放依赖这些文件，因此同步完成后才 initialize。
    */
   private fun setupMPV() {
-    lifecycleScope.launch(Dispatchers.IO) {
-      // Copy essential files FIRST, before MPV initialization
-      runCatching {
-        Utils.copyAssets(this@PlayerActivity)
-        syncFromUserMpvDirectory()
-        Log.d(TAG, "MPV config and scripts prepared successfully")
-      }.onFailure { e ->
-        Log.e(TAG, "Error copying MPV config and scripts", e)
-      }
+    // Copy essential files FIRST, before MPV initialization
+    runCatching {
+      Utils.copyAssets(this@PlayerActivity)
+      syncFromUserMpvDirectory()
+      Log.d(TAG, "MPV config and scripts prepared successfully")
+    }.onFailure { e ->
+      Log.e(TAG, "Error copying MPV config and scripts", e)
+    }
 
+    // MPVLib 是进程级单例，重复 create/init/destroy 会破坏其内部 mutex
+    // （实测：FORTIFY pthread_mutex_lock called on a destroyed mutex，
+    // singleTask Activity 重建时二次 initialize 触发原生 abort）。
+    // 引用计数：仅第一个实例真正创建/销毁核心，后续实例复用。
+    // 注意：必须在主线程执行（与 FastThumbnails.initialize 及 surface 回调
+    // 共享同一初始化窗口；IO 化会与该窗口竞争导致原生 abort）。
+    ownsMpvCore = mpvCoreRefCount == 0
+    mpvCoreRefCount++
+    if (ownsMpvCore) {
       // NOW initialize MPV - it will find and load the scripts we just copied
       player.initialize(filesDir.path, cacheDir.path)
-      withContext(Dispatchers.Main) {
-        mpvInitialized = true
-        Log.d(TAG, "MPV initialized")
-        // Add observer after initialization
-        mpv.addObserver(playerObserver)
-        onMpvReady()
-      }
     }
+    mpvInitialized = true
+    Log.d(TAG, "MPV initialized (ownsCore=$ownsMpvCore, refCount=$mpvCoreRefCount)")
+    // Add observer after initialization
+    mpv.addObserver(playerObserver)
+    onMpvReady()
   }
 
   /**
-   * MPV 初始化完成后的收尾（#27）：把原先紧随 setupMPV() 之后、依赖
-   * mpvInitialized 的启动动作挪到这里，保证 IO 化后时序不回归。
+   * MPV 初始化完成后的收尾钩子。
+   *
+   * setupMPV 现为同步主线程执行，播放已在 onCreate 直接发起；此钩子保留给
+   * 需要"核心就绪后"执行的动作（注意：setupMPV 不可再 IO 化——会与
+   * FastThumbnails.initialize / surface 回调的初始化窗口竞争导致原生 abort）。
    */
   private fun onMpvReady() {
-    // 播放在 onCreate 里请求、但被异步初始化挡下的文件
-    pendingPlayFileUri?.let { uri ->
-      pendingPlayFileUri = null
-      player.playFile(uri)
-      onFileLoadRequested()
-    }
+    Log.d(TAG, "MPV ready")
   }
 
   /**
@@ -1850,6 +1874,8 @@ class PlayerActivity :
         kotlinx.coroutines.delay(FILE_LOADED_BACKFILL_DELAYS_MS[attempt])
         attempt++
         if (handledLoadEpoch == epoch) return@launch
+        // JNI 前确认核心就绪：mpv 未 initialize 时读属性属未定义行为
+        if (!mpvInitialized) continue
         val loaded = runCatching {
           // filename 在 mpv 成功打开文件后即有值；seekable/duration 作为兜底信号
           !mpv.getPropertyString("filename").isNullOrBlank() ||
@@ -3751,6 +3777,17 @@ class PlayerActivity :
 
 
   companion object {
+    /**
+     * MPV 核心（MPVLib）的进程级引用计数。
+     *
+     * MPVLib.create/init/destroy 是进程级单例语义：重复创建会覆盖实例、销毁会
+     * 释放内部 mutex 与线程。singleTask 的 PlayerActivity 在系统内存回收或
+     * onNewIntent 路径上会被重建，旧实例的清理协程与新实例的初始化会重叠，
+     * 实测触发 "FORTIFY: pthread_mutex_lock called on a destroyed mutex"
+     * 原生 abort 崩溃。用引用计数保证核心只被创建/销毁一次。
+     */
+    private var mpvCoreRefCount = 0
+
     /**
      * Intent action used to return playback result data to the calling activity.
      */
