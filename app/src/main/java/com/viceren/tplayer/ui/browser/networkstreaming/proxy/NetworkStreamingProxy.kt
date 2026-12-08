@@ -4,6 +4,7 @@ import android.util.Log
 import com.viceren.tplayer.domain.network.NetworkConnection
 import com.viceren.tplayer.ui.browser.networkstreaming.clients.NetworkClient
 import com.viceren.tplayer.ui.browser.networkstreaming.clients.NetworkClientFactory
+import com.viceren.tplayer.ui.browser.networkstreaming.clients.SmbPathResolver
 import com.hierynomus.msdtyp.AccessMask
 import com.hierynomus.mssmb2.SMB2CreateDisposition
 import com.hierynomus.mssmb2.SMB2ShareAccess
@@ -786,37 +787,9 @@ class NetworkStreamingProxy private constructor() : NanoHTTPD("127.0.0.1", 0) {
 
       // Parse filePath to extract the relative path within the share
       // filePath format: smb://host/shareName/folder/file.mkv
-      val relativePath = when {
-        streamInfo.filePath.startsWith("smb://", ignoreCase = true) -> {
-          // Don't use URI parsing - just use string manipulation to avoid encoding issues
-          // Format: smb://host/shareName/path/to/file.mkv
-          val pathAfterProtocol = streamInfo.filePath.substring(6) // Remove "smb://"
-          val firstSlash = pathAfterProtocol.indexOf('/')
-          if (firstSlash == -1) {
-            Log.e(TAG, "Invalid SMB path format")
-            return null
-          }
-
-          // Skip past "host/shareName/" to get the file path
-          val pathAfterHost = pathAfterProtocol.substring(firstSlash + 1) // Remove "host/"
-          val secondSlash = pathAfterHost.indexOf('/')
-          if (secondSlash == -1) {
-            // Just "smb://host/shareName" with no file
-            ""
-          } else {
-            // Get everything after "shareName/"
-            val extracted = pathAfterHost.substring(secondSlash + 1)
-            Log.d(TAG, "  Extracted from SMB URL: '$extracted'")
-            extracted
-          }
-        }
-        else -> {
-          // Fallback: assume it's already a relative path
-          val extracted = streamInfo.filePath.trim('/')
-          Log.d(TAG, "  Using as relative path: '$extracted'")
-          extracted
-        }
-      }
+      // #32：统一走 SmbPathResolver（原先三处各有一份近似实现，语义不一致：
+      // 这里不支持大小写与 share 前缀剔除，导致带前缀的路径 seek 失败）
+      val relativePath = SmbPathResolver.relativePathInShare(streamInfo.filePath, shareName)
 
       Log.d(TAG, "  Final: share=$shareName, relativePath=$relativePath")
 
