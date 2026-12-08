@@ -227,7 +227,7 @@
 
 ---
 
-## 设备验收记录（真机：HONOR PNM-AN20 / Android 17 / API 37，2026-12-07 两次）
+## 设备验收记录（真机：HONOR PNM-AN20 / Android 17 / API 37，2026-12-07 两次 + 2026-12-08）
 
 > **adb 测试前置条件（重要经验）**：`am start` 以 shell 身份拉起播放器时，应用尚未被授予
 > `READ_MEDIA_VIDEO` 运行时权限，MediaStore 访问抛 `SecurityException: has no access`，
@@ -235,7 +235,17 @@
 > `adb shell pm grant com.viceren.tplayer.debug android.permission.READ_MEDIA_VIDEO`
 > （通知还需 `POST_NOTIFICATIONS`）。早期若干轮"服务不启动"的误判即源于此。
 
-### 通过项
+### 2026-12-08 第三次验收（迭代 6b-8）
+
+| 验证项 | 方法 | 结果 |
+|---|---|---|
+| Room 迁移测试 v5→v9 / **v9→v10（新索引）** / DAO 读写 | `connectedStandardDebugAndroidTest` | ✅ 3/3 通过 |
+| 播放全链路（含 #44 兜底、B5/B6 1Hz、退出清理） | adb VIEW intent + logcat | ✅ `fatal_count: 0`、服务随进程退出无残留 |
+| MPV 原生 abort 崩溃修复（迭代 6b） | 同上 | ✅ `refCount` 日志正常，无 SIGABRT |
+| **#37c 偏好数据零迁移** | 旧版 APK 写偏好 → 覆盖装新版 → `run-as cat` 对比 XML | ✅ 内容**逐字一致**（`default_video_aspect=Fit`、`default_custom_aspect_ratio=-1.0`）；冷启动 0 fatal / 0 crash |
+| #34 SMB 会话池 | 同上 | ⏸ 无 NAS 环境，池未触发（日志 0 条）；seek 行为需 NAS 回归 |
+
+### 通过项（2026-12-07）
 
 | 验证项 | 方法 | 结果 |
 |---|---|---|
