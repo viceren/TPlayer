@@ -277,6 +277,44 @@
 
 ---
 
+### #43 lint 基线实测（2026-12-09，替代原估计值）
+
+**当前状态**：`lint-baseline.xml` 共 **437 条**，实际生效过滤 **22 errors + 337 warnings + 9 hints**。
+
+**Stale 条目（已不在项目中找到）：69 条 / 437 = 15.8%**
+
+| 类型 | stale 数 | 说明 |
+|---|---|---|
+| `UnusedResources` | **53** | 资源已被删/改名但基线条目残留（占比最高） |
+| `FrequentlyChangingValue` | 10 | Compose 重构后该检查不再触发 |
+| `PrivateResource` | 2 | |
+| `ObsoleteSdkInt` | 2 | |
+| `GradleDependency` | 1 | 版本升级后条目失效 |
+| `UseTomlInstead` | 1 | 改用版本目录后失效 |
+
+**生效条目的 Top 类型**：
+
+| 类型 | 数量 | 清理难度 |
+|---|---|---|
+| `UnusedResources` | 202 | **低**（多数可安全删除资源；但要区分"真没用"与"动态引用"） |
+| `ObsoleteSdkInt` | 52 | **低**（minSdk=35 后大量 SDK_INT 判断恒真，可机械删除） |
+| `UseKtx` | 40 | **低**（换成 KTX 扩展，IDE 可自动修复） |
+| `LocalContextGetResourceValueCall` | 21 | 中（迭代 1 已修 13 项，剩余需改 compose 替代 API） |
+| `DefaultLocale` | 18 | 低（`Locale.getDefault()` → `Locale.US`/`Locale.getDefault(Locale.Category.DISPLAY)`） |
+| `GradleDependency`/`NewerVersionAvailable`/`UseTomlInstead` | 30 | **需依赖升级决策**（与 #37 联动） |
+| `ModifierParameter`/`FrequentlyChangingValue`/`AutoboxingStateCreation` | 32 | 中（Compose 性能语义，逐处判断） |
+
+**建议执行顺序**（分批，每批独立可回归）：
+1. `updateLintBaseline` 重建（先清掉 69 条 stale，零代码改动、零风险）
+2. `ObsoleteSdkInt` 52 条机械清理（minSdk=35，SDK_INT 判断恒真）
+3. `DefaultLocale` 18 条机械清理
+4. `UseKtx` 40 条半自动清理
+5. `UnusedResources` 202 条——需人工甄别（动态引用/反射的资源不能删）
+6. 依赖类 30 条与 #37 依赖治理合并做
+7. Compose 语义类 32 条最后做（每处需理解意图）
+
+---
+
 ### #38 拆分进度
 
 | 域 | 状态 |
@@ -285,10 +323,10 @@
 | MPV 资源同步 config/fonts（原 1115–1240） | ✅ 迭代 9b → `MpvAssetSyncer.kt` |
 | HTTP Header 构造（原 1250–1320） | ✅ 迭代 12 → `HttpHeaderBuilder.kt` + 10 单测 |
 | viewBinding / View constraintlayout | ✅ 迭代 13 移除（真机回归通过） |
-| 系统 UI / Window flags（897–970） | 待拆（纯窗口操作，低耦合） |
-| 播放状态保存/恢复（2277–2563） | 待拆（已用 `playbackStateHandoffScope` 收敛） |
-| MPV Event Observers（1619–2563） | 待拆（最大最耦合，需独立迭代+真机回归） |
-| 播放列表管理（3289–3776） | 待拆 |
+| 系统 UI / Window flags（897–970） | **经评估不拆**：强耦合 Activity 的 `window`/`windowInsetsController`/`pipHelper`，抽出只增参数传递噪音而无收益 |
+| 播放状态保存/恢复（2277–2563） | 待拆。引用 5 类偏好 + `playbackStateRepository` + 6x `mpv`/`player` + 6x `viewModel`；已用 `playbackStateHandoffScope` 收敛落库路径 |
+| MPV Event Observers（1373–2317，944 行） | **经评估不拆**：实测引用 **22 个 Activity 字段**（`mpv` 71 次、`fileName` 33 次、`viewModel` 20 次、`subtitlesPreferences` 21 次、`intent` 22 次…），横跨播放状态/字幕/音轨/网络/UI。这不是"可抽出的域"，而是 Activity 的主逻辑本体——硬抽只会造出需要传 22 个参数的助手类，比现状更糟。若要继续缩减行数，唯一有效方向是**按功能切成多个 Fragment/子屏幕**或把 `handleFileLoaded` 等大方法内部再分块，而非整域外移 |
+| 播放列表管理（3046–3599） | 待拆。`playlist` 58 次、`playlistIndex` 26 次，同样是高耦合域 |
 
 累计 **3776 → 3613 行**。
 
