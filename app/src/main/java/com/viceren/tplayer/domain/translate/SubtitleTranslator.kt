@@ -150,11 +150,19 @@ private suspend fun <T> com.google.android.gms.tasks.Task<T>.awaitTask(): T =
  */
 class GoogleTranslator(
   private val client: OkHttpClient,
+  /**
+   * 翻译端点列表，按顺序 failover（#32 测试可注入化）。
+   * 默认走 googleapis.com 与 google.cn——后者在国内可达性更好。
+   */
+  private val endpoints: List<String> = DEFAULT_ENDPOINTS,
 ) : SubtitleTranslator {
-  private val endpoints = listOf(
-    "https://translate.googleapis.com/translate_a/single",
-    "https://translate.google.cn/translate_a/single",
-  )
+  private companion object {
+    val DEFAULT_ENDPOINTS =
+      listOf(
+        "https://translate.googleapis.com/translate_a/single",
+        "https://translate.google.cn/translate_a/single",
+      )
+  }
 
   override suspend fun translateBatch(
     texts: List<String>,
