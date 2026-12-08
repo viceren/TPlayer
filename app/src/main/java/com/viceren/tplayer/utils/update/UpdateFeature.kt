@@ -208,13 +208,9 @@ class UpdateManager(
 
     private fun getDeviceArchitecture(): String {
         // Get the primary ABI (Application Binary Interface)
-        val primaryAbi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            Build.SUPPORTED_ABIS[0]
-        } else {
-            @Suppress("DEPRECATION")
-            Build.CPU_ABI
-        }
-        
+        // minSdk 35 (>= LOLLIPOP)：SUPPORTED_ABIS 恒定可用，无需版本分支（#43）
+        val primaryAbi = Build.SUPPORTED_ABIS[0]
+
         // Map Android ABI names to your APK naming convention
         return when (primaryAbi) {
             "arm64-v8a" -> "arm64-v8a"

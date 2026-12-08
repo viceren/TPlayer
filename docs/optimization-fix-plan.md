@@ -304,14 +304,34 @@
 | `GradleDependency`/`NewerVersionAvailable`/`UseTomlInstead` | 30 | **需依赖升级决策**（与 #37 联动） |
 | `ModifierParameter`/`FrequentlyChangingValue`/`AutoboxingStateCreation` | 32 | 中（Compose 性能语义，逐处判断） |
 
-**建议执行顺序**（分批，每批独立可回归）：
-1. `updateLintBaseline` 重建（先清掉 69 条 stale，零代码改动、零风险）
-2. `ObsoleteSdkInt` 52 条机械清理（minSdk=35，SDK_INT 判断恒真）
-3. `DefaultLocale` 18 条机械清理
-4. `UseKtx` 40 条半自动清理
-5. `UnusedResources` 202 条——需人工甄别（动态引用/反射的资源不能删）
-6. 依赖类 30 条与 #37 依赖治理合并做
-7. Compose 语义类 32 条最后做（每处需理解意图）
+**执行进度**（2026-12-09）：
+
+| 批次 | 状态 |
+|---|---|
+| 1. `updateLintBaseline` 重建 | ✅ 437 → 358；连带**清零 21 个 `LocalContextGetResourceValueCall` Error**（stale 基线掩盖的系统性错误簇） |
+| 2. `ObsoleteSdkInt` 52 条 | 🔶 进行中：已修 `UpdateFeature.getDeviceArchitecture`（1 处）；**剩余 20 处清单见下** |
+| 3. `DefaultLocale` 18 条 | 待做 |
+| 4. `UseKtx` 40 条 | 待做 |
+| 5. `UnusedResources` 202 条 | 待做（需人工甄别动态引用） |
+| 6. 依赖类 30 条 | 待做（与 #37 联动） |
+| 7. Compose 语义类 32 条 | 待做 |
+
+**剩余 ObsoleteSdkInt 位置（grep 实测，共 20 处；minSdk=35 后 O/N/Q/R/S/TIRAMISU/UDC/VIC 全部恒真）：**
+
+| 文件 | 行 | 判断 |
+|---|---|---|
+| `domain/ai/AiSubtitleService.kt` | 726 | `>= Q` |
+| `utils/storage/VideoScanUtils.kt` | 509 | `>= R` |
+| `utils/storage/SubtitleExportStore.kt` | 42 | `>= Q` |
+| `utils/permission/PermissionUtils.kt` | 129/173/189/223/292/423 | `>= TIRAMISU` / 6× `>= R` |
+| `ui/theme/Theme.kt` | 240 | `>= S` |
+| `utils/media/CopyPasteOps.kt` | 78/637/655 | `>= R` |
+| `ui/browser/states/PermissionDeniedState.kt` | 168 | `>= R` |
+| `ui/player/MPVPipHelper.kt` | 68/100 | `>= TIRAMISU` / `>= S` |
+| `ui/player/MediaPlaybackService.kt` | 177/491/541 | `>= Q` / 2× `>= N` |
+| `ui/player/controls/.../AiSubtitleDialog.kt` | 321 | `>= O` |
+
+**清理方式提醒**：这些多为 `if (SDK_INT >= X) { A } else { B }` 结构，正确改法是**保留 A 分支、删除 else 与判断**，而不是机械删判断行（会改变语义）。`PermissionUtils` 的 `when` 分支需整体重构为无条件路径。
 
 ---
 
