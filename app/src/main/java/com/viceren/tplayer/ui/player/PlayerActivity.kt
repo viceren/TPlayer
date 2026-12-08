@@ -38,8 +38,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
+import com.viceren.tplayer.R
 import com.viceren.tplayer.database.entities.PlaybackStateEntity
-import com.viceren.tplayer.databinding.PlayerLayoutBinding
 import com.viceren.tplayer.domain.playbackstate.repository.PlaybackStateRepository
 import android.widget.Toast
 import com.viceren.tplayer.domain.ai.AiSubtitleService
@@ -102,11 +102,6 @@ class PlayerActivity :
   private val viewModel: PlayerViewModel by viewModels<PlayerViewModel> {
     PlayerViewModelProviderFactory(this)
   }
-
-  /**
-   * Binding for the player layout.
-   */
-  private val binding by lazy { PlayerLayoutBinding.inflate(layoutInflater) }
 
   /**
    * Observer for MPV events.
@@ -190,9 +185,23 @@ class PlayerActivity :
   // ==================== Views ====================
 
   /**
-   * The MPV player view.
+   * 根视图（#14：由 player_layout.xml inflate，经 findViewById 取子视图）。
+   *
+   * MPVView 继承 SurfaceView，其构造器把 AttributeSet 强转为 XmlBlock.Parser，
+   * 因此必须由 XML inflate——代码 new MPVView(context, 假 AttributeSet) 会抛
+   * ClassCastException（真机实证）。viewBinding 已移除，改为 inflate + findViewById。
    */
-  val player by lazy { binding.player }
+  private val bindingRootView: android.widget.FrameLayout by lazy {
+    android.view.LayoutInflater.from(this).inflate(R.layout.player_layout, null) as android.widget.FrameLayout
+  }
+
+  /** 播放画面视图。 */
+  val player: MPVView by lazy { bindingRootView.findViewById(R.id.player) }
+
+  /** Compose 控制层容器（叠加在播放画面之上）。 */
+  private val controlsView: androidx.compose.ui.platform.ComposeView by lazy {
+    bindingRootView.findViewById(R.id.controls)
+  }
 
   // ==================== State Management ====================
 
@@ -388,12 +397,12 @@ class PlayerActivity :
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
-    setContentView(binding.root)
+    setContentView(bindingRootView)
 
     // OPTIMIZATION: Set volume control stream so hardware buttons control media volume
     volumeControlStream = AudioManager.STREAM_MUSIC
 
-    // MPV 核心必须在 setContentView 之前就绪：binding.root inflate 出 MPVView
+    // MPV 核心必须在 setContentView 之前就绪（player 视图 attach window 时会初始化 VO）
     // 并 attach window 时 BaseMPVView 会初始化 VO；未就绪的核心 + 后续 JNI 会
     // 触发原生 abort（详见 setupMPV 注释）。setupMPV 是同步的、在主线程执行。
     setupMPV()
@@ -545,7 +554,7 @@ class PlayerActivity :
 
   @RequiresApi(Build.VERSION_CODES.P)
   private fun setupPlayerControls() {
-    binding.controls.setContent {
+    controlsView.setContent {
       // MPV 绑定层统一入口：整个播放器 UI 树通过 LocalMpvGateway 读取，
       // 不再直接引用 AAR 单例，便于后续在预览/测试中替换实现。
       androidx.compose.runtime.CompositionLocalProvider(LocalMpvGateway provides mpv) {
@@ -563,7 +572,7 @@ class PlayerActivity :
     }
     // AI 字幕实时面板独立于控制层：控制区会自动隐藏并销毁组合树，
     // 把面板放在这里可保证生成期间始终挂着，字幕轨不会丢失。
-    binding.root.addView(
+    bindingRootView.addView(
       androidx.compose.ui.platform.ComposeView(this).apply {
         setContent {
           androidx.compose.runtime.CompositionLocalProvider(LocalMpvGateway provides mpv) {
@@ -580,9 +589,9 @@ class PlayerActivity :
           }
         }
       },
-      androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(
-        androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.MATCH_PARENT,
-        androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.MATCH_PARENT,
+      android.widget.FrameLayout.LayoutParams(
+        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
       ),
     )
   }
@@ -939,7 +948,7 @@ class PlayerActivity :
     // Don't use LOW_PROFILE if we plan to show status bar with controls
     // LOW_PROFILE causes only icons to show without background
     @Suppress("DEPRECATION")
-    binding.root.systemUiVisibility =
+    bindingRootView.systemUiVisibility =
       View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
         View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
         View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
@@ -2421,7 +2430,7 @@ class PlayerActivity :
 
     pipHelper.onPictureInPictureModeChanged(isInPictureInPictureMode)
 
-    binding.controls.alpha = if (isInPictureInPictureMode) 0f else 1f
+    controlsView.alpha = if (isInPictureInPictureMode) 0f else 1f
 
     runCatching {
       if (isInPictureInPictureMode) {
@@ -2471,7 +2480,7 @@ class PlayerActivity :
       Log.e(TAG, "Error entering PiP mode with hidden overlay", e)
     }
 
-    binding.controls.alpha = 0f
+    controlsView.alpha = 0f
 
     pipHelper.enterPipMode()
   }

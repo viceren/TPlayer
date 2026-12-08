@@ -91,7 +91,9 @@ android {
 
   buildFeatures {
     compose = true
-    viewBinding = true
+    // #14：viewBinding 已移除。原唯一使用者 player_layout.xml 只是
+    // "MPVView + ComposeView 两个填满尺寸的兄弟节点"，PlayerActivity 改为
+    // 代码构建等价视图树，无需 inflate/绑定。
     buildConfig = true
   }
 
@@ -271,7 +273,10 @@ dependencies {
   // （文件名 <packageName>_preferences + MODE_PRIVATE 完全一致，用户偏好
   // 数据零迁移；原先 essence 的 androidx.preference preference XML 资源也
   // 不再与 R.string 定义冲突）。
-  implementation("androidx.constraintlayout:constraintlayout:2.2.0")
+  // #14：移除 View 版 constraintlayout。原唯一用途是 player_layout.xml 的
+  // 根节点与 AI 字幕面板的 LayoutParams；PlayerActivity 已改为
+  // FrameLayout + ViewGroup.LayoutParams，功能等价。
+  // （注意：Compose 版 constraintlayout-compose 仍在用，见上一行，不要误删。）
   implementation(libs.androidx.material3.icons.extended)
   implementation(libs.androidx.compose.animation.graphics)
   implementation(libs.mediasession)

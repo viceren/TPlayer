@@ -1,5 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  #14：根节点由 ConstraintLayout 改为 FrameLayout。
+
+  两个子节点都是 match_parent 且无任何约束关系，FrameLayout 语义完全等价，
+  从而可以移除 View 版 androidx.constraintlayout 依赖
+  （Compose 版 constraintlayout-compose 是另一个 artifact，不受影响）。
+
+  注意：本文件不能删——MPVView 继承 SurfaceView，其构造器会把 AttributeSet
+  强转为 XmlBlock$Parser，因此 MPVView 必须由 XML inflate 出来，
+  代码 new MPVView(context, 假AttributeSet) 会抛 ClassCastException（真机实证）。
+  视图引用改用 findViewById（viewBinding 已移除）。
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fitsSystemWindows="false">
@@ -14,4 +26,4 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+</FrameLayout>
