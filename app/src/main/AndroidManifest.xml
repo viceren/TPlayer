@@ -60,8 +60,9 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
+                <!-- 本地文件走 content://（SAF/MediaStore）；file:// 导出在 targetSdk 37
+                     上会触发 FileUriExposedException 且是历史遗留攻击面，#9 移除 -->
                 <data android:scheme="content" />
-                <data android:scheme="file" />
 
                 <data android:scheme="http" />
                 <data android:scheme="https" />
@@ -88,6 +89,10 @@
                 <data android:mimeType="application/x-ogg" />
                 <data android:mimeType="application/x-quicktimeplayer" />
             </intent-filter>
+            <!-- 网络流 scheme（#9 收窄）：只保留播放器真正作为"打开方式"出现的流媒体
+                 协议。tcp/udp 不是可打开的 URL scheme（mpv 输入层概念，不是
+                 Android intent scheme），file:// 导出在 targetSdk 37 上是历史
+                 遗留攻击面，两者均已移除。 -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
@@ -101,8 +106,6 @@
                 <data android:scheme="mms" />
                 <data android:scheme="mmst" />
                 <data android:scheme="mmsh" />
-                <data android:scheme="tcp" />
-                <data android:scheme="udp" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -110,7 +113,6 @@
 
                 <data android:mimeType="video/*" />
                 <data android:mimeType="audio/*" />
-                <data android:mimeType="image/*" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
             <!-- 不加 autoVerify：host="*" 不可能通过 App Link 校验，系统也不需要对
@@ -236,7 +238,8 @@
                 <data android:mimeType="application/x-flac" />
                 <data android:mimeType="application/mp4" />
                 <data android:mimeType="application/vnd.apple.mpegurl" />
-                <data android:mimeType="application/*" />
+                <!-- #9：application/* 会让任意 App 把本 Activity 当"文件探针"使用；
+                     已收窄为上面列出的具体媒体/字幕 mimeType -->
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -245,10 +248,8 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="content" />
-                <data android:scheme="file" />
                 <data android:mimeType="video/*" />
                 <data android:mimeType="audio/*" />
-                <data android:mimeType="image/*" />
                 <data android:mimeType="text/*" />
                 <data android:mimeType="application/x-subrip" />
                 <data android:mimeType="application/x-subtitle" />

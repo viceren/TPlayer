@@ -48,8 +48,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.Json
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -2012,9 +2017,14 @@ class PlayerViewModel(
     viewModelScope.launch(Dispatchers.IO) {
       val updatedItems = getPlaylistData()
       if (updatedItems != null) {
-        // Clear cache if playlist size changed
-        if (_playlistItems.value.size != updatedItems.size) {
-          metadataCache.evictAll()
+        // 增量淘汰（#26）：原实现播放列表尺寸变化就 evictAll() 全清，
+        // 数百集列表每次切歌都要重新抽取一遍。改为只淘汰已不在列表中的
+        // 条目（LruCache 容量 100，列表相近时几乎无需淘汰）。
+        val validKeys = updatedItems.map { it.uri.toString() }.toSet()
+        synchronized(metadataCache) {
+          metadataCache.snapshot().keys.forEach { key ->
+            if (key !in validKeys) metadataCache.remove(key)
+          }
         }
 
         _playlistItems.value = updatedItems
@@ -2028,35 +2038,45 @@ class PlayerViewModel(
   /**
    * Loads metadata for all playlist items asynchronously in the background.
    * Updates the playlist items as metadata becomes available.
-   * Uses batched updates to avoid O(n²) complexity with large playlists.
+   * Uses batched updates to avoid O(n^2) complexity with large playlists.
    * Skips metadata extraction for M3U playlists (network streams).
+   *
+   * 并发抽取（#26）：原是 chunked(5).forEach 串行处理全部条目，数百集播放
+   * 列表每次切歌都要顺序打开数百个文件。改为并发 + 信号量限流；已缓存的
+   * 条目直接跳过，实际抽取量只取决于未命中数。
    */
   private fun loadPlaylistMetadataAsync(items: List<com.viceren.tplayer.ui.player.controls.components.sheets.PlaylistItem>) {
     viewModelScope.launch(Dispatchers.IO) {
       // Skip metadata extraction for M3U playlists
       val activity = host as? PlayerActivity
       if (activity?.isCurrentPlaylistM3U() == true) {
-        Log.d(TAG, "Skipping metadata extraction for M3U playlist")
+        Log.d(TAG, "Skipping metadata extraction for M3U playlists")
         return@launch
       }
 
-      // Limit concurrent metadata extraction to avoid overwhelming resources
+      // 先筛出未命中的条目：已缓存的直接复用，避免无谓遍历
+      val pendingItems = items.filter { item ->
+        synchronized(metadataCache) { metadataCache.get(item.uri.toString()) } == null
+      }
+      if (pendingItems.isEmpty()) return@launch
+
       val batchSize = 5
-      items.chunked(batchSize).forEach { batch ->
+      val semaphore = kotlinx.coroutines.sync.Semaphore(3)
+      pendingItems.chunked(batchSize).forEach { batch ->
         val updates = mutableMapOf<String, Pair<String, String>>()
 
-        // Extract metadata for the batch
-        batch.forEach { item ->
-          val cacheKey = item.uri.toString()
-
-          // Skip if already in cache (LruCache is thread-safe)
-          if (metadataCache.get(cacheKey) == null) {
-            // Extract metadata
-            val (durationStr, resolutionStr) = getVideoMetadata(item.uri)
-
-            // Update cache and track update
-            updateMetadataCache(cacheKey, durationStr to resolutionStr)
-            updates[cacheKey] = durationStr to resolutionStr
+        coroutineScope {
+          batch.map { item ->
+            async {
+              semaphore.withPermit {
+                val cacheKey = item.uri.toString()
+                val (durationStr, resolutionStr) = getVideoMetadata(item.uri)
+                updateMetadataCache(cacheKey, durationStr to resolutionStr)
+                cacheKey to (durationStr to resolutionStr)
+              }
+            }
+          }.awaitAll().forEach { (key, value) ->
+            updates[key] = value
           }
         }
 
@@ -2071,7 +2091,6 @@ class PlayerViewModel(
       }
     }
   }
-
   fun hasNext(): Boolean = (host as? PlayerActivity)?.hasNext() ?: false
 
   fun hasPrevious(): Boolean = (host as? PlayerActivity)?.hasPrevious() ?: false

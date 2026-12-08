@@ -98,7 +98,19 @@
 | #33 | SelectionManager 静态字段 | 最小安全化：`FileSystemBrowserScreen` 的 `DisposableEffect.onDispose` 里 `updateSelectionState(false, false, null)`，离开浏览器即释放持有 Activity Context 的引用 | ◐ 部分（完整改造待下轮） |
 | 备注 | release 单测 | 本项目 AGP 9 **不生成** `testStandardReleaseUnitTest` 任务（实测任务列表确认），CI 以 `lintVitalStandardRelease` 覆盖 R8/资源裁剪路径 + debug 单测全量，workflow 注释已说明 | 结论记录 |
 
-### 迭代 4 —— 已实施（2026-12-08）
+### 迭代 5 —— 已实施（2026-12-08）
+
+| # | 项目 | 落地 | 状态 |
+|---|---|---|---|
+| #26 | 切歌全量元数据抽取 | `refreshPlaylistItems` 的 `evictAll()` 全清改为**增量淘汰**（只移除不在新列表中的条目）；`loadPlaylistMetadataAsync` 改为**先筛未命中条目**（已缓存直接跳过）+ `Semaphore(3)` 并发抽取（原是 chunked(5) 串行处理全部条目，数百集列表每次切歌顺序打开数百个文件） | ✅ 构建验证 |
+| #27 | setupMPV 主线程 IO | 资源准备（copyAssets + 用户 MPV 目录同步）移入 `lifecycleScope.launch(Dispatchers.IO)`；MPV `initialize()` 与 observer 注册在 IO 完成后回主线程执行；`playFile` 改为 `pendingPlayFileUri` 缓存、由 `onMpvReady()` 消费，保证初始化时序不回退 | ✅ 构建验证（需真机验证播放启动链路） |
+| #9 | manifest 收敛 | PlayerActivity 移除 `file://` scheme 与 `tcp`/`udp` scheme（后者不是 intent scheme）；SEND 移除 `image/*`；MediaInfoActivity 移除 `application/*`（防被任意 App 当文件探针）与 `file://` | ✅ 构建验证 |
+| #12 | native 符号链 | `ndk.debugSymbolLevel` 由 `none` 改为 `symbol_table`（.symtab 随包，仅增几百 KB）；新增 `exportNativeSymbols` Gradle 任务，用 NDK `llvm-objcopy --only-keep-debug` 为 `libtplayer_llm.so` 分离 `.so.dbg` 到 `build/native-symbols` 供 CI 上传 | ✅ 构建验证（任务需在 CI 接上传步骤） |
+| #14 | viewBinding 清理 | **暂缓**：唯一使用点（player_layout.xml）虽简单，但涉及 8 处 binding 引用与 MPVView/ComposeView/AI 字幕面板三层叠加关系，需真机回归画面与交互。安排在设备可用的迭代 | 待回归 |
+
+---
+
+## 迭代 4 —— 已实施（2026-12-08）
 
 | # | 项目 | 落地 | 状态 |
 |---|---|---|---|
@@ -141,13 +153,13 @@
 | 报告项 | 内容 | 要点 | 工作量 |
 |---|---|---|---|
 | #34/#35/#4-C | SMB/FTP 连接池 + 双 MediaSession | SMB 会话池（LFU+空闲超时）、FTP `setRestartOffset` 复用（seek 卡顿主因）；MediaSession 统一由 Service 唯一持有（锁屏状态曾不同源） | 连接池 2 天 + Session 1 天，均需真机 |
-| #26 | 切歌全量元数据抽取 | `PlayerViewModel.kt:2002`：每次切歌对全播放列表逐项 `MediaMetadataRetriever` 开文件。改懒加载（可见项触发）+ `evictAll` 增量淘汰 | 1 天 |
-| #27 | setupMPV 主线程 IO | `PlayerActivity.kt:916`：onCreate 同步 copyAssets + SAF 字体遍历（大字体目录 ANR 风险）。移 IO + 版本号增量同步，完成后再 `initialize()` | 1 天 |
+| #26 | 切歌全量元数据抽取 | `PlayerViewModel.kt:2002`：每次切歌对全播放列表逐项 `MediaMetadataRetriever` 开文件。改懒加载（可见项触发）+ `evictAll` 增量淘汰 | 1 天 | ✅ 迭代 5 完成
+| #27 | setupMPV 主线程 IO | `PlayerActivity.kt:916`：onCreate 同步 copyAssets + SAF 字体遍历（大字体目录 ANR 风险）。移 IO + 版本号增量同步，完成后再 `initialize()` | 1 天 | ✅ 迭代 5 完成
 | #33 完整 | SelectionManager 机制 | 当前只清引用；改 `SelectionHandle` 接口 + 屏幕级 onDispose 两级清理 | 1 天 |
 | #44 根因 | FILE_LOADED 事件为何丢失 | 兜底已上线，但根因未定位（疑似 observer 注册与 mpv 就绪竞态）。修根因后可移除轮询兜底 | 0.5 天 + 真机 |
-| #9 收尾 | manifest 收敛 | 删 `file://`、`tcp/udp` scheme 导出；`MediaInfoActivity` 的 `application/*` 改具体 mime（防任意 App 拿它当文件探针）。需回归分享/打开链路 | 0.5–1 天 |
-| #12 构建 | native 符号链 | mapping.txt 已上传；自研 `libtplayer_llm.so`/sherpa JNI 的 `.so.dbg` 分离上传（release `debugSymbolLevel=none` 不生成，需调整策略） | 0.5 天 |
-| #14 构建 | viewBinding 清理 | 仅为 `player_layout.xml` 一个布局而开（含 View 版 constraintlayout 依赖链）。改纯 Compose 后移除 | 0.5 天 + 回归 |
+| #9 收尾 | manifest 收敛 | 删 `file://`、`tcp/udp` scheme 导出；`MediaInfoActivity` 的 `application/*` 改具体 mime（防任意 App 拿它当文件探针）。需回归分享/打开链路 | 0.5–1 天 | ✅ 迭代 5 完成
+| #12 构建 | native 符号链 | mapping.txt 已上传；自研 `libtplayer_llm.so`/sherpa JNI 的 `.so.dbg` 分离上传（release `debugSymbolLevel=none` 不生成，需调整策略） | 0.5 天 | ✅ 迭代 5 完成
+| #14 构建 | viewBinding 清理 | 仅为 `player_layout.xml` 一个布局而开（含 View 版 constraintlayout 依赖链）。改纯 Compose 后移除 | 0.5 天 + 回归 | ⏸ 暂缓（需真机回归）
 | #8 收尾 | cleartext 收敛 | 全局 HTTP + 信任用户 CA 收敛为 domain-config；**需产品决策**（NAS 明文兼容），方案已写在 `network_security_config.xml` 注释 | 待决策 |
 
 #### C. 质量/构建（多需回归）

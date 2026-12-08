@@ -254,6 +254,10 @@ class PlayerActivity :
   private var savePlaybackStateJob: kotlinx.coroutines.Job? = null // Track ongoing save job
   private var thumbnailJob: kotlinx.coroutines.Job? = null // 通知缩略图异步生成任务
 
+  // #27：MPV 初始化异步化期间缓存的待播放 URI（initialize 完成后由
+  // onMpvReady 消费），避免 setupMPV 还在 IO 准备资源时 playFile 打空。
+  private var pendingPlayFileUri: String? = null
+
   // FILE_LOADED 兜底（#44）：每次请求加载文件 loadEpoch+1；事件或兜底命中后
   // 记录 handledLoadEpoch。某些时序下事件可能丢失（observer 注册/初始化竞态），
   // 导致 handleFileLoaded() 不执行——进度恢复、后台播放服务/通知、缩略图、
@@ -447,10 +451,9 @@ class PlayerActivity :
     // Set HTTP headers (including referer) BEFORE playing the file
     setHttpHeadersFromExtras(intent.extras)
 
-    getPlayableUri(intent)?.let {
-      player.playFile(it)
-      onFileLoadRequested()
-    }
+    // #27：setupMPV 现在是异步的（资源准备在 IO），playFile 必须等 initialize
+    // 完成后再调用，否则 MPV 核心还没就绪。onMpvReady 触发时再播放。
+    pendingPlayFileUri = getPlayableUri(intent)
 
     // Only set orientation immediately if NOT in Video mode
     // For Video mode, wait for video-params/aspect to become available
@@ -940,24 +943,46 @@ class PlayerActivity :
 
   /**
    * Initializes the MPV player with the necessary paths and observers.
+   *
+   * 资源准备（assets 拷贝 + 用户 MPV 目录同步）移到 IO 线程（#27）：原先全部
+   * 在 onCreate 主线程同步执行，大字体目录（数 MB 的 ttf/otf）或慢速 SAF 树
+   * 遍历会造成冷启动明显卡顿，StrictMode 下直接报主线程磁盘 IO。
+   * MPV 初始化与首帧播放依赖这些文件，因此同步完成后才 initialize。
    */
   private fun setupMPV() {
-    // Copy essential files FIRST, before MPV initialization
-    runCatching {
-      Utils.copyAssets(this@PlayerActivity)
-      syncFromUserMpvDirectory()
-      Log.d(TAG, "MPV config and scripts prepared successfully")
-    }.onFailure { e ->
-      Log.e(TAG, "Error copying MPV config and scripts", e)
+    lifecycleScope.launch(Dispatchers.IO) {
+      // Copy essential files FIRST, before MPV initialization
+      runCatching {
+        Utils.copyAssets(this@PlayerActivity)
+        syncFromUserMpvDirectory()
+        Log.d(TAG, "MPV config and scripts prepared successfully")
+      }.onFailure { e ->
+        Log.e(TAG, "Error copying MPV config and scripts", e)
+      }
+
+      // NOW initialize MPV - it will find and load the scripts we just copied
+      player.initialize(filesDir.path, cacheDir.path)
+      withContext(Dispatchers.Main) {
+        mpvInitialized = true
+        Log.d(TAG, "MPV initialized")
+        // Add observer after initialization
+        mpv.addObserver(playerObserver)
+        onMpvReady()
+      }
     }
+  }
 
-    // NOW initialize MPV - it will find and load the scripts we just copied
-    player.initialize(filesDir.path, cacheDir.path)
-    mpvInitialized = true
-    Log.d(TAG, "MPV initialized")
-
-    // Add observer after initialization
-    mpv.addObserver(playerObserver)
+  /**
+   * MPV 初始化完成后的收尾（#27）：把原先紧随 setupMPV() 之后、依赖
+   * mpvInitialized 的启动动作挪到这里，保证 IO 化后时序不回归。
+   */
+  private fun onMpvReady() {
+    // 播放在 onCreate 里请求、但被异步初始化挡下的文件
+    pendingPlayFileUri?.let { uri ->
+      pendingPlayFileUri = null
+      player.playFile(uri)
+      onFileLoadRequested()
+    }
   }
 
   /**

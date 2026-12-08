@@ -63,7 +63,11 @@ android {
         "proguard-rules.pro"
       )
       ndk {
-        debugSymbolLevel = "none"
+        // "symbol_table"：只把 .symtab 收进 APK（约几百 KB），不塞 .debug_info
+        // / .debug_line（那会让 release 包大出数 MB）。
+        // 原先的 "none" 意味着自研 JNI（libtplayer_llm.so / sherpa-onnx-jni /
+        // llama.cpp）线上崩溃只有裸地址、无法还原调用栈（#12）。
+        debugSymbolLevel = "symbol_table"
       }
     }
 
@@ -137,6 +141,51 @@ android {
   // 保证 schema 目录在 androidTest 资源合并前就绪
   tasks.matching { it.name.startsWith("merge") && it.name.endsWith("AndroidTestAssets") }
     .configureEach { dependsOn(stageRoomSchemasForAndroidTest) }
+
+  // #12：分离自研 JNI 的完整调试符号（.so.dbg）供崩溃平台上传。
+  // 线上 release 只带 .symtab（见 ndk.debugSymbolLevel），llama.cpp /
+  // sherpa-onnx / libtplayer_llm 的原生崩溃栈需要 .so.dbg 才能还原符号。
+  // llvm-objcopy 由 NDK toolchain 提供；缺失时任务自动跳过。
+  val exportNativeSymbols by tasks.registering(Exec::class) {
+    group = "build"
+    description = "Separate .so.dbg debug symbols for crash reporting"
+    val outDir = layout.buildDirectory.dir("native-symbols")
+    outputs.dir(outDir)
+    // 项目自编译的 JNI 库（第三方库不带源码，其 .symtab 已随 release 分发）
+    val libs = listOf(
+      File(projectDir, "src/main/jniLibs/arm64-v8a/libtplayer_llm.so"),
+    )
+    inputs.files(libs)
+    // NDK 路径：优先 local.properties 的 sdk.dir，其次 ANDROID_HOME / ANDROID_SDK_ROOT；
+    // 工具按当前 host 平台探测。
+    val sdkDirProp = rootProject.layout.projectDirectory.file("local.properties").asFile
+      .takeIf { it.exists() }
+      ?.readLines()
+      ?.firstOrNull { it.startsWith("sdk.dir=") }
+      ?.substringAfter("sdk.dir=")
+      ?.trim()
+    val androidSdkRoot = sdkDirProp
+      ?: System.getenv("ANDROID_HOME")
+      ?: System.getenv("ANDROID_SDK_ROOT")
+      ?: ""
+    val hostTag = if (System.getProperty("os.name").startsWith("Windows", true)) "windows-x86_64" else "linux-x86_64"
+    val objcopy = File(androidSdkRoot, "ndk")
+      .walk()
+      .maxDepth(1)
+      .filter { it.isDirectory }
+      .flatMap { ndkHome -> sequenceOf(File(ndkHome, "toolchains/llvm/prebuilt/$hostTag/bin/llvm-objcopy.exe"), File(ndkHome, "toolchains/llvm/prebuilt/$hostTag/bin/llvm-objcopy")) }
+      .firstOrNull { it.exists() }
+    onlyIf { objcopy != null && libs.all { it.exists() } }
+    workingDir(outDir.get().asFile)
+    commandLine = buildList {
+      add(objcopy!!.absolutePath)
+      add("--only-keep-debug")
+      libs.forEach { lib ->
+        add(lib.absolutePath)
+        add("${lib.nameWithoutExtension}.so.dbg")
+      }
+    }
+  }
 
   @Suppress("UnstableApiUsage")
   androidResources {
