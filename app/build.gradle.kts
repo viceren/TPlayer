@@ -245,7 +245,12 @@ dependencies {
   implementation(libs.bundles.compose.navigation3)
   implementation(libs.androidx.appcompat)
   implementation(libs.androidx.compose.constraintlayout)
-  implementation("androidx.preference:preference-ktx:1.2.1")
+  // #37 依赖治理：已移除 androidx.preference:preference-ktx（该库已归档）。
+  // 全工程只用了 PreferenceManager.getDefaultSharedPreferences 一处，已由
+  // preferences/preference/DefaultSharedPreferences.kt 等价替代
+  // （文件名 <packageName>_preferences + MODE_PRIVATE 完全一致，用户偏好
+  // 数据零迁移；原先 essence 的 androidx.preference preference XML 资源也
+  // 不再与 R.string 定义冲突）。
   implementation("androidx.constraintlayout:constraintlayout:2.2.0")
   implementation(libs.androidx.material3.icons.extended)
   implementation(libs.androidx.compose.animation.graphics)

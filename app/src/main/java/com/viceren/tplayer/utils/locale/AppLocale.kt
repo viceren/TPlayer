@@ -2,7 +2,7 @@ package com.viceren.tplayer.utils.locale
 
 import android.content.Context
 import android.content.res.Configuration
-import androidx.preference.PreferenceManager
+import com.viceren.tplayer.preferences.preference.defaultSharedPreferences
 import java.util.Locale
 
 /**
@@ -14,7 +14,7 @@ object AppLocale {
   const val SYSTEM = ""
 
   fun languageTag(context: Context): String =
-    PreferenceManager.getDefaultSharedPreferences(context)
+    defaultSharedPreferences(context)
       .getString(KEY, DEFAULT) ?: DEFAULT
 
   /** 按当前设置包装 Context，用于 attachBaseContext。 */

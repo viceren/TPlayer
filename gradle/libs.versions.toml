@@ -29,6 +29,12 @@ androidx-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
 androidx-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 androidx-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+# material3 版本决策（#37）：尝试改为跟随 Compose BOM（去掉硬钉）后编译失败——
+# 代码使用了 material3 1.5.0-alpha 独有的实验 API（ExperimentalMaterial3ExpressiveApi
+# 标记类在稳定版是 internal；Arrangement.verticalAlignment 也是 alpha 新增），
+# BOM 2026.03.00 管理的 material3 稳定版不含这些 API。
+# 结论：保留显式 1.5.0-alpha15 钉版，待 material3 1.5.x 稳定发布且 Expressive API
+# 公开后再收敛到 BOM（届时删除本行 version）。已在计划文档记录。
 androidx-material3-android = { group = "androidx.compose.material3", name = "material3", version = "1.5.0-alpha15" }
 androidx-compose-material = { group = "androidx.compose.material", name = "material" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version = "1.7.1" }

@@ -115,6 +115,16 @@
 
 ---
 
+## 迭代 8 —— 已实施（2026-12-08）
+
+| # | 项目 | 落地 | 状态 |
+|---|---|---|---|
+| #37c | androidx.preference 移除 | 全工程对该归档库的唯一用法是 `PreferenceManager.getDefaultSharedPreferences`，已由新建 [`DefaultSharedPreferences.kt`](app/src/main/java/com/viceren/tplayer/preferences/preference/DefaultSharedPreferences.kt) 等价替代（文件名 `<packageName>_preferences` + MODE_PRIVATE 完全一致，用户既有偏好零迁移）；3 处调用点切换；`implementation("androidx.preference:preference-ktx:1.2.1")` 移除，**APK 内 preference 条目数实测为 0**；同时消除 lint 基线中 2 条与该库 `@string/copy` 资源冲突的存量告警来源 | ✅ 构建+APK 验证；**偏好数据零迁移待真机确认**（设备离线） |
+| #37b | material3 收敛 BOM | **已评估并否决**：改为跟随 BOM 后编译失败——代码使用 material3 `1.5.0-alpha` 独有实验 API（`ExperimentalMaterial3ExpressiveApi` 在稳定版为 internal；`Arrangement.verticalAlignment` 为 alpha 新增）。结论与前提记录在 `libs.versions.toml` 注释，待 material3 1.5.x 稳定后再收敛 | ✅ 已决策（回退 alpha 钉版） |
+| #37a | verification-metadata | **已评估并否决（本轮）**：实测 Gradle 的依赖校验是全有或全无——一旦文件存在，每个产物都要命中 sha256 或有可信签名，没有"只校验 JitPack"的模式；且收窄后连 KSP `symbol-processing-aa-embeddable`、IntelliJ 专用 `kotlinx-coroutines-core-jvm-1.8.0-intellij-14` 等特殊坐标都会失败，任何依赖解析路径变动都要重新生成。结论：暂不启用，待 CI 固定依赖锁后再评估 | ✅ 已决策（文件已删除） |
+
+---
+
 ## 迭代 7 —— 已实施（2026-12-08）
 
 | # | 项目 | 落地 | 状态 |

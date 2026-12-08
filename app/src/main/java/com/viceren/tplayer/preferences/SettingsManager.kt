@@ -356,8 +356,8 @@ class SettingsManager(
     val valueStr = parser.getAttributeValue(null, ATTR_VALUE) ?: return
 
     // Get the SharedPreferences editor from the Android context
-    val sharedPrefs =
-      androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+    // #37：替代 androidx.preference（已归档），文件名/模式保持一致
+    val sharedPrefs = com.viceren.tplayer.preferences.preference.defaultSharedPreferences(context)
     val editor = sharedPrefs.edit()
 
     when (type) {

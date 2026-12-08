@@ -2,7 +2,6 @@ package com.viceren.tplayer.preferences.preference
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.preference.PreferenceManager
 import com.viceren.tplayer.preferences.preference.AndroidPreference.BooleanPrimitive
 import com.viceren.tplayer.preferences.preference.AndroidPreference.FloatPrimitive
 import com.viceren.tplayer.preferences.preference.AndroidPreference.IntPrimitive
@@ -21,7 +20,9 @@ import kotlinx.coroutines.flow.shareIn
 
 class AndroidPreferenceStore(
   context: Context,
-  private val sharedPreferences: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(context),
+  // #37：替代 androidx.preference（已归档）。文件名/模式保持完全一致，
+  // 用户既有偏好数据无需迁移。
+  private val sharedPreferences: SharedPreferences = defaultSharedPreferences(context),
 ) : PreferenceStore {
   /** 进程级作用域：偏好共享流的宿主（store 本身是 Koin 单例，与进程同寿命） */
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
