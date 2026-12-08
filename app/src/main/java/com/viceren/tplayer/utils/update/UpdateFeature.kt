@@ -74,6 +74,64 @@ data class Asset(
     @SerialName("content_type") val contentType: String
 )
 
+/**
+ * 版本比较与 APK 资产选择（#32：从 UpdateManager 抽出的纯逻辑）。
+ *
+ * 这两条路径是更新功能的正确性核心：比较错 = 用户收不到更新（或收到
+ * 错误架构的包却装不上）。抽成无依赖的 object 以便单测覆盖。
+ */
+internal object UpdateVersion {
+    /**
+     * 判断 [remote] 是否比 [current] 新。
+     *
+     * 语义：逐段数值比较（点分），缺省段按 0；任一段 remote > current 即更新，
+     * 全部相等则不是更新。非数字段（如 "1.2.3-beta"）按 0 处理——
+     * 保守策略：预发布版本不会误报为"更新"。
+     */
+    fun compare(remote: String, current: String): Boolean {
+        val rParts = remote.split(".").map { it.toIntOrNull() ?: 0 }
+        val cParts = current.split(".").map { it.toIntOrNull() ?: 0 }
+
+        for (i in 0 until maxOf(rParts.size, cParts.size)) {
+            val r = rParts.getOrElse(i) { 0 }
+            val c = cParts.getOrElse(i) { 0 }
+            if (r > c) return true
+            if (r < c) return false
+        }
+        return false
+    }
+
+    /**
+     * 从 release assets 里挑最合适的 APK，三级回退：
+     * 1. 设备架构专属（如 ...-arm64-v8a.apk）
+     * 2. universal
+     * 3. 任意 .apk（可能是旧版 single-APK 产物）
+     *
+     * 只按文件名匹配（GitHub asset 命名约定），不做内容校验。
+     */
+    fun selectBestApkAsset(
+        assets: List<Asset>,
+        deviceArch: String,
+    ): Asset? {
+        // First, try to find architecture-specific APK
+        val archSpecific =
+            assets.firstOrNull { asset ->
+                asset.name.endsWith(".apk") && asset.name.contains(deviceArch, ignoreCase = true)
+            }
+        if (archSpecific != null) return archSpecific
+
+        // Fallback to universal APK
+        val universal =
+            assets.firstOrNull { asset ->
+                asset.name.endsWith(".apk") && asset.name.contains("universal", ignoreCase = true)
+            }
+        if (universal != null) return universal
+
+        // Last resort: any APK
+        return assets.firstOrNull { it.name.endsWith(".apk") }
+    }
+}
+
 // --- Domain Manager ---
 
 class UpdateManager(
@@ -129,18 +187,8 @@ class UpdateManager(
         json.decodeFromString<Release>(responseBody)
     }
 
-    private fun isNewerVersion(remote: String, current: String): Boolean {
-        val rParts = remote.split(".").map { it.toIntOrNull() ?: 0 }
-        val cParts = current.split(".").map { it.toIntOrNull() ?: 0 }
-        
-        for (i in 0 until maxOf(rParts.size, cParts.size)) {
-            val r = rParts.getOrElse(i) { 0 }
-            val c = cParts.getOrElse(i) { 0 }
-            if (r > c) return true
-            if (r < c) return false
-        }
-        return false
-    }
+    private fun isNewerVersion(remote: String, current: String): Boolean =
+        UpdateVersion.compare(remote, current)
 
     fun downloadUpdate(release: Release): Flow<Float> {
         // Return completed flow immediately if update feature is disabled
@@ -155,30 +203,8 @@ class UpdateManager(
         return downloadApk(asset.downloadUrl, destination)
     }
 
-    private fun selectBestApkAsset(assets: List<Asset>): Asset? {
-        val deviceArch = getDeviceArchitecture()
-        
-        // First, try to find architecture-specific APK
-        val archSpecificApk = assets.firstOrNull { asset ->
-            asset.name.endsWith(".apk") && asset.name.contains(deviceArch, ignoreCase = true)
-        }
-        
-        if (archSpecificApk != null) {
-            return archSpecificApk
-        }
-        
-        // Fallback to universal APK
-        val universalApk = assets.firstOrNull { asset ->
-            asset.name.endsWith(".apk") && asset.name.contains("universal", ignoreCase = true)
-        }
-        
-        if (universalApk != null) {
-            return universalApk
-        }
-        
-        // Last resort: any APK
-        return assets.firstOrNull { it.name.endsWith(".apk") }
-    }
+    private fun selectBestApkAsset(assets: List<Asset>): Asset? =
+        UpdateVersion.selectBestApkAsset(assets, getDeviceArchitecture())
 
     private fun getDeviceArchitecture(): String {
         // Get the primary ABI (Application Binary Interface)

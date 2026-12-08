@@ -145,14 +145,18 @@ android {
           dir.name.substringAfterLast('.').replaceFirstChar { it.uppercaseChar() }
         from(dir) { into(fixed) }
       }
-    into(layout.buildDirectory.dir("androidTest-room-schemas"))
+    // 注意：目标必须是**源码树**里的 androidTest/assets（已 gitignore），
+    // 而不是 build/ 下的目录。曾把 build/androidTest-room-schemas 同时注册为
+    // androidTest sourceSet 的 assets 目录，导致 Sync 写入与
+    // mergeStandardDebugAndroidTestAssets 的处理在同一路径上竞争，
+    // Windows 下报"另一个程序正在使用此文件"（偶发→改依赖后稳定复现）。
+    into(File(projectDir, "src/androidTest/assets"))
   }
 
   sourceSets {
     named("androidTest") {
-      assets.directories.add(
-        layout.buildDirectory.dir("androidTest-room-schemas").get().asFile.absolutePath,
-      )
+      // src/androidTest/assets 本来就是该 sourceSet 的默认 assets 目录，
+      // 无需（也不能）再注册 build 目录。
     }
   }
 
@@ -160,11 +164,12 @@ android {
   tasks.matching { it.name.startsWith("merge") && it.name.endsWith("AndroidTestAssets") }
     .configureEach { dependsOn(stageRoomSchemasForAndroidTest) }
 
-  // Gradle 9 隐式依赖校验：lint 的 androidTest 模型/分析任务也会读取
-  // androidTest sourceSet 的 assets 目录（其中包含上面暂存的 Room schema）。
-  // 若不显式声明依赖，同一次构建里同时跑 lint 与 androidTest 时，
-  // stageRoomSchemasForAndroidTest 会因"输出被无依赖任务使用"校验失败。
-  // （该问题在迭代 2 引入时未暴露：当时 lint 与 androidTest 总是分开执行。）
+  // Gradle 9 隐式依赖校验：lint 的 androidTest 模型/分析任务读取
+  // androidTest sourceSet 的 assets（即 src/androidTest/assets，含暂存的
+  // Room schema）。staging 任务写入该源码树目录，必须显式声明依赖，
+  // 否则同一次构建里同时跑 lint 与 androidTest 会因"输出被无依赖任务
+  // 使用"校验失败。（该问题在迭代 2 引入时未暴露：当时 lint 与
+  // androidTest 总是分开执行。）
   tasks.matching {
     (it.name.startsWith("generate") && it.name.endsWith("AndroidTestLintModel")) ||
       (it.name.startsWith("lintAnalyze") && it.name.endsWith("AndroidTest"))

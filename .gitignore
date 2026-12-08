@@ -15,3 +15,7 @@ app/release
 /app/playstore/
 /dump/
 .kotlin/
+# Room schema 暂存产物（#32：由 stageRoomSchemasForAndroidTest 生成，
+# 从 app/schemas 复制并修正目录名大小写，供 androidTest 的
+# MigrationTestHelper 读取；源码树外的构建产物不入库）
+/app/src/androidTest/assets/
