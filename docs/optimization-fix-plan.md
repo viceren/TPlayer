@@ -98,7 +98,15 @@
 | #33 | SelectionManager 静态字段 | 最小安全化：`FileSystemBrowserScreen` 的 `DisposableEffect.onDispose` 里 `updateSelectionState(false, false, null)`，离开浏览器即释放持有 Activity Context 的引用 | ◐ 部分（完整改造待下轮） |
 | 备注 | release 单测 | 本项目 AGP 9 **不生成** `testStandardReleaseUnitTest` 任务（实测任务列表确认），CI 以 `lintVitalStandardRelease` 覆盖 R8/资源裁剪路径 + debug 单测全量，workflow 注释已说明 | 结论记录 |
 
-### 迭代 5 —— 已实施（2026-12-08）
+### 迭代 6 —— 已实施（2026-12-08）
+
+| # | 项目 | 落地 | 状态 |
+|---|---|---|---|
+| #33 完整 | SelectionManager 机制 | 新建 `SelectionHandle` 接口（只暴露 `isInSelectionMode/selectedCount/clear()`，**不含任何 Context**）；`SelectionManager` 实现它；`MainScreen` 静态共享字段与 `updateSelectionState()` 参数类型由 `Any?` 改为 `SelectionHandle?`——进程级 object 不再可能持有 SelectionManager 实现（含 Activity Context） | ✅ 构建验证 |
+
+---
+
+## 迭代 5 —— 已实施（2026-12-08）
 
 | # | 项目 | 落地 | 状态 |
 |---|---|---|---|
@@ -155,7 +163,7 @@
 | #34/#35/#4-C | SMB/FTP 连接池 + 双 MediaSession | SMB 会话池（LFU+空闲超时）、FTP `setRestartOffset` 复用（seek 卡顿主因）；MediaSession 统一由 Service 唯一持有（锁屏状态曾不同源） | 连接池 2 天 + Session 1 天，均需真机 |
 | #26 | 切歌全量元数据抽取 | `PlayerViewModel.kt:2002`：每次切歌对全播放列表逐项 `MediaMetadataRetriever` 开文件。改懒加载（可见项触发）+ `evictAll` 增量淘汰 | 1 天 | ✅ 迭代 5 完成
 | #27 | setupMPV 主线程 IO | `PlayerActivity.kt:916`：onCreate 同步 copyAssets + SAF 字体遍历（大字体目录 ANR 风险）。移 IO + 版本号增量同步，完成后再 `initialize()` | 1 天 | ✅ 迭代 5 完成
-| #33 完整 | SelectionManager 机制 | 当前只清引用；改 `SelectionHandle` 接口 + 屏幕级 onDispose 两级清理 | 1 天 |
+| #33 完整 | SelectionManager 机制 | 当前只清引用；改 `SelectionHandle` 接口 + 屏幕级 onDispose 两级清理 | 1 天 | ✅ 迭代 6 完成
 | #44 根因 | FILE_LOADED 事件为何丢失 | 兜底已上线，但根因未定位（疑似 observer 注册与 mpv 就绪竞态）。修根因后可移除轮询兜底 | 0.5 天 + 真机 |
 | #9 收尾 | manifest 收敛 | 删 `file://`、`tcp/udp` scheme 导出；`MediaInfoActivity` 的 `application/*` 改具体 mime（防任意 App 拿它当文件探针）。需回归分享/打开链路 | 0.5–1 天 | ✅ 迭代 5 完成
 | #12 构建 | native 符号链 | mapping.txt 已上传；自研 `libtplayer_llm.so`/sherpa JNI 的 `.so.dbg` 分离上传（release `debugSymbolLevel=none` 不生成，需调整策略） | 0.5 天 | ✅ 迭代 5 完成

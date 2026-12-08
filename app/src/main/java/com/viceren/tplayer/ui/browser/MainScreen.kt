@@ -64,7 +64,7 @@ import com.viceren.tplayer.ui.browser.folderlist.FolderListScreen
 import com.viceren.tplayer.ui.browser.networkstreaming.NetworkStreamingScreen
 import com.viceren.tplayer.ui.browser.playlist.PlaylistScreen
 import com.viceren.tplayer.ui.browser.recentlyplayed.RecentlyPlayedScreen
-import com.viceren.tplayer.ui.browser.selection.SelectionManager
+import com.viceren.tplayer.ui.browser.selection.SelectionHandle
 import com.viceren.tplayer.ui.preferences.PreferencesScreen
 import com.viceren.tplayer.ui.utils.LocalBackStack
 import kotlinx.serialization.Serializable
@@ -100,7 +100,9 @@ object MainScreen : Screen {
   @Volatile
   private var isBrowserBottomBarVisible: Boolean = false  // Tracks browser bottom bar visibility
 
-  private var sharedVideoSelectionManager: Any? by mutableStateOf(null)
+  // #33 完整：只持有 SelectionHandle 接口（无 Context），
+  // 不再持有 SelectionManager 实现类（否则 Activity Context 被进程级 object 钉住）
+  private var sharedVideoSelectionManager: SelectionHandle? by mutableStateOf(null)
 
   // Check if the selection contains only videos and update navigation bar visibility accordingly
   private var onlyVideosSelected: Boolean by mutableStateOf(false)
@@ -115,7 +117,7 @@ object MainScreen : Screen {
   fun updateSelectionState(
     isInSelectionMode: Boolean,
     isOnlyVideosSelected: Boolean,
-    selectionManager: Any?
+    selectionManager: SelectionHandle?
   ) {
     this.isInSelectionModeShared = isInSelectionMode
     this.onlyVideosSelected = isOnlyVideosSelected

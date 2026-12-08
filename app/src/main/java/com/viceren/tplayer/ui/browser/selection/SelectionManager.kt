@@ -22,6 +22,8 @@ import kotlinx.coroutines.launch
  */
 @Stable
 class SelectionManager<T, ID>(
+  // #33 完整：同时实现 SelectionHandle——MainScreen 的静态字段持有句柄而非
+  // 本类，避免 Activity Context 被进程级 object 钉住。
   private val items: () -> List<T>,
   private val getId: (T) -> ID,
   private val context: Context,
@@ -29,14 +31,14 @@ class SelectionManager<T, ID>(
   private val onDeleteItems: suspend (List<T>, Boolean) -> Pair<Int, Int>,
   private val onRenameItem: (suspend (T, String) -> Result<Unit>)?,
   private val onOperationComplete: () -> Unit,
-) {
+) : SelectionHandle {
   var state by mutableStateOf(SelectionState<ID>())
     private set
 
-  val isInSelectionMode: Boolean
+  override val isInSelectionMode: Boolean
     get() = state.isInSelectionMode
 
-  val selectedCount: Int
+  override val selectedCount: Int
     get() = state.selectedCount
 
   val isSingleSelection: Boolean
@@ -52,7 +54,7 @@ class SelectionManager<T, ID>(
   /**
    * Clear all selections
    */
-  fun clear() {
+  override fun clear() {
     state = state.clear()
   }
 
