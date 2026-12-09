@@ -451,6 +451,22 @@ lint 的 `DefaultLocale` 把两类情况混在一起报告，一刀切全改会�
 
 ---
 
+### #30 R8/资源收窄的最终结论（2026-12-09 补记，静态分析已完成）
+
+**结论：R8 已开启全量混淆与资源收缩，进一步"手工收窄"已无空间。**
+
+三项前期结论（均以 `-whyareyoukeeping` R8 诊断输出为据，不再重复论证）：
+
+1. **`-dontobfuscate` 已移除**（迭代 20 区间），R8 全量混淆生效——这也是 lint 基线里 `ObsoleteSdkInt`/`UnusedResources` 之外体积项的主要来源之一。
+2. **BouncyCastle / SMBJ 无法手工收窄**：前者被 JCE Provider 的反射注册 + 内部交叉引用保住；后者被 `SmbConfig.Builder` / `SMBSessionBuilder.BuilderContext` 等内部成员引用保住。二者都是"看似全包 keep 实为必须"——现场验证方式是删一条 keep 观察哪个用例挂，而非凭包名猜。
+3. **其余 keep 规则均服务于 JNI 边界**（`is.xyz.mpv.**`、`net.mediaarea.mediainfo.lib.**`、sherpa-onnx、`LlamaNative`、mpv repository ai 包）——这些类的实例由 native 层反射构造，混淆后字段名/方法名改变会导致 native 侧找不到符号，属硬约束。
+
+**建议的后续动作（均需真机/产品决策，暂缓）**：
+- 真机验证已通过（混淆 release 包 0 fatal / 0 crash，2026-12-09 第四次验收）→ **#30 可标记为完成**。
+- 若要继续压体积，唯一有量级收益的方向是 #40 决策 1/3（AI 库 48.4MB 按需分发），属产品取舍而非技术优化。
+
+---
+
 ### #41 启动性能决策材料
 
 **现状**：`App.onCreate` 已有 `FastThumbnails.initialize`（主线程必需）、媒体扫描限频 6 小时一次、缓存维护异步化。
