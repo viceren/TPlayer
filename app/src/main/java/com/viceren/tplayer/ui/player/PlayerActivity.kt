@@ -3258,7 +3258,8 @@ class PlayerActivity :
 
     // Update media title (this will trigger UI update)
     // Don't force media-title for m3u/m3u8 streams - let MPV provide it
-    val isM3U = uri.toString().lowercase().contains(".m3u8") || uri.toString().lowercase().contains(".m3u")
+    // #38：M3U 判定抽到 PlayerUtils.isM3uUri（纯函数，可单测）
+    val isM3U = com.viceren.tplayer.ui.player.isM3uUri(uri.toString())
     if (!isM3U) {
       mpv.setPropertyString("force-media-title", fileName)
       viewModel.setMediaTitle(fileName)

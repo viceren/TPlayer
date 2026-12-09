@@ -438,3 +438,22 @@ internal fun resolveFilePathForHistory(
     scheme == "file" -> path ?: uriString
     else -> uriString
   }
+
+/**
+ * 判断该 URI 是否 M3U/M3U8 播放列表流（#38）。
+ *
+ * 原实现在 PlayerActivity.loadPlaylistItemInternal 里内联两次
+ * `uri.toString().lowercase().contains(...)`，既重复又不可测。
+ *
+ * 大小写不敏感：HTTP 服务可能返回 INDEX.M3U8 / Video.M3u。
+ * 用 endsWith + contains("?") 而非纯 contains：".m3u" 也可能出现在
+ * 查询参数里（如 `?type=.m3u8`），但正常路径应以扩展名结尾或位于
+ * 查询串之前。此处保守地只认 endsWith / "路径含扩展名 + 查询串"。
+ */
+internal fun isM3uUri(uriString: String): Boolean {
+  val lower = uriString.lowercase()
+  return lower.endsWith(".m3u") ||
+    lower.endsWith(".m3u8") ||
+    lower.contains(".m3u8?") ||
+    lower.contains(".m3u?")
+}
