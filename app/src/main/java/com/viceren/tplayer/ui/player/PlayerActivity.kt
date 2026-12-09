@@ -3323,12 +3323,14 @@ class PlayerActivity :
 
   /**
    * Check if a specific URI is an m3u or m3u8 file/stream.
+   *
+   * #38：三处重复判定（loadPlaylistItemInternal / isCurrentStreamM3U /
+   * isUriM3U）统一到 PlayerUtils.isM3uUri。原实现的
+   * `contains || endsWith` 是冗余的（contains 已涵盖 endsWith），
+   * 且有"路径中段出现扩展名"的误判问题。
    */
-  private fun isUriM3U(uri: Uri): Boolean {
-    val lowerUrl = uri.toString().lowercase()
-    return lowerUrl.contains(".m3u8") || lowerUrl.contains(".m3u") ||
-      lowerUrl.endsWith(".m3u8") || lowerUrl.endsWith(".m3u")
-  }
+  private fun isUriM3U(uri: Uri): Boolean =
+    com.viceren.tplayer.ui.player.isM3uUri(uri.toString())
 
   /**
    * Save recently played for a specific URI
