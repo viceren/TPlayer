@@ -271,7 +271,7 @@ dependencies {
   implementation(libs.androidx.ui)
   implementation(libs.androidx.ui.graphics)
   implementation(libs.androidx.material3.android)
-  implementation("com.google.android.material:material:1.13.0")
+  implementation(libs.material.views)
   implementation(libs.androidx.compose.material)
   implementation(libs.androidx.ui.tooling.preview)
   debugImplementation(libs.androidx.ui.tooling)
@@ -309,13 +309,13 @@ dependencies {
   implementation(libs.compose.prefs)
 
   implementation(libs.accompanist.permissions)
-  implementation("androidx.mediarouter:mediarouter:1.6.0")
+  implementation(libs.mediarouter)
   // 媒体会话由 libs.mediasession 提供
 
   // 字幕翻译：ML Kit 离线翻译（59 种语言，需按需下载语言包）
-  implementation("com.google.mlkit:translate:17.0.3")
+  implementation(libs.mlkit.translate)
   // ML Kit 翻译在“自动检测源语言”时先识别语种，避免把日语等误当成英语
-  implementation("com.google.mlkit:language-id:17.0.6")
+  implementation(libs.mlkit.language.id)
   // 本地大模型翻译（GGUF / llama.cpp）使用自编译 NDK 库，见 app/src/main/jniLibs/arm64-v8a
 
   implementation(libs.room.runtime)
@@ -341,7 +341,7 @@ dependencies {
   implementation(libs.lazycolumnscrollbar)
   implementation(libs.reorderable)
 
-  testImplementation("junit:junit:4.13.2")
+  testImplementation(libs.junit)
   // #32：repository 层 HTTP 测试基建。MockWebServer 用本地 Socket 起真实 HTTP
   // 服务，可断言请求的 path/query/header 与响应解析、错误分支。
   // 用 okhttp 同版本，避免测试与生产客户端行为不一致。
@@ -352,7 +352,7 @@ dependencies {
   testImplementation(libs.mockito.kotlin)
   // JVM 单测里 android.jar 的 org.json.JSONObject 是 stub（抛 not-mocked）。
   // OnlineAsrClient 解析响应体要用 JSONObject，补一个真实实现到测试类路径。
-  testImplementation("org.json:json:20250517")
+  testImplementation(libs.org.json)
 
   // Room 迁移测试（#32）：MigrationTestHelper + AndroidJUnit4
   androidTestImplementation(libs.room.testing)

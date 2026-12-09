@@ -4,22 +4,33 @@ commonsNet = "3.13.0"
 smbj = "0.14.0"
 kotlin = "2.3.20"
 # 测试基建（#32）
-kotlinxCoroutinesTest = "1.10.2"
+kotlinxCoroutinesTest = "1.11.0"
 mockitoKotlin = "5.4.0"
 # 启动性能（#41）：Baseline Profile 安装器
 profileInstaller = "1.4.1"
 composeBom = "2026.03.00"
 activityCompose = "1.13.0"
-koin = "4.2.0"
+koin = "4.2.2"
 lazycolumnscrollbar = "2.2.0"
 nanohttpd = "2.3.1"
-room = "2.8.4"
+room = "2.8.5"
 navigation3 = "1.0.1"
 kotlinx-serialization = "1.10.0"
 accompanist = "0.37.3"
 okhttp = "5.3.2"
 sardineAndroid = "0.8"
 reorderable = "3.0.0"
+# #43：原为 build.gradle.kts 里硬编码坐标（lint UseTomlInstead），
+# 统一收进版本目录便于升级与审计
+material-views = "1.13.0"
+mediarouter = "1.6.0"
+mlkitTranslate = "17.0.3"
+mlkitLanguageId = "17.0.6"
+junit = "4.13.2"
+orgJson = "20260814"
+androidxTestExtJunit = "1.3.0"
+androidxTestRunner = "1.7.0"
+constraintlayoutCompose = "1.1.2"
 
 [libraries]
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
@@ -51,7 +62,7 @@ androidx-material3-android = { group = "androidx.compose.material3", name = "mat
 androidx-compose-material = { group = "androidx.compose.material", name = "material" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version = "1.7.1" }
 androidx-material3-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended", version = "1.7.8" }
-androidx-compose-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout-compose", version = "1.1.1" }
+androidx-compose-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout-compose", version.ref = "constraintlayoutCompose" }
 androidx-compose-animation-graphics = { group = "androidx.compose.animation", name = "animation-graphics-android" }
 mediasession = { group = "androidx.media", name = "media", version = "1.7.1" }
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3" }
@@ -74,8 +85,14 @@ room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 # Room 迁移测试（androidTest）：MigrationTestHelper 从 app/schemas 读导出的 schema
 room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
 
-androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version = "1.2.1" }
-androidx-test-runner = { group = "androidx.test", name = "runner", version = "1.6.2" }
+androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
+androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
+junit = { module = "junit:junit", version.ref = "junit" }
+org-json = { module = "org.json:json", version.ref = "orgJson" }
+material-views = { module = "com.google.android.material:material", version.ref = "material-views" }
+mediarouter = { module = "androidx.mediarouter:mediarouter", version.ref = "mediarouter" }
+mlkit-translate = { module = "com.google.mlkit:translate", version.ref = "mlkitTranslate" }
+mlkit-language-id = { module = "com.google.mlkit:language-id", version.ref = "mlkitLanguageId" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesTest" }
 mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version.ref = "mockitoKotlin" }
 
