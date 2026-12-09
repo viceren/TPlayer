@@ -26,7 +26,6 @@ import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -393,7 +392,6 @@ class PlayerActivity :
       }
     }
 
-  @RequiresApi(Build.VERSION_CODES.P)
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
@@ -419,12 +417,8 @@ class PlayerActivity :
     playlistIndex = intent.getIntExtra("playlist_index", 0)
 
     // Load playlist from intent extras first (fast path - backward compatibility)
-    playlist = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-      intent.getParcelableArrayListExtra("playlist", Uri::class.java) ?: emptyList()
-    } else {
-      @Suppress("DEPRECATION")
-      intent.getParcelableArrayListExtra("playlist") ?: emptyList()
-    }
+    // minSdk 35 (>= TIRAMISU)：带类型的 getParcelableArrayListExtra 恒定可用，#43
+    playlist = intent.getParcelableArrayListExtra("playlist", Uri::class.java) ?: emptyList()
 
     // If playlist is empty but playlist_id is provided, load asynchronously from database
     // Load all items - LazyColumn handles pagination/virtualization efficiently
@@ -519,7 +513,6 @@ class PlayerActivity :
     onBackPressedDispatcher.addCallback(
       this,
       object : OnBackPressedCallback(true) {
-        @RequiresApi(Build.VERSION_CODES.P)
         override fun handleOnBackPressed() {
           handleBackPress()
         }
@@ -527,7 +520,6 @@ class PlayerActivity :
     )
   }
 
-  @RequiresApi(Build.VERSION_CODES.P)
   private fun handleBackPress() {
     // Dismiss overlays first
     if (viewModel.sheetShown.value != Sheets.None) {
@@ -552,7 +544,6 @@ class PlayerActivity :
     finish()
   }
 
-  @RequiresApi(Build.VERSION_CODES.P)
   private fun setupPlayerControls() {
     controlsView.setContent {
       // MPV 绑定层统一入口：整个播放器 UI 树通过 LocalMpvGateway 读取，
@@ -662,7 +653,6 @@ class PlayerActivity :
     }
   }
 
-  @RequiresApi(Build.VERSION_CODES.P)
   override fun onDestroy() {
     Log.d(TAG, "PlayerActivity onDestroy")
 
@@ -786,7 +776,6 @@ class PlayerActivity :
     }
   }
 
-  @RequiresApi(Build.VERSION_CODES.P)
   override fun onPause() {
     runCatching {
       val isInPip = isInPictureInPictureMode
@@ -819,7 +808,6 @@ class PlayerActivity :
     super.onPause()
   }
 
-  @RequiresApi(Build.VERSION_CODES.P)
   override fun finish() {
     runCatching {
       // Don't restore UI during normal finish to prevent flickering
@@ -885,7 +873,6 @@ class PlayerActivity :
     super.onStop()
   }
 
-  @RequiresApi(Build.VERSION_CODES.P)
   override fun onStart() {
     super.onStart()
 
@@ -924,7 +911,6 @@ class PlayerActivity :
     window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
   }
 
-  @RequiresApi(Build.VERSION_CODES.P)
   private fun setupSystemUI() {
     window.attributes.layoutInDisplayCutoutMode =
       WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -955,7 +941,6 @@ class PlayerActivity :
         if (playerPreferences.showSystemStatusBar.get()) 0 else View.SYSTEM_UI_FLAG_LOW_PROFILE
   }
 
-  @RequiresApi(Build.VERSION_CODES.P)
   private fun restoreSystemUI() {
     // Clear flags first for immediate effect
     window.clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
@@ -2351,12 +2336,9 @@ class PlayerActivity :
       intent.hasExtra("playlist")
 
     // Load playlist from intent extras first (fast path)
-    val playlistFromIntent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+    // minSdk 35 (>= TIRAMISU)：带类型的重载恒定可用，#43
+    val playlistFromIntent =
       intent.getParcelableArrayListExtra("playlist", Uri::class.java) ?: emptyList()
-    } else {
-      @Suppress("DEPRECATION")
-      intent.getParcelableArrayListExtra("playlist") ?: emptyList()
-    }
 
     // Only update playlist state if we have new playlist information
     // This prevents losing the playlist when coming back from notification/PiP
@@ -2424,7 +2406,6 @@ class PlayerActivity :
    * @param isInPictureInPictureMode true if entering PiP, false if exiting
    * @param newConfig The new configuration
    */
-  @RequiresApi(Build.VERSION_CODES.P)
   override fun onPictureInPictureModeChanged(
     isInPictureInPictureMode: Boolean,
     newConfig: Configuration,
@@ -2467,7 +2448,6 @@ class PlayerActivity :
    * Restores window configuration when exiting Picture-in-Picture mode.
    * Hides system UI for immersive playback.
    */
-  @RequiresApi(Build.VERSION_CODES.P)
   private fun exitPipUIMode() {
     setupWindowFlags()
     setupSystemUI()
@@ -3001,7 +2981,6 @@ class PlayerActivity :
    * Manually triggers background playback when the user clicks the background playback button.
    * This works independently of the automaticBackgroundPlayback preference.
    */
-  @RequiresApi(Build.VERSION_CODES.P)
   fun triggerBackgroundPlayback() {
     if (fileName.isBlank() || !isReady) {
       Log.w(TAG, "Cannot trigger background playback: video not ready")

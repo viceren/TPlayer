@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.MediaStore
-import android.provider.MediaStore.Video.Thumbnails
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -116,26 +115,17 @@ private suspend fun loadMediaStoreThumbnail(context: Context, uri: Uri): Bitmap?
         "content" -> {
           val videoId = extractVideoId(uri, context)
           if (videoId != null) {
-            // Use modern API on Android Q+
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-              val contentUri = android.content.ContentUris.withAppendedId(
-                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                videoId
-              )
-              context.contentResolver.loadThumbnail(
-                contentUri,
-                android.util.Size(512, 512),
-                null
-              )
-            } else {
-              @Suppress("DEPRECATION")
-              Thumbnails.getThumbnail(
-                context.contentResolver,
-                videoId,
-                Thumbnails.MINI_KIND,
-                null
-              )
-            }
+            // minSdk 35 (>= Q)：MediaStore 的 loadThumbnail 恒定可用，
+            // Thumbnails.getThumbnail 是 API 29 前遗产，#43 移除分支
+            val contentUri = android.content.ContentUris.withAppendedId(
+              MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+              videoId
+            )
+            context.contentResolver.loadThumbnail(
+              contentUri,
+              android.util.Size(512, 512),
+              null
+            )
           } else {
             null
           }
@@ -157,27 +147,17 @@ private suspend fun loadMediaStoreThumbnail(context: Context, uri: Uri): Bitmap?
             if (cursor.moveToFirst()) {
               val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
               val videoId = cursor.getLong(idColumn)
-              
-              // Use modern API on Android Q+
-              if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                val contentUri = android.content.ContentUris.withAppendedId(
-                  MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                  videoId
-                )
-                context.contentResolver.loadThumbnail(
-                  contentUri,
-                  android.util.Size(512, 512),
-                  null
-                )
-              } else {
-                @Suppress("DEPRECATION")
-                Thumbnails.getThumbnail(
-                  context.contentResolver,
-                  videoId,
-                  Thumbnails.MINI_KIND,
-                  null
-                )
-              }
+
+              // minSdk 35 (>= Q)：MediaStore 的 loadThumbnail 恒定可用，#43 移除分支
+              val contentUri = android.content.ContentUris.withAppendedId(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                videoId
+              )
+              context.contentResolver.loadThumbnail(
+                contentUri,
+                android.util.Size(512, 512),
+                null
+              )
             } else {
               null
             }

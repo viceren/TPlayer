@@ -1653,83 +1653,43 @@ class PlayerViewModel(
           return@launch
         }
 
-        // Use different methods based on Android version
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-          // Android 10+ - Use MediaStore with RELATIVE_PATH
-          val contentValues =
-            android.content.ContentValues().apply {
-              put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, filename)
-              put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
-              put(
-                android.provider.MediaStore.Images.Media.RELATIVE_PATH,
-                "${android.os.Environment.DIRECTORY_PICTURES}/mpvSnaps",
-              )
-              put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
-            }
-
-          val resolver = context.contentResolver
-          val imageUri =
-            resolver.insert(
-              android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-              contentValues,
+        // minSdk 35 (>= Q)：MediaStore 的 RELATIVE_PATH/IS_PENDING 恒定可用；
+        // 旧的 legacy 外部存储分支是 API 29 前遗产，#43 移除
+        val contentValues =
+          android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, filename)
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(
+              android.provider.MediaStore.Images.Media.RELATIVE_PATH,
+              "${android.os.Environment.DIRECTORY_PICTURES}/mpvSnaps",
             )
-
-          if (imageUri != null) {
-            // Copy temp file to MediaStore
-            resolver.openOutputStream(imageUri)?.use { outputStream ->
-              tempFile.inputStream().use { inputStream ->
-                inputStream.copyTo(outputStream)
-              }
-            }
-
-            // Mark as finished
-            contentValues.clear()
-            contentValues.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
-            resolver.update(imageUri, contentValues, null, null)
-
-            // Delete temp file
-            tempFile.delete()
-
-            // Show success toast
-            withContext(Dispatchers.Main) {
-              Toast
-                .makeText(
-                  context,
-                  context.getString(R.string.player_sheets_frame_navigation_snapshot_saved),
-                  Toast.LENGTH_SHORT,
-                ).show()
-            }
-          } else {
-            throw Exception("Failed to create MediaStore entry")
-          }
-        } else {
-          // Android 9 and below - Use legacy external storage
-          val picturesDir =
-            android.os.Environment.getExternalStoragePublicDirectory(
-              android.os.Environment.DIRECTORY_PICTURES,
-            )
-          val snapshotsDir = File(picturesDir, "mpvSnaps")
-
-          // Create directory if it doesn't exist
-          if (!snapshotsDir.exists()) {
-            val created = snapshotsDir.mkdirs()
-            if (!created && !snapshotsDir.exists()) {
-              throw Exception("Failed to create mpvSnaps directory")
-            }
+            put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
           }
 
-          val destFile = File(snapshotsDir, filename)
-          tempFile.copyTo(destFile, overwrite = true)
-          tempFile.delete()
-
-          // Notify media scanner about the new file
-          android.media.MediaScannerConnection.scanFile(
-            context,
-            arrayOf(destFile.absolutePath),
-            arrayOf("image/png"),
-            null,
+        val resolver = context.contentResolver
+        val imageUri =
+          resolver.insert(
+            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            contentValues,
           )
 
+        if (imageUri != null) {
+          // Copy temp file to MediaStore
+          resolver.openOutputStream(imageUri)?.use { outputStream ->
+            tempFile.inputStream().use { inputStream ->
+              inputStream.copyTo(outputStream)
+            }
+          }
+
+          // Mark as finished
+          contentValues.clear()
+          contentValues.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+          resolver.update(imageUri, contentValues, null, null)
+
+          // Delete temp file
+          tempFile.delete()
+
+          // Show success toast
           withContext(Dispatchers.Main) {
             Toast
               .makeText(
@@ -1738,6 +1698,8 @@ class PlayerViewModel(
                 Toast.LENGTH_SHORT,
               ).show()
           }
+        } else {
+          throw Exception("Failed to create MediaStore entry")
         }
       } catch (e: Exception) {
         withContext(Dispatchers.Main) {

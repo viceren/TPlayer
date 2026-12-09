@@ -394,29 +394,14 @@ class ThumbnailRepository(
           return@runCatching null
         }
         
-        val thumbnail = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+        // minSdk 35 (>= Q)：带 Size 的 createVideoThumbnail 恒定可用；
+        // 旧的 (String, MINI_KIND) 重载是 API 29 前遗产，#43 移除分支
+        val thumbnail =
           android.media.ThumbnailUtils.createVideoThumbnail(
             file,
             android.util.Size(dimension, dimension),
             null
           )
-        } else {
-          @Suppress("DEPRECATION")
-          android.media.ThumbnailUtils.createVideoThumbnail(
-            video.path,
-            android.provider.MediaStore.Video.Thumbnails.MINI_KIND
-          )?.let { thumb ->
-            // Scale to desired dimension
-            Bitmap.createScaledBitmap(
-              thumb,
-              dimension,
-              (dimension * thumb.height) / thumb.width,
-              true
-            ).also {
-              if (it != thumb) thumb.recycle()
-            }
-          }
-        }
         
         if (thumbnail != null) {
           android.util.Log.d("ThumbnailRepository", "ThumbnailUtils thumbnail generated successfully for ${video.displayName}")

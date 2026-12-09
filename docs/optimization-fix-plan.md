@@ -309,33 +309,37 @@
 | 批次 | 状态 |
 |---|---|
 | 1. `updateLintBaseline` 重建 | ✅ 437 → 358；连带**清零 21 个 `LocalContextGetResourceValueCall` Error**（stale 基线掩盖的系统性错误簇） |
-| 2. `ObsoleteSdkInt` 52 条 | 🔶 已清理 **19 处**（第 2 批）；剩余见下表 |
+| 2. `ObsoleteSdkInt` 52 条 | ✅ **已清零（52 → 1）**：两批共清理 **31 处**，剩余 1 处为 lint 建议不可行（详见下） |
 | 3. `DefaultLocale` 18 条 | 待做 |
 | 4. `UseKtx` 40 条 | 待做 |
 | 5. `UnusedResources` 202 条 | 待做（需人工甄别动态引用） |
 | 6. 依赖类 30 条 | 待做（与 #37 联动） |
 | 7. Compose 语义类 32 条 | 待做 |
 
-**第 2 批已清理（19 处，minSdk=35 后 O/N/Q/R/S/TIRAMISU 均恒真）：**
+**两批已清理（共 31 处，minSdk=35 后 O/N/Q/R/S/TIRAMISU 均恒真）：**
 
-`UpdateFeature.getDeviceArchitecture`、`PermissionUtils`（6 处，含**发现一处复制粘贴产生的不可达 else-if 分支**）、`CopyPasteOps`（3）、`VideoScanUtils`、`PermissionDeniedState`、`MPVPipHelper`（2）、`MediaPlaybackService`（3）、`SubtitleExportStore`、`AiSubtitleDialog`、`AiSubtitleService`、`Theme`、`MediaInfoActivity`、`ThumbnailRepository`、`FrameNavigationSheet`。
+`UpdateFeature.getDeviceArchitecture`、`PermissionUtils`（6 处）、`MediaPlaybackService`（3）、`CopyPasteOps`（3）、`MPVPipHelper`（2）、`VideoScanUtils`、`SubtitleExportStore`、`PermissionDeniedState`、`MediaInfoActivity`、`ThumbnailRepository`、`Theme`、`AiSubtitleDialog`、`AiSubtitleService`、`DecoderPreferencesScreen`、`FrameNavigationSheet`、`PlaylistSheet`（2）、`PlayerViewModel`、`PlayerActivity`（2）、`AndroidManifest.tools:targetApi`、`@RequiresApi(P)` ×13。
 
-**清理方式**：多为 `if (SDK_INT >= X) { A } else { B }`，改法是**保留 A、删 else 与判断**；`PermissionUtils` 的 `when` 整体重构为无条件路径。清理中发现并修正了三处真实缺陷：
-- `PermissionUtils.handleStoragePermission` 有 `if (SDK_INT >= R) {...} else if (SDK_INT >= R && ...)` 的不可达分支（复制粘贴）
-- `MemoryPlaybackService` 两个 `stopForeground` 分支在删除 else 时会连带吃掉紧随的 `} catch`（已恢复）
+**清理方式**：多为 `if (SDK_INT >= X) { A } else { B }`，改法是**保留 then、删 else 与判断**。清理中发现并修正三处真实缺陷：
+- `PermissionUtils.handleStoragePermission` 有 `if (SDK_INT >= R) {...} else if (SDK_INT >= R && ...)` 的不可达分支（复制粘贴痕迹）
+- `MediaPlaybackService` 两处 `stopForeground` 的 else 删除时连带吃掉紧随的 `} catch`（已恢复）
+- `FrameNavigationSheet`/`PlayerViewModel`/`PlaylistSheet` 删 else 后 then 体需整体减 2 空格缩进，否则触发 `SuspiciousIndentation`
 
-**剩余位置（grep 实测，共 8 处，多数形如三元表达式，需保留 then）：**
+**剩余 ObsoleteSdkInt（1 处，已知无法按 lint 建议化解）：**
 
-| 文件 | 行 | 形态 |
+| 文件 | 位置 | 内容 |
 |---|---|---|
-| `ui/player/PlayerActivity.kt` | ~2354 | `if/else` 赋给 `playlistFromIntent` |
-| `ui/player/controls/.../PlaylistSheet.kt` | 162 | if/else（then 为 loadThumbnail） |
-| `domain/thumbnail/ThumbnailRepository.kt` | 425 | if/else（then 为 Size 重载） |
-| `ui/player/MPVView.kt` | 124 | 三元 `? 64 : 32` |
-| `ui/preferences/DecoderPreferencesScreen.kt` | 573 | `if (SDK_INT < TIRAMISU) return false` 恒假守卫 |
-| `presentation/crash/CrashActivity.kt` | 217 | **纯日志字符串，不要动** |
+| `AndroidManifest.xml` | `res/mipmap-anydpi-v26/` | lint 建议合并到 `mipmap-anydpi` |
 
-**教训（脚本化批量清理的风险）**：本批用脚本按行号批量替换，误删了 `PlayerActivity`/`PlayerViewModel`/`FrameNavigationSheet` 的相邻方法（按固定行号切片时连带覆盖）。已用 git 恢复受损文件并只保留合法改动。**后续批次应逐处用 AST/上下文确认后再改，或按函数边界而非绝对行号操作。**
+⚠️ **这条 lint 建议已实测不可行（重要教训）**：按建议把 `mipmap-anydpi-v26` 改名为 `mipmap-anydpi` 后，AAPT2 直接报
+`resource mipmap/ic_launcher not found`（manifest 的 `android:icon` 与 `R.mipmap.ic_launcher` 双双失效），构建中断。
+已用 `git mv` 回滚并验证构建恢复。
+
+结论：**自适应图标（`<adaptive-icon>`）文件夹的 `-v26` 限定符不能仅凭 minSdk>=26 就删除**——
+lint 的 "unnecessary version qualifier" 提示对含 `<adaptive-icon>` 的 mipmap 目录不适用。
+该条留在基线中，共 1 处。
+
+---
 
 ---
 
