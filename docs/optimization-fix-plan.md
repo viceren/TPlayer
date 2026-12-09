@@ -309,8 +309,8 @@
 | 批次 | 状态 |
 |---|---|
 | 1. `updateLintBaseline` 重建 | ✅ 437 → 358；连带**清零 21 个 `LocalContextGetResourceValueCall` Error**（stale 基线掩盖的系统性错误簇） |
-| 2. `ObsoleteSdkInt` 52 条 | ✅ **已清零（52 → 1）**：两批共清理 **31 处**，剩余 1 处为 lint 建议不可行（详见下） |
-| 3. `DefaultLocale` 18 条 | 待做 |
+| 2. `ObsoleteSdkInt` 52 条 | ✅ **已清零（52 → 1）**：三批共清理 **31 处**，剩余 1 处为 lint 建议不可行（详见下） |
+| 3. `DefaultLocale` 18 条 | ✅ **修 4 处真实 bug**，其余经评估为"有意本地化"保留（详见下） |
 | 4. `UseKtx` 40 条 | 待做 |
 | 5. `UnusedResources` 202 条 | 待做（需人工甄别动态引用） |
 | 6. 依赖类 30 条 | 待做（与 #37 联动） |
@@ -338,6 +338,35 @@
 结论：**自适应图标（`<adaptive-icon>`）文件夹的 `-v26` 限定符不能仅凭 minSdk>=26 就删除**——
 lint 的 "unnecessary version qualifier" 提示对含 `<adaptive-icon>` 的 mipmap 目录不适用。
 该条留在基线中，共 1 处。
+
+---
+
+**`DefaultLocale` 清理（#43 第 3 步）：不是全部改成 `Locale.US`，而是先分类。**
+
+lint 的 `DefaultLocale` 把两类情况混在一起报告，一刀切全改会引入真实的 bug 或破坏本地化。
+
+**（a）真实 bug：文件名/存储键生成用 `Locale.getDefault()`** —— 已修 4 处，全部改为 `Locale.US`：
+
+| 文件 | 原代码 | 后果 |
+|---|---|---|
+| `preferences/SettingsManager.kt` | `SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())`（×3：备份文件名、XML 导出日期属性、`getDefaultExportFilename`） | 波斯/阿拉伯/印度等 locale 用本地数字（`۱۲۳`/`١٢٣`）格式化日期 → 生成**非 ASCII 文件名**，SAF `createFile` 与后续按路径查找/分享失败；XML 属性也可能因此无法被导入方原样解析 |
+| `ui/player/PlayerViewModel.kt` | 同上（截图文件名 `mpv_snapshot_...png`） | 同上 |
+| `controls/.../FrameNavigationSheet.kt` | 同上（截图文件名，含用户模板） | 同上 |
+
+**（b）有意本地化：用户可见展示，保留 `Locale.getDefault()`** —— 不改，改了才是 bug：
+
+| 类别 | 例子 |
+|---|---|
+| 用户可见日期（含月份名，本就该本地化） | `FolderCard`/`VideoCard`/`AddToPlaylistDialog`/`NetworkVideoCard` 的 `SimpleDateFormat("MMM dd, yyyy", ...)` |
+| 时长/文件大小展示 | `MediaFileRepository`/`VideoScanUtils` 的 `%d:%02d:%02d`、`%.1f %s` |
+| 大小写/排序（遵循当前 locale） | `AudioOps`/`SubtitleOps`/`FolderViewScanner`/`TreeViewScanner`/`VideoScanUtils` 的 `lowercase(Locale.getDefault())`、`sortedBy` |
+| 已正确的显式 `Locale.US` | `AiSubtitleTranscriber`/`SubtitleTranslationManager` 的 SRT/ASS 时间戳（SRT 规范要求 ASCII 数字）、`FrameNavigationSheet` 的播放时长、`DebugOverlay` 的 fps/缩放倍率 |
+
+**判断准则**：写进**文件名 / 存储键 / 协议格式**（SRT、XSPF、MediaStore 属性）的 → 必须 `Locale.US`；
+显示给用户看的 → 保持 `Locale.getDefault()`。
+
+**（c）纯展示但未声明 locale**：`String.format("%.2f", ...)` 等（UI 标签、缩放倍率）不再一一补 locale——
+它们只在 Composables 里格式化，随 UI 语言走是可接受的，且补齐会牵涉 20+ 处且无用户可见收益；如后续发现某处会写入文件再单独处理。
 
 ---
 

@@ -1628,8 +1628,10 @@ class PlayerViewModel(
         val includeSubtitles = playerPreferences.includeSubtitlesInSnapshot.get()
 
         // Generate filename with timestamp
+        // #43：文件名必须 ASCII。波斯/阿拉伯/印度等 locale 会用本地数字
+        // 格式化日期，产出非 ASCII 文件名，导致按路径查找/分享失败。固定 Locale.US。
         val timestamp =
-          java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.getDefault()).format(java.util.Date())
+          java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
         val filename = "mpv_snapshot_$timestamp.png"
 
         // Create a temporary file first

@@ -613,7 +613,9 @@ private suspend fun takeSnapshot(
       val filenameTemplate = playerPreferences.screenshotFilenameTemplate.get()
 
       // Generate filename with timestamp
-      val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+      // #43：文件名必须 ASCII。波斯/阿拉伯/印度等 locale 会用本地数字
+      // 格式化日期，产出非 ASCII 文件名，导致按路径查找/分享失败。固定 Locale.US。
+      val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
       val videoTitle = MPVLib.getPropertyString("media-title") ?: "video"
       val filename = filenameTemplate
         .replace("{timestamp}", timestamp)

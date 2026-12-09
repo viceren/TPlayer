@@ -144,7 +144,10 @@ class SettingsManager(
           ?: return@withContext Result.failure(Exception("Cannot access backup folder"))
         if (!tree.canWrite()) return@withContext Result.failure(Exception("Backup folder is not writable"))
 
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+        // #43：文件名必须是 ASCII。波斯/阿拉伯/印度等 locale 会用本地数字
+        // （如 ۱۲۳ 或 ١٢٣）格式化日期，产出非 ASCII 文件名，导致后续
+        // 分享/导入按路径查找失败。故固定 Locale.US。
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val file = tree.createFile("text/xml", "tplayer_backup_$stamp.xml")
           ?: return@withContext Result.failure(Exception("Failed to create backup file"))
 
@@ -182,7 +185,9 @@ class SettingsManager(
     serializer.attribute(
       null,
       ATTR_EXPORT_DATE,
-      SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()),
+      // #43：同文件名理由——导出日期写进 XML 属性，固定 ASCII 数字，
+      // 保证任何 locale 下导入方都能按原样解析回读。
+      SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()),
     )
 
     var exportedCount = 0
@@ -403,7 +408,9 @@ class SettingsManager(
   }
 
   fun getDefaultExportFilename(): String {
-    val dateFormat = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
+    // #43：文件名必须 ASCII。波斯/阿拉伯/印度等 locale 会用本地数字
+    // 格式化日期，产出非 ASCII 文件名，导致按路径查找/分享失败。固定 Locale.US。
+    val dateFormat = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
     return "mpvEx_settings_${dateFormat.format(Date())}.xml"
   }
 
