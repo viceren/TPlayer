@@ -314,7 +314,31 @@
 | 4. `UseKtx` 38 条 | ✅ 34 `toUri` + 6 `edit{}` + 1 `toColorInt`；显式声明 core-ktx（此前靠传递依赖） |
 | 5. `UnusedResources` 202 条 | ✅ **清零（150 → 0）**：删 149 string + 1 plurals（默认+中文，共 -2086 行）；删前排除动态引用，删后由 lint 抓出一处中文区遗漏的 plurals（真崩溃点） |
 | 6. 依赖类 30 条 | 🔶 第 1 批：版本目录归零 UseTomlInstead + patch/测试依赖升级（Room/Koin BOM/test/constraintlayout/org.json）。**大版本与语言/构建基建升级刻意不动**（Kotlin 2.5、AGP 9.5、compose-bom、core-ktx、okhttp、mockito-kotlin 6.x 等，理由见提交 2e96e2a） |
-| 7. Compose 语义类 32 条 | 🔶 `ModifierParameter` **13 处已清零**（基线 84→71）；`AutoboxingStateCreation` 第 1 批修 8 处热路径数值 state。剩 `AutoboxingStateValueProperty`(5)/`ConfigurationScreenWidthHeight`(7)/`PluralsCandidate`(7) |
+| 7. Compose 语义类 32 条 | ✅ **已清零（基线 84→46，共 12 轮见下）**：`ModifierParameter`(13) `AutoboxingStateCreation`(9) `AutoboxingStateValueProperty`(5) `ConfigurationScreenWidthHeight`(7) `PluralsCandidate`(7) `ComposableNaming`(1) `TypographyDashes`(1) `NonObservableLocale`(1) `ConstantLocale`(1) `InflateParams`(1) `UseKtx`(1) |
+
+**第 5–12 批明细（基线 84 → 46）：**
+
+| 提交 | 项目 | 要点 |
+|---|---|---|
+| `ef5da79` | 崩溃处理器 + 装箱 | `GlobalExceptionHandler` 修两个真实缺陷（`exitProcess(0)` 把崩溃伪装成正常退出；不链接默认 handler 导致无声消失）；`AutoboxingStateCreation` 修 8 处热路径数值 state |
+| `2e96e2a` | 依赖治理第 1 批 | `UseTomlInstead` 清零（6 处硬编码坐标入目录）；Room/Koin BOM/test/constraintlayout/org.json 升级 |
+| `27f9a1f` | `ModifierParameter` 清零 13 处 | 9 个文件，modifier 移到第一个可选参数位；确认全用命名参数故零行为影响 |
+| `4be231b` | `ConfigurationScreenWidthHeight` 清零 7 处 | 真实多窗口 bug 类：屏幕尺寸 vs 窗口尺寸；顺带修 5 处 `AutoboxingStateValueProperty`（`.value`→`.intValue`） |
+| `a77852a` | `PluralsCandidate` 清零 7 处 | string+%d → plurals，修英文下 "1 subtitles" 复数错误；中文同步 |
+| `f1370e0` | 零星 5 项 | `InflateParams`/`ConstantLocale`(真 bug)/`ComposableNaming`/`AutoboxingStateCreation`/`UseKtx` + `TypographyDashes` |
+| `d791d4d` | `NonObservableLocale` | 上一条改法的收尾：locale 改走 `LocalConfiguration`（CompositionLocal） |
+
+**当前基线 46 条 = 全部为"经评估后刻意保留"**：
+
+| 类别 | 数量 | 保留理由 |
+|---|---|---|
+| `DefaultLocale` | 18 | 用户可见展示（日期 `MMM dd`、时长、文件大小、`lowercase` 排序）——**有意本地化**，改成 `Locale.US` 反而是 bug |
+| `GradleDependency` + `NewerVersionAvailable` + `AndroidGradlePluginVersion` | 19 | 需联网回归或整包语言版本升级（Kotlin 2.5、AGP 9.5、compose-bom、core-ktx、okhttp、mockito-kotlin 6.x 等），逐项理由见 `2e96e2a` |
+| `TrustAllX509TrustManager` ×2 | 2 | 第三方：BouncyCastle 内部 `org.bouncycastle.est.jcajce.JcaJceUtils$1/$2`，本源码对 `org.bouncycastle` 引用数为 0；该库无法移除（JCE Provider 反射注册）。**不全局抑制**——会掩盖将来自己代码里的真问题 |
+| `InsecureBaseConfiguration` / `AcceptsUserCertificates` | 2 | 产品决策：SMB/FTP 明文流与 NAS 自签名证书必需 |
+| `SelectedPhotoAccess` | 1 | Android 14+ 部分照片访问是功能取舍，非缺陷 |
+| `ObsoleteSdkInt` | 1 | `res/mipmap-anydpi-v26`：lint 建议的改法实测会让 AAPT2 报 `mipmap/ic_launcher not found`（自适应图标的 `-v26` 限定符不能仅凭 minSdk>=26 删除） |
+| `AppLinkWarning` / `AppBundleLocaleChanges` / `ChromeOsAbiSupport` | 3 | 分别是 AppLink 校验已主动关闭、动态语言切换与 bundle 分发、arm64-only 的有意取舍 |
 | 6. 依赖类 30 条 | 待做（与 #37 联动） |
 | 7. Compose 语义类 32 条 | 待做 |
 
