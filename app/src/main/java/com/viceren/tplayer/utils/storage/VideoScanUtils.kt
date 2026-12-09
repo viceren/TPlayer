@@ -9,6 +9,7 @@ import android.os.storage.StorageVolume
 import android.provider.MediaStore
 import android.util.Log
 import com.viceren.tplayer.domain.media.model.Video
+import com.viceren.tplayer.utils.FormatUtils
 import com.viceren.tplayer.utils.media.MediaInfoOps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -279,48 +280,18 @@ object VideoScanUtils {
     
     // Formatting utilities
     
-    private fun formatDuration(durationMs: Long): String {
-        if (durationMs <= 0) return "0s"
-        
-        val seconds = durationMs / 1000
-        val hours = seconds / 3600
-        val minutes = (seconds % 3600) / 60
-        val secs = seconds % 60
-        
-        return when {
-            hours > 0 -> String.format(Locale.getDefault(), "%d:%02d:%02d", hours, minutes, secs)
-            minutes > 0 -> String.format(Locale.getDefault(), "%d:%02d", minutes, secs)
-            else -> "${secs}s"
-        }
-    }
+    private fun formatDuration(durationMs: Long): String =
+        // #43：统一到 FormatUtils（秒级展示变体：不足一分钟带 s 后缀）
+        FormatUtils.formatDurationSeconds(durationMs)
     
-    private fun formatFileSize(bytes: Long): String {
-        if (bytes <= 0) return "0 B"
-        val units = arrayOf("B", "KB", "MB", "GB", "TB")
-        val digitGroups = (log10(bytes.toDouble()) / log10(1024.0)).toInt()
-        return String.format(
-            Locale.getDefault(),
-            "%.1f %s",
-            bytes / 1024.0.pow(digitGroups.toDouble()),
-            units[digitGroups]
-        )
-    }
+    private fun formatFileSize(bytes: Long): String =
+        // #43：统一到 FormatUtils（原先 7 处几乎相同的重复实现）
+        FormatUtils.formatFileSize(bytes)
     
-    private fun formatResolution(width: Int, height: Int): String {
-        if (width <= 0 || height <= 0) return "--"
-        
-        return when {
-            width >= 7680 || height >= 4320 -> "4320p"
-            width >= 3840 || height >= 2160 -> "2160p"
-            width >= 2560 || height >= 1440 -> "1440p"
-            width >= 1920 || height >= 1080 -> "1080p"
-            width >= 1280 || height >= 720 -> "720p"
-            width >= 854 || height >= 480 -> "480p"
-            width >= 640 || height >= 360 -> "360p"
-            width >= 426 || height >= 240 -> "240p"
-            else -> "${height}p"
-        }
-    }
+    private fun formatResolution(width: Int, height: Int): String =
+        // #43：统一到 FormatUtils；此处的粒度档位（240p/360p/480p）比
+        // FormatUtils 默认更细，故传 full 变体而不是默认的粗粒度档位。
+        FormatUtils.formatResolution(width, height, style = FormatUtils.ResolutionStyle.FINE)
 }
 
 /**

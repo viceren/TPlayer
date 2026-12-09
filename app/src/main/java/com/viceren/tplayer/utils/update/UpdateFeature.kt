@@ -34,6 +34,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.viceren.tplayer.BuildConfig
 import com.viceren.tplayer.R
+import com.viceren.tplayer.utils.FormatUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -532,12 +533,9 @@ private fun InfoRow(label: String, value: String) {
     }
 }
 
-private fun formatFileSize(size: Long, unknownLabel: String): String {
-    if (size <= 0) return unknownLabel
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
-    val digitGroups = (Math.log10(size.toDouble()) / Math.log10(1024.0)).toInt()
-    return String.format("%.1f %s", size / Math.pow(1024.0, digitGroups.toDouble()), units[digitGroups])
-}
+private fun formatFileSize(size: Long, unknownLabel: String): String =
+    // #43：统一到 FormatUtils（原先 7 处几乎相同的重复实现）
+    FormatUtils.formatFileSize(size, unknownLabel = unknownLabel)
 
 private fun formatDate(dateString: String): String {
     return try {
