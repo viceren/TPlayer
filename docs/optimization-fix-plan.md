@@ -328,17 +328,37 @@
 | `f1370e0` | 零星 5 项 | `InflateParams`/`ConstantLocale`(真 bug)/`ComposableNaming`/`AutoboxingStateCreation`/`UseKtx` + `TypographyDashes` |
 | `d791d4d` | `NonObservableLocale` | 上一条改法的收尾：locale 改走 `LocalConfiguration`（CompositionLocal） |
 
-**当前基线 46 条 = 全部为"经评估后刻意保留"**：
+**当前基线 40 条 = 全部为"经评估后刻意保留"**：
 
 | 类别 | 数量 | 保留理由 |
 |---|---|---|
-| `DefaultLocale` | 18 | 用户可见展示（日期 `MMM dd`、时长、文件大小、`lowercase` 排序）——**有意本地化**，改成 `Locale.US` 反而是 bug |
-| `GradleDependency` + `NewerVersionAvailable` + `AndroidGradlePluginVersion` | 19 | 需联网回归或整包语言版本升级（Kotlin 2.5、AGP 9.5、compose-bom、core-ktx、okhttp、mockito-kotlin 6.x 等），逐项理由见 `2e96e2a` |
+| `DefaultLocale` | 15 | 用户可见展示（日期 `MMM dd`、时长、文件大小、`lowercase` 排序）——**有意本地化**，改成 `Locale.US` 反而是 bug |
+| `GradleDependency`(10) + `NewerVersionAvailable`(5) + `AndroidGradlePluginVersion`(1) | 16 | 需联网回归或整包语言版本升级（Kotlin 2.5、AGP 9.5、compose-bom、core-ktx、okhttp、mockito-kotlin 6.x 等），逐项理由见 `2e96e2a` |
 | `TrustAllX509TrustManager` ×2 | 2 | 第三方：BouncyCastle 内部 `org.bouncycastle.est.jcajce.JcaJceUtils$1/$2`，本源码对 `org.bouncycastle` 引用数为 0；该库无法移除（JCE Provider 反射注册）。**不全局抑制**——会掩盖将来自己代码里的真问题 |
 | `InsecureBaseConfiguration` / `AcceptsUserCertificates` | 2 | 产品决策：SMB/FTP 明文流与 NAS 自签名证书必需 |
 | `SelectedPhotoAccess` | 1 | Android 14+ 部分照片访问是功能取舍，非缺陷 |
 | `ObsoleteSdkInt` | 1 | `res/mipmap-anydpi-v26`：lint 建议的改法实测会让 AAPT2 报 `mipmap/ic_launcher not found`（自适应图标的 `-v26` 限定符不能仅凭 minSdk>=26 删除） |
 | `AppLinkWarning` / `AppBundleLocaleChanges` / `ChromeOsAbiSupport` | 3 | 分别是 AppLink 校验已主动关闭、动态语言切换与 bundle 分发、arm64-only 的有意取舍 |
+
+---
+
+## 迭代 43-48 汇总（FormatUtils / 播放状态 / 依赖第 2 批）
+
+| 迭代 | 内容 | 收益 |
+|---|---|---|
+| 43 | `utils/FormatUtils.kt` 新建 | 合并 7 处 `formatFileSize` + 6 处 `formatDuration` + 7 处 `formatResolution`；**修掉原实现的竖屏分辨率误判** |
+| 44-46 | 调用点迁移 | 11 处改为委托，7 处差异化实现有意保留（风格是 UI 设计，已逐处注明理由）；`FINE` 补 144p 档 |
+| 47 | 播放状态域纯逻辑 | `calculateSavePosition` / `isMarkedWatched` 抽出 + 14 单测（固定"偏好关闭保留旧值""距结尾 1 秒算看完""看过永不回退"等边界） |
+| 48 | 依赖治理第 2 批 | reorderable 3.1.0 / immutable-collections 0.5.2 / serialization-json 1.13.0；升级前先联网核实版本存在 |
+
+**单测 105 → 161**（+56，全部 JVM 单测，无 androidTest 依赖）。
+
+**#38 PlayerActivity 拆分的最终结论**：五个域中三个已抽出（Intent/URI 解析、
+MPV 资源同步、HTTP Header），两个经评估**不整域外移**（MPV Event Observers
+引用 22 个 Activity 字段、系统 UI flags 强耦合 window）——但改为按
+"抽纯逻辑 + 补单测"的方式持续推进：本轮新增 `resolveFilePathForHistory`、
+`isM3uUri`、`calculateSavePosition`、`isMarkedWatched`、`FormatUtils` 三个
+函数共 6 个可测单元，PlayerActivity 行数下降且测试覆盖率上升。
 | 6. 依赖类 30 条 | 待做（与 #37 联动） |
 | 7. Compose 语义类 32 条 | 待做 |
 
