@@ -459,3 +459,65 @@ internal fun isM3uUri(uriString: String): Boolean {
     lower.contains(".m3u8?") ||
     lower.contains(".m3u?")
 }
+
+/**
+ * 计算退出时要保存的播放位置（#38：抽自 PlayerActivity.calculateSavePosition）。
+ *
+ * 语义（三个易错点都有单测固定）：
+ * 1. 用户关闭"退出时保存进度"时，**保留旧值**而非写 0——否则重新打开会从头播。
+ * 2. 保存的前提是 `pos < duration - 1`：距结尾不足 1 秒算"已看完"，
+ *    写 0 让下次从头播（符合"看完的不续播"直觉）。
+ * 3. duration <= 0（元数据还没拿到，如网络流慢加载）时 pos 也 < duration-1
+ *    不成立，返回 0——此时不该保存一个可能是 0 的进度。
+ *
+ * @param savePositionOnQuit 用户偏好："退出时保存进度"
+ * @param pos 当前位置（秒）
+ * @param duration 总时长（秒）；<= 0 表示未知
+ * @param oldLastPosition 上次保存的位置；偏好关闭或当前位置无效时回退到它
+ */
+internal fun calculateSavePosition(
+  savePositionOnQuit: Boolean,
+  pos: Int,
+  duration: Int,
+  oldLastPosition: Int,
+): Int {
+  if (!savePositionOnQuit) return oldLastPosition
+  // 只接受"明显没看完"的位置：距结尾至少还有 1 秒
+  return if (pos < duration - 1) pos else 0
+}
+
+/**
+ * 判断该视频是否算"已看过"（#38：抽自 PlayerActivity.saveVideoPlaybackState 的
+ * `hasBeenWatched` 计算，原为 12 行内联表达式，无法单测）。
+ *
+ * 满足任一条件即视为已看过：
+ * 1. 当前进度已达用户阈值（百分比，如 90%）
+ * 2. 已播放到距结尾不足 1 秒（视为看完，容忍 float 误差）
+ * 3. 本次会话的保存进度已达阈值（退出时保存的是"中途"位置的情况）
+ * 4. 上次保存时就已标记为已看过（**单调不回退**：一旦看过永远显示看过）
+ *
+ * @param durationSeconds 总时长（秒）；<= 0 时进度类判定全部不成立
+ * @param currentPos 当前位置（秒）
+ * @param lastPosition 本次要保存的位置（秒）
+ * @param watchedThresholdPercent 用户偏好阈值（0-100）
+ * @param alreadyWatched 旧记录里是否已标记已看过
+ */
+internal fun isMarkedWatched(
+  durationSeconds: Int,
+  currentPos: Int,
+  lastPosition: Int,
+  watchedThresholdPercent: Int,
+  alreadyWatched: Boolean,
+): Boolean {
+  if (durationSeconds <= 0) return alreadyWatched
+
+  val threshold = watchedThresholdPercent / 100f
+  val progress = currentPos.toFloat() / durationSeconds
+  val lastProgress = lastPosition.toFloat() / durationSeconds
+
+  val isFinished = currentPos >= durationSeconds - 1
+  val reachedThreshold = progress >= threshold
+  val lastReachedThreshold = lastProgress >= threshold
+
+  return reachedThreshold || isFinished || lastReachedThreshold || alreadyWatched
+}

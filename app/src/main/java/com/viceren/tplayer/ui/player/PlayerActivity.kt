@@ -2071,22 +2071,14 @@ class PlayerActivity :
             timeRemaining = timeRemaining,
             externalSubtitles = capturedExternalSubtitles,
             hasBeenWatched = run {
-              val watchedThreshold = browserPreferences.watchedThreshold.get()
-              val durationSeconds = duration.toFloat()
-              val currentPos = viewModel.pos ?: 0
-              
-              // Check if we are at the end (effectively watched)
-              // Using a small buffer (1s) to account for float inaccuracies or near-end stops
-              val isFinished = (durationSeconds > 0) && (currentPos >= durationSeconds - 1)
-
-              val progress = if (durationSeconds > 0) currentPos.toFloat() / durationSeconds else 0f
-              val isCurrentlyWatched = progress >= (watchedThreshold / 100f)
-              
-              // Also check lastPosition in case we are saving partway through (though lastPosition might be 0 if finished)
-              val oldProgress = if (durationSeconds > 0) lastPosition.toFloat() / durationSeconds else 0f
-              val wasWatchedThisSession = oldProgress >= (watchedThreshold / 100f)
-
-              isCurrentlyWatched || isFinished || wasWatchedThisSession || (oldState?.hasBeenWatched == true)
+              // #38：抽到 PlayerUtils.isMarkedWatched（原为 12 行内联表达式，无法单测）
+              isMarkedWatched(
+                durationSeconds = duration,
+                currentPos = viewModel.pos ?: 0,
+                lastPosition = lastPosition,
+                watchedThresholdPercent = browserPreferences.watchedThreshold.get(),
+                alreadyWatched = oldState?.hasBeenWatched == true,
+              )
             },
           ),
         )
@@ -2105,15 +2097,15 @@ class PlayerActivity :
    * @param oldState Previous playback state if it exists
    * @return Position in seconds to save
    */
-  private fun calculateSavePosition(oldState: PlaybackStateEntity?): Int {
-    if (!playerPreferences.savePositionOnQuit.get()) {
-      return oldState?.lastPosition ?: 0
-    }
-
-    val pos = viewModel.pos ?: 0
-    val duration = viewModel.duration ?: 0
-    return if (pos < duration - 1) pos else 0
-  }
+  private fun calculateSavePosition(oldState: PlaybackStateEntity?): Int =
+    // #38：抽到 PlayerUtils.calculateSavePosition（原实现与 hasBeenWatched 判定
+    // 都有多个易错边界："偏好关闭时保留旧值"、"距结尾 1 秒内算看完"）
+    com.viceren.tplayer.ui.player.calculateSavePosition(
+      savePositionOnQuit = playerPreferences.savePositionOnQuit.get(),
+      pos = viewModel.pos ?: 0,
+      duration = viewModel.duration ?: 0,
+      oldLastPosition = oldState?.lastPosition ?: 0,
+    )
 
   /**
    * Loads and applies saved playback state from the database.
