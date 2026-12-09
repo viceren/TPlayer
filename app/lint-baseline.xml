@@ -19,7 +19,7 @@
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/viceren/tplayer/ui/player/controls/GestureHandler.kt"
-            line="1028"
+            line="1033"
             column="5"/>
     </issue>
 
@@ -30,7 +30,7 @@
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/viceren/tplayer/ui/player/controls/GestureHandler.kt"
-            line="1030"
+            line="1035"
             column="5"/>
     </issue>
 
@@ -96,7 +96,7 @@
         errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/viceren/tplayer/ui/player/controls/PlayerControls.kt"
-            line="581"
+            line="582"
             column="29"/>
     </issue>
 
@@ -107,7 +107,7 @@
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/viceren/tplayer/ui/player/controls/PlayerControls.kt"
-            line="599"
+            line="600"
             column="24"/>
     </issue>
 
@@ -219,17 +219,6 @@
             file="src/main/AndroidManifest.xml"
             line="120"
             column="14"/>
-    </issue>
-
-    <issue
-        id="DefaultUncaughtExceptionDelegation"
-        message="Must call `getDefaultUncaughtExceptionHandler()` to get the existing handler, and call `existingHandler.uncaughtException(thread, throwable)` from your new handler"
-        errorLine1="    Thread.setDefaultUncaughtExceptionHandler(GlobalExceptionHandler(applicationContext, CrashActivity::class.java))"
-        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/App.kt"
-            line="46"
-            column="5"/>
     </issue>
 
     <issue
@@ -944,94 +933,6 @@
         message="This folder configuration (`v26`) is unnecessary; `minSdkVersion` is 35. Merge all the resources in this folder into `mipmap-anydpi`.">
         <location
             file="src/main/res/mipmap-anydpi-v26"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
-        errorLine1="    var downloadProgress by remember { mutableStateOf(0f) }"
-        errorLine2="                                       ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/controls/components/sheets/AiSubtitleDialog.kt"
-            line="56"
-            column="40"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
-        errorLine1="  var dynamicSpeedStartX by remember { mutableStateOf(0f) }"
-        errorLine2="                                       ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/controls/GestureHandler.kt"
-            line="118"
-            column="40"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
-        errorLine1="  var dynamicSpeedStartValue by remember { mutableStateOf(2f) }"
-        errorLine2="                                           ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/controls/GestureHandler.kt"
-            line="119"
-            column="44"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
-        errorLine1="  var lastAppliedSpeed by remember { mutableStateOf(2f) }"
-        errorLine2="                                     ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/controls/GestureHandler.kt"
-            line="120"
-            column="38"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
-        errorLine1="  var tapCount by remember { mutableStateOf(0) }"
-        errorLine2="                             ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/controls/GestureHandler.kt"
-            line="132"
-            column="30"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableLongStateOf` instead of `mutableStateOf`"
-        errorLine1="  var lastTapTime by remember { mutableStateOf(0L) }"
-        errorLine2="                                ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/controls/GestureHandler.kt"
-            line="133"
-            column="33"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
-        errorLine1="  var scaleTarget by remember { mutableStateOf(1f) }"
-        errorLine2="                                ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/controls/GestureHandler.kt"
-            line="938"
-            column="33"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableLongStateOf` instead of `mutableStateOf`"
-        errorLine1="  var resetControlsTimestamp by remember { mutableStateOf(0L) }"
-        errorLine2="                                           ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/controls/PlayerControls.kt"
-            line="245"
-            column="44"/>
     </issue>
 
     <issue

@@ -53,7 +53,7 @@ fun AiSubtitleDialog(
     val editEnabled = !serviceState.running
 
     var downloadingModelId by remember { mutableStateOf<String?>(null) }
-    var downloadProgress by remember { mutableStateOf(0f) }
+    var downloadProgress by remember { mutableFloatStateOf(0f) }
     var downloadError by remember { mutableStateOf<String?>(null) }
     var downloadedFlags by remember { mutableStateOf(mapOf<String, Boolean>()) }
 

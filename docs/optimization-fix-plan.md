@@ -312,7 +312,7 @@
 | 2. `ObsoleteSdkInt` 52 条 | ✅ **已清零（52 → 1）**：三批共清理 **31 处**，剩余 1 处为 lint 建议不可行（详见下） |
 | 3. `DefaultLocale` 18 条 | ✅ **修 4 处真实 bug**，其余经评估为"有意本地化"保留（详见下） |
 | 4. `UseKtx` 38 条 | ✅ 34 `toUri` + 6 `edit{}` + 1 `toColorInt`；显式声明 core-ktx（此前靠传递依赖） |
-| 5. `UnusedResources` 202 条 | 待做（需人工甄别动态引用） |
+| 5. `UnusedResources` 202 条 | ✅ **清零（150 → 0）**：删 149 string + 1 plurals（默认+中文，共 -2086 行）；删前排除动态引用，删后由 lint 抓出一处中文区遗漏的 plurals（真崩溃点） |
 | 6. 依赖类 30 条 | 待做（与 #37 联动） |
 | 7. Compose 语义类 32 条 | 待做 |
 

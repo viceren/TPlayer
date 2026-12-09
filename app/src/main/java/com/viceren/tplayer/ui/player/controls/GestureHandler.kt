@@ -32,6 +32,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+// #43：AutoboxingStateCreation——这些 state 每帧触摸回调都会写/读，
+// 用基础类型特化 state 避免 java.lang.Integer/Long/Float 装箱与拆箱。
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -115,9 +120,9 @@ fun GestureHandler(
   val horizontalSwipeSensitivity by playerPreferences.horizontalSwipeSensitivity.collectAsState()
   var isLongPressing by remember { mutableStateOf(false) }
   var isDynamicSpeedControlActive by remember { mutableStateOf(false) }
-  var dynamicSpeedStartX by remember { mutableStateOf(0f) }
-  var dynamicSpeedStartValue by remember { mutableStateOf(2f) }
-  var lastAppliedSpeed by remember { mutableStateOf(2f) }
+  var dynamicSpeedStartX by remember { mutableFloatStateOf(0f) }
+  var dynamicSpeedStartValue by remember { mutableFloatStateOf(2f) }
+  var lastAppliedSpeed by remember { mutableFloatStateOf(2f) }
   var hasSwipedEnough by remember { mutableStateOf(false) }
   var longPressTriggeredDuringTouch by remember { mutableStateOf(false) }
   var isVerticalGestureActive by remember { mutableStateOf(false) }
@@ -129,8 +134,8 @@ fun GestureHandler(
   val coroutineScope = rememberCoroutineScope()
 
   // Isolated double-tap state tracking
-  var tapCount by remember { mutableStateOf(0) }
-  var lastTapTime by remember { mutableStateOf(0L) }
+  var tapCount by remember { mutableIntStateOf(0) }
+  var lastTapTime by remember { mutableLongStateOf(0L) }
   var lastTapPosition by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
   var lastTapRegion by remember { mutableStateOf<String?>(null) }
   var pendingSingleTapRegion by remember { mutableStateOf<String?>(null) }
@@ -935,7 +940,7 @@ fun DoubleTapToSeekOvals(
   val alpha by animateFloatAsState(if (amount == 0) 0f else 0.2f, label = "double_tap_animation_alpha")
 
   // Scale animation for text
-  var scaleTarget by remember { mutableStateOf(1f) }
+  var scaleTarget by remember { mutableFloatStateOf(1f) }
   val scale by animateFloatAsState(
       targetValue = scaleTarget,
       animationSpec = tween(durationMillis = 150),
