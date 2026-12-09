@@ -223,28 +223,6 @@
 
     <issue
         id="GradleDependency"
-        message="A newer version of androidx.navigation3:navigation3-runtime than 1.0.1 is available: 1.2.2"
-        errorLine1="navigation3 = &quot;1.0.1&quot;"
-        errorLine2="              ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="17"
-            column="15"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.navigation3:navigation3-ui than 1.0.1 is available: 1.2.2"
-        errorLine1="navigation3 = &quot;1.0.1&quot;"
-        errorLine2="              ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="17"
-            column="15"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
         message="A newer version of androidx.mediarouter:mediarouter than 1.6.0 is available: 1.9.0"
         errorLine1="mediarouter = &quot;1.6.0&quot;"
         errorLine2="              ~~~~~~~">
@@ -263,17 +241,6 @@
             file="../gradle/libs.versions.toml"
             line="43"
             column="87"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.core:core-ktx than 1.17.0 is available: 1.19.1"
-        errorLine1="androidx-core-ktx = { group = &quot;androidx.core&quot;, name = &quot;core-ktx&quot;, version = &quot;1.17.0&quot; }"
-        errorLine2="                                                                            ~~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="47"
-            column="77"/>
     </issue>
 
     <issue
@@ -329,17 +296,6 @@
             file="../gradle/libs.versions.toml"
             line="8"
             column="17"/>
-    </issue>
-
-    <issue
-        id="NewerVersionAvailable"
-        message="A newer version of com.squareup.okhttp3:okhttp than 5.3.2 is available: 5.5.1"
-        errorLine1="okhttp = &quot;5.3.2&quot;"
-        errorLine2="         ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="20"
-            column="10"/>
     </issue>
 
     <issue

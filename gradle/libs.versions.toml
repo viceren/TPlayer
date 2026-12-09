@@ -14,10 +14,10 @@ koin = "4.2.2"
 lazycolumnscrollbar = "2.2.0"
 nanohttpd = "2.3.1"
 room = "2.8.5"
-navigation3 = "1.0.1"
+navigation3 = "1.2.2"
 kotlinx-serialization = "1.13.0"
 accompanist = "0.37.3"
-okhttp = "5.3.2"
+okhttp = "5.5.1"
 sardineAndroid = "0.8"
 reorderable = "3.1.0"
 # #43：原为 build.gradle.kts 里硬编码坐标（lint UseTomlInstead），
@@ -44,7 +44,7 @@ saveable = { group = "androidx.compose.runtime", name = "runtime-saveable", vers
 # #43：代码已在使用其 KTX 扩展（androidx.core.net.toUri / core.content.edit /
 # core.graphics.toColorInt），此前靠传递依赖隐式引入——显式声明，
 # 避免上游某天调整传递关系后编译中断。
-androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version = "1.17.0" }
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version = "1.19.1" }
 # #41：安装 Baseline Profile；AGP 的 art-profile 任务在 release 时自动把
 # src/main/baseline-prof.txt 合成 baseline.prof 并打进 APK，运行时由本库安装。
 profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileInstaller" }
