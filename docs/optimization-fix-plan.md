@@ -342,7 +342,56 @@
 
 ---
 
-## 迭代 43-48 汇总（FormatUtils / 播放状态 / 依赖第 2 批）
+## 迭代 49-51 汇总（依赖第 3 批 / 重复逻辑扫描合并）
+
+**用一个"实现骨架哈希"扫描器找重复**（按括号配平取函数体 → 归一化标识符 → 哈希），
+命中并处理三组，另有多组经判定**应保留分开**：
+
+| 重复 | 处数 | 处理 |
+|---|---|---|
+| `getMimeType` | 3（Ftp/Smb/WebDav 各一份，字节级相同） | ✅ 合并为 `PlayerUtils.videoMimeType`，三处委托 |
+| `videoDisplaySize` | 2（GestureHandler 内，字节级相同） | ✅ 合并为 `PlayerUtils.videoDisplaySize`（改为传 viewWidth/viewHeight/videoAspect 的纯函数） |
+| `shouldSkipNetwork*Autoload` | 2（AudioOps / SubtitleOps，字节级相同） | ✅ 合并为 `PlayerUtils.shouldSkipNetworkAutoload`，内部复用 `isM3uUri` |
+
+**判定为"应保留分开"的**（对称 API，硬合并需传 flag 反而降可读性）：
+`findSubdirCaseInsensitive`/`findFileCaseInsensitive`（isDirectory vs isFile）、
+两个 ViewModel `factory`（各绑定自己的 VM 类型，合并需泛型反射）、
+`toggleMirroring`/`toggleVerticalFlip`、`setLoopA`/`setLoopB`、
+`frameStepForward`/`Backward`、`handleLeft/Right/Center`+Tap、
+`downloadXunleiSubtitle`/`downloadSubtitle`、`hideControls`/`autoHideControls`。
+
+**两次"合并引入回退、被测试当场抓住"（本轮最重要的经验）**：
+1. `shouldSkipNetworkAutoload`：原实现先 `lowercase` 再比 `== "network stream"`，
+   我直接比原名 → `"NETWORK STREAM"` 不再算占位符。
+2. `videoMimeType`：原实现 `substringAfterLast('.')` 遇到 `live.ts?token=x`
+   取到 `ts?token=x` → null。这次是**有意修复**（strip `?`/`#`），已在 KDoc 注明。
+
+由此新增一类测试：**等价性对照**——把原实现原样抄进测试做
+`legacyShouldSkip`，用 187 种输入组合逐一 assert 新旧一致。它证明的是
+"没有未预期的行为变化"，比人工列边界断言强得多。后续合并重复代码
+都应优先采用这种安全网。
+
+**另修两个自己引入的回归**：
+- lint 基线漏过滤：把坐标移进 `libs.versions.toml` 后，`GradleDependency`
+  警告改报在 toml 上，基线条目的 file path 失效 → 冒出 2 个"新"告警。
+  重建基线吸收。**教训：移动声明位置会让基线的 file path 失效**，
+  这是 stale 基线问题的另一个面目。
+- 构建故障归因错误（迭代 21/24/41 都误判过）：`mergeStandardDebugAndroidTestAssets`
+  反复报"另一个程序正在使用此文件"，本轮一度改构建配置又回滚。最终证据：
+  两个相关文件都能被独占打开（未锁）、`--rerun-tasks`/`--stop`/删 intermediates
+  均无效，而 ps 显示一个跑了 4 小时、cpu=14408s 的**陈旧 daemon**；
+  `Stop-Process` 杀掉后立刻成功。**遇到它先查 `Get-Process java` 的 start time
+  与 cpu，杀掉长时间运行的 daemon 再试，而不是改构建配置。**
+
+**依赖治理第 3 批**：AGP 9.1.0→9.1.1（patch）、appcompat/media 1.7.1→1.8.0、
+material-views 1.13.0→1.14.0。升级前均用 `Invoke-WebRequest` 核实版本存在。
+另确认 `runtime-saveable` 的硬编码版本无法去掉——compose-bom（2026.03.00 与
+2026.12.00）的 POM 都不管理该 artifact。
+
+**累计**：lint 基线 **437 → 37**（-91.5%）；单测 **105 → 179**（+74）；
+提交 **91 → 108**。
+
+---
 
 | 迭代 | 内容 | 收益 |
 |---|---|---|
