@@ -150,4 +150,91 @@ class VideoMimeTypeAndDisplaySizeTest {
     assertEquals((1920f / (21f / 9f)), h, 0.01f)
     assertTrue("高度应小于视图高度（留黑边）", h < 1080f)
   }
+
+  // ---------- shouldSkipNetworkAutoload ----------
+
+  @Test
+  fun skipsAutoloadForPlaylistPaths() {
+    // 播放列表不是单个媒体，按它找同名字幕/音轨无意义
+    assertTrue(shouldSkipNetworkAutoload("http://a/live.m3u8", "Live"))
+    assertTrue(shouldSkipNetworkAutoload("http://a/live.m3u", "Live"))
+    assertTrue(shouldSkipNetworkAutoload("http://a/live.m3u8?token=x", "Live"))
+    assertTrue(shouldSkipNetworkAutoload("http://a/b.mp4", "movie.m3u"))
+  }
+
+  @Test
+  fun skipsAutoloadForGenericNames() {
+    // 文件名为空或占位符时无法构造媒体名
+    assertTrue(shouldSkipNetworkAutoload("http://a/movie.mp4", ""))
+    assertTrue(shouldSkipNetworkAutoload("http://a/movie.mp4", "network stream"))
+  }
+
+  @Test
+  fun doesNotSkipAutoloadForRealMedia() {
+    // 常规网络媒体：不该跳过
+    assertTrue(
+      "常规 mp4 应继续自动加载",
+      !shouldSkipNetworkAutoload("http://a/movie.mp4", "movie.mp4"),
+    )
+    assertTrue(
+      "smb 路径不该跳过",
+      !shouldSkipNetworkAutoload("smb://nas/share/movie.mkv", "movie.mkv"),
+    )
+  }
+
+  @Test
+  fun skipDecisionIsCaseInsensitive() {
+    assertTrue(shouldSkipNetworkAutoload("http://a/LIVE.M3U8", "Live"))
+    assertTrue(shouldSkipNetworkAutoload("http://a/movie.mp4", "NETWORK STREAM"))
+  }
+
+  /**
+   * 等价性保护：把 AudioOps/SubtitleOps 的**原实现**抄一份在这里做对照，
+   * 确保合并没有改变任何输入的行为（本轮已实测抓到一次大小写回退）。
+   *
+   * 这是"合并重复代码"时最该有的安全网——比逐条猜边界断言更可靠。
+   */
+  private fun legacyShouldSkip(videoFilePath: String, videoFileName: String): Boolean {
+    val p = videoFilePath.lowercase()
+    val n = videoFileName.lowercase()
+
+    val looksLikePlaylist =
+      p.endsWith(".m3u") || p.endsWith(".m3u8") ||
+        p.contains(".m3u?") || p.contains(".m3u8?") ||
+        n.endsWith(".m3u") || n.endsWith(".m3u8")
+
+    val genericName = n.isBlank() || n == "network stream"
+
+    return looksLikePlaylist || genericName
+  }
+
+  @Test
+  fun skipDecisionMatchesLegacyImplementation() {
+    val paths = listOf(
+      "", " ", "noext", "trailing.", ".mp4",
+      "/storage/a.mkv", "smb://nas/share/a.mp4",
+      "http://a/live.m3u", "http://a/live.m3u8", "http://a/live.m3u8?token=x",
+      "http://a/movie.mp4", "fd://123", "content://media/1",
+      "/storage/.m3u-backup/x.mp4", "/storage/my.m3u.recording.mp4",
+    )
+    val names = listOf(
+      "", " ", "network stream", "NETWORK STREAM", "Network Stream",
+      "movie.mp4", "Live", "a.mkv", "a.m3u", "a.M3U8", "x",
+    )
+
+    var compared = 0
+    for (p in paths) {
+      for (n in names) {
+        val expected = legacyShouldSkip(p, n)
+        val actual = shouldSkipNetworkAutoload(p, n)
+        assertEquals(
+          "输入不匹配: path='$p' name='$n'  legacy=$expected new=$actual",
+          expected,
+          actual,
+        )
+        compared++
+      }
+    }
+    assertTrue("应覆盖足够多的组合，实际 $compared", compared >= 150)
+  }
 }

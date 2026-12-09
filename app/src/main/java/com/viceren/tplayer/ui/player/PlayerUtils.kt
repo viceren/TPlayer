@@ -461,6 +461,36 @@ internal fun isM3uUri(uriString: String): Boolean {
 }
 
 /**
+ * 网络流的字幕/音轨自动加载是否应该跳过（#38：合并 AudioOps 与 SubtitleOps
+ * 里两份**字节级完全相同**的 `shouldSkipNetwork*Autoload`）。
+ *
+ * 跳过条件（两者都适用，且与字幕/音轨无关，故合并）：
+ * 1. 路径或文件名看起来是 M3U/M3U8 播放列表——这类"文件"是列表而非
+ *    单个媒体，按它找同名字幕/音轨没有意义
+ * 2. 文件名是空或占位符（"network stream"）——无法据此构造媒体名
+ *
+ * @param videoFilePath 视频路径或 URL
+ * @param videoFileName 视频显示名（可能是占位符）
+ */
+internal fun shouldSkipNetworkAutoload(
+  videoFilePath: String,
+  videoFileName: String,
+): Boolean {
+  // 原实现对 fileName 也做 lowercase 再比较，这里保持该行为
+  // （"NETWORK STREAM" 同样应视为占位符）。
+  val lowerName = videoFileName.lowercase()
+
+  val looksLikePlaylist =
+    isM3uUri(videoFilePath) ||
+      lowerName.endsWith(".m3u") ||
+      lowerName.endsWith(".m3u8")
+
+  val genericName = videoFileName.isBlank() || lowerName == "network stream"
+
+  return looksLikePlaylist || genericName
+}
+
+/**
  * 计算退出时要保存的播放位置（#38：抽自 PlayerActivity.calculateSavePosition）。
  *
  * 语义（三个易错点都有单测固定）：

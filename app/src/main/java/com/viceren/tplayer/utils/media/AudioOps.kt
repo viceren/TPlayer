@@ -19,19 +19,10 @@ object AudioOps : KoinComponent {
   private val networkRepository: NetworkRepository by inject()
   private val mpv: com.viceren.tplayer.ui.player.MpvGateway by inject()
 
-  private fun shouldSkipNetworkAudioAutoload(videoFilePath: String, videoFileName: String): Boolean {
-    val p = videoFilePath.lowercase(Locale.getDefault())
-    val n = videoFileName.lowercase(Locale.getDefault())
-
-    val looksLikePlaylist =
-      p.endsWith(".m3u") || p.endsWith(".m3u8") ||
-        p.contains(".m3u?") || p.contains(".m3u8?") ||
-        n.endsWith(".m3u") || n.endsWith(".m3u8")
-
-    val genericName = n.isBlank() || n == "network stream"
-
-    return looksLikePlaylist || genericName
-  }
+  private fun shouldSkipNetworkAudioAutoload(videoFilePath: String, videoFileName: String): Boolean =
+    // #38：统一到 PlayerUtils.shouldSkipNetworkAutoload
+    // （AudioOps/SubtitleOps 两份字节级完全相同）
+    com.viceren.tplayer.ui.player.shouldSkipNetworkAutoload(videoFilePath, videoFileName)
 
   suspend fun autoloadAudio(
     videoFilePath: String,
