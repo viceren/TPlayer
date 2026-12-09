@@ -39,11 +39,8 @@ object SubtitleExportStore {
         put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath.trimEnd('/'))
         put(MediaStore.MediaColumns.IS_PENDING, 1)
       }
-      val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-      } else {
-        MediaStore.Files.getContentUri("external")
-      }
+      // minSdk 35 (>= Q)：Downloads.getContentUri(VOLUME_EXTERNAL_PRIMARY) 恒定可用，#43
+      val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
       val uri = resolver.insert(collection, values) ?: return null
       resolver.openOutputStream(uri)?.use { it.write(bytes) } ?: run {
         resolver.delete(uri, null, null)

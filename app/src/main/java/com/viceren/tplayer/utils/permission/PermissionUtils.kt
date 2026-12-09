@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContentValues
 import android.net.Uri
-import android.os.Build
 import android.provider.MediaStore
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -78,7 +77,8 @@ object PermissionUtils {
     context: Context,
     uris: List<Uri>,
   ): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || uris.isEmpty()) return true
+    // minSdk 35 (>= R)：MediaStore.createWriteRequest 恒定可用，#43 移除版本判断
+    if (uris.isEmpty()) return true
     return withContext(Dispatchers.Main) {
       suspendCancellableCoroutine { continuation ->
         val launcher = mediaRequestLauncher ?: run {
@@ -99,7 +99,8 @@ object PermissionUtils {
     context: Context,
     uris: List<Uri>,
   ): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || uris.isEmpty()) return true
+    // minSdk 35 (>= R)：MediaStore.createDeleteRequest 恒定可用，#43 移除版本判断
+    if (uris.isEmpty()) return true
     return withContext(Dispatchers.Main) {
       suspendCancellableCoroutine { continuation ->
         val launcher = mediaRequestLauncher ?: run {
@@ -116,23 +117,13 @@ object PermissionUtils {
     }
   }
   /**
-   * Returns READ_EXTERNAL_STORAGE permission for all Android versions.
-   * On Android 11+, MANAGE_EXTERNAL_STORAGE provides full file access.
+   * Returns the media read permission required by the current system.
+   *
+   * minSdk 35 (>= TIRAMISU)：恒定请求 READ_MEDIA_VIDEO。#43 移除了原本
+   * "Android 9 以下请求 WRITE_EXTERNAL_STORAGE / 其他请求 READ_EXTERNAL_STORAGE"
+   * 的版本分支——minSdk 之下它们均不可达。
    */
-  fun getStoragePermission(): String =
-    when {
-      Build.VERSION.SDK_INT <= Build.VERSION_CODES.P -> {
-        // Android 9 and below need WRITE permission to create folders/files (e.g., mpvsnaps)
-        android.Manifest.permission.WRITE_EXTERNAL_STORAGE
-      }
-
-      Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
-        // Android 13+: request media-specific permission
-        android.Manifest.permission.READ_MEDIA_VIDEO
-      }
-
-      else -> android.Manifest.permission.READ_EXTERNAL_STORAGE
-    }
+  fun getStoragePermission(): String = android.Manifest.permission.READ_MEDIA_VIDEO
 
   /**
    * Creates a permission state for storage access.
@@ -167,28 +158,11 @@ object PermissionUtils {
       }
     }
 
-    // Wrap permission state to consider MANAGE_EXTERNAL_STORAGE on Android 11+
+    // Wrap permission state to consider MANAGE_EXTERNAL_STORAGE
+    // （minSdk 35 >= R，MANAGE_EXTERNAL_STORAGE 路径恒定可用，#43）
     val effectivePermissionState =
       remember(permissionState.status, lifecycleTrigger) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-          if (android.os.Environment.isExternalStorageManager()) {
-            object : PermissionState {
-              override val permission = permissionState.permission
-              override val status = PermissionStatus.Granted
-
-              override fun launchPermissionRequest() = permissionState.launchPermissionRequest()
-            }
-          } else {
-            object : PermissionState {
-              override val permission = permissionState.permission
-              override val status = PermissionStatus.Denied(false)
-
-              override fun launchPermissionRequest() = permissionState.launchPermissionRequest()
-            }
-          }
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-          android.os.Environment.isExternalStorageManager()
-        ) {
+        if (android.os.Environment.isExternalStorageManager()) {
           object : PermissionState {
             override val permission = permissionState.permission
             override val status = PermissionStatus.Granted
@@ -196,7 +170,12 @@ object PermissionUtils {
             override fun launchPermissionRequest() = permissionState.launchPermissionRequest()
           }
         } else {
-          permissionState
+          object : PermissionState {
+            override val permission = permissionState.permission
+            override val status = PermissionStatus.Denied(false)
+
+            override fun launchPermissionRequest() = permissionState.launchPermissionRequest()
+          }
         }
       }
 
@@ -220,11 +199,8 @@ object PermissionUtils {
      * Check if MANAGE_EXTERNAL_STORAGE permission is available and granted
      */
     private fun hasManageStoragePermission(): Boolean =
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        android.os.Environment.isExternalStorageManager()
-      } else {
-        true // Pre-Android 11 devices don't need this permission
-      }
+      // minSdk 35 (>= R)：恒定查询 MANAGE_EXTERNAL_STORAGE，#43
+      android.os.Environment.isExternalStorageManager()
 
     /**
      * Delete videos using direct file operations (requires MANAGE_EXTERNAL_STORAGE on Android 11+)
@@ -289,7 +265,8 @@ object PermissionUtils {
         val contentVideos = videos.filter { it.uri.scheme == "content" }
         val fileVideos = videos.filter { it.uri.scheme != "content" }
 
-        if (contentVideos.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        // minSdk 35 (>= R)：createDeleteRequest 恒定可用，#43 移除冗余判断
+        if (contentVideos.isNotEmpty()) {
           val granted = requestDeleteAccess(context, contentVideos.map { it.uri })
           if (granted) {
             contentVideos.forEach { video ->
@@ -420,12 +397,11 @@ object PermissionUtils {
             return@withContext renameVideoDirectly(context, video, newDisplayName)
           }
 
-          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val granted = requestWriteAccess(context, listOf(video.uri))
-            if (!granted) {
-              Log.w(TAG, "✗ Rename request denied/cancelled: ${video.displayName}")
-              return@withContext Result.failure(SecurityException("Rename permission denied"))
-            }
+          // minSdk 35 (>= R)：createWriteRequest 恒定可用，#43
+          val granted = requestWriteAccess(context, listOf(video.uri))
+          if (!granted) {
+            Log.w(TAG, "✗ Rename request denied/cancelled: ${video.displayName}")
+            return@withContext Result.failure(SecurityException("Rename permission denied"))
           }
 
           val values =

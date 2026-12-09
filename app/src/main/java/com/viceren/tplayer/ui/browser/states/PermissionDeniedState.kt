@@ -165,7 +165,7 @@ fun PermissionDeniedState(
         FilledTonalButton(
           onClick = {
             // Open All Files Access settings for Android 11+
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+              // minSdk 35 (>= R)：ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION 恒定可用，#43
               try {
                 val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
                 intent.data = Uri.parse("package:${context.packageName}")
@@ -175,10 +175,6 @@ fun PermissionDeniedState(
                 val intent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
                 context.startActivity(intent)
               }
-            } else {
-              // For older Android versions, use the regular permission request
-              onRequestPermission()
-            }
           },
           modifier =
             Modifier

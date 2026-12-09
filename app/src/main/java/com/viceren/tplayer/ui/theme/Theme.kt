@@ -237,7 +237,7 @@ fun MpvexTheme(content: @Composable () -> Unit) {
         // （如 6 个主题偏好重新发射）都会重跑一遍，代价很高
         val colorScheme = remember(context, appTheme, useDarkTheme, amoledMode, overridePrimary, overrideSecondary, overrideTertiary) {
           when {
-            appTheme.isDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            appTheme.isDynamic -> {
             when {
                 useDarkTheme && amoledMode -> {
                     dynamicDarkColorScheme(context).copy(

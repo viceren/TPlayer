@@ -309,29 +309,33 @@
 | 批次 | 状态 |
 |---|---|
 | 1. `updateLintBaseline` 重建 | ✅ 437 → 358；连带**清零 21 个 `LocalContextGetResourceValueCall` Error**（stale 基线掩盖的系统性错误簇） |
-| 2. `ObsoleteSdkInt` 52 条 | 🔶 进行中：已修 `UpdateFeature.getDeviceArchitecture`（1 处）；**剩余 20 处清单见下** |
+| 2. `ObsoleteSdkInt` 52 条 | 🔶 已清理 **19 处**（第 2 批）；剩余见下表 |
 | 3. `DefaultLocale` 18 条 | 待做 |
 | 4. `UseKtx` 40 条 | 待做 |
 | 5. `UnusedResources` 202 条 | 待做（需人工甄别动态引用） |
 | 6. 依赖类 30 条 | 待做（与 #37 联动） |
 | 7. Compose 语义类 32 条 | 待做 |
 
-**剩余 ObsoleteSdkInt 位置（grep 实测，共 20 处；minSdk=35 后 O/N/Q/R/S/TIRAMISU/UDC/VIC 全部恒真）：**
+**第 2 批已清理（19 处，minSdk=35 后 O/N/Q/R/S/TIRAMISU 均恒真）：**
 
-| 文件 | 行 | 判断 |
+`UpdateFeature.getDeviceArchitecture`、`PermissionUtils`（6 处，含**发现一处复制粘贴产生的不可达 else-if 分支**）、`CopyPasteOps`（3）、`VideoScanUtils`、`PermissionDeniedState`、`MPVPipHelper`（2）、`MediaPlaybackService`（3）、`SubtitleExportStore`、`AiSubtitleDialog`、`AiSubtitleService`、`Theme`、`MediaInfoActivity`、`ThumbnailRepository`、`FrameNavigationSheet`。
+
+**清理方式**：多为 `if (SDK_INT >= X) { A } else { B }`，改法是**保留 A、删 else 与判断**；`PermissionUtils` 的 `when` 整体重构为无条件路径。清理中发现并修正了三处真实缺陷：
+- `PermissionUtils.handleStoragePermission` 有 `if (SDK_INT >= R) {...} else if (SDK_INT >= R && ...)` 的不可达分支（复制粘贴）
+- `MemoryPlaybackService` 两个 `stopForeground` 分支在删除 else 时会连带吃掉紧随的 `} catch`（已恢复）
+
+**剩余位置（grep 实测，共 8 处，多数形如三元表达式，需保留 then）：**
+
+| 文件 | 行 | 形态 |
 |---|---|---|
-| `domain/ai/AiSubtitleService.kt` | 726 | `>= Q` |
-| `utils/storage/VideoScanUtils.kt` | 509 | `>= R` |
-| `utils/storage/SubtitleExportStore.kt` | 42 | `>= Q` |
-| `utils/permission/PermissionUtils.kt` | 129/173/189/223/292/423 | `>= TIRAMISU` / 6× `>= R` |
-| `ui/theme/Theme.kt` | 240 | `>= S` |
-| `utils/media/CopyPasteOps.kt` | 78/637/655 | `>= R` |
-| `ui/browser/states/PermissionDeniedState.kt` | 168 | `>= R` |
-| `ui/player/MPVPipHelper.kt` | 68/100 | `>= TIRAMISU` / `>= S` |
-| `ui/player/MediaPlaybackService.kt` | 177/491/541 | `>= Q` / 2× `>= N` |
-| `ui/player/controls/.../AiSubtitleDialog.kt` | 321 | `>= O` |
+| `ui/player/PlayerActivity.kt` | ~2354 | `if/else` 赋给 `playlistFromIntent` |
+| `ui/player/controls/.../PlaylistSheet.kt` | 162 | if/else（then 为 loadThumbnail） |
+| `domain/thumbnail/ThumbnailRepository.kt` | 425 | if/else（then 为 Size 重载） |
+| `ui/player/MPVView.kt` | 124 | 三元 `? 64 : 32` |
+| `ui/preferences/DecoderPreferencesScreen.kt` | 573 | `if (SDK_INT < TIRAMISU) return false` 恒假守卫 |
+| `presentation/crash/CrashActivity.kt` | 217 | **纯日志字符串，不要动** |
 
-**清理方式提醒**：这些多为 `if (SDK_INT >= X) { A } else { B }` 结构，正确改法是**保留 A 分支、删除 else 与判断**，而不是机械删判断行（会改变语义）。`PermissionUtils` 的 `when` 分支需整体重构为无条件路径。
+**教训（脚本化批量清理的风险）**：本批用脚本按行号批量替换，误删了 `PlayerActivity`/`PlayerViewModel`/`FrameNavigationSheet` 的相邻方法（按固定行号切片时连带覆盖）。已用 git 恢复受损文件并只保留合法改动。**后续批次应逐处用 AST/上下文确认后再改，或按函数边界而非绝对行号操作。**
 
 ---
 

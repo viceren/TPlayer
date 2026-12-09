@@ -723,11 +723,8 @@ class AiSubtitleService : Service() {
             .setContentIntent(activityPi)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.generic_cancel), pi)
             .build()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTI_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(NOTI_ID, notification)
-        }
+            // minSdk 35 (>= Q)：带 type 的 startForeground 重载恒定可用，#43
+        startForeground(NOTI_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
     private fun doneNotification(title: String) {

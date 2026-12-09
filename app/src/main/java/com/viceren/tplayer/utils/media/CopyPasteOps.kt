@@ -75,11 +75,11 @@ object CopyPasteOps {
    * Check if MANAGE_EXTERNAL_STORAGE permission is granted
    */
   fun hasManageStoragePermission(): Boolean =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      // minSdk 35 (>= R)：恒定查询 MANAGE_EXTERNAL_STORAGE，#43
       Environment.isExternalStorageManager()
-    } else {
-      true // Pre-Android 11 devices don't need this permission
-    }
+
+
+
 
   /**
    * Check if we can use direct file operations.
@@ -633,14 +633,14 @@ object CopyPasteOps {
   ): List<String> {
     val movedPaths = performScopedCopyOperation(context, videos, destinationPath)
 
-    val contentUrisToDelete =
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      // minSdk 35 (>= R)：createDeleteRequest 恒定可用，#43
+      val contentUrisToDelete =
         videos
           .filter { it.uri.scheme == "content" }
           .map { it.uri }
-      } else {
-        emptyList()
-      }
+
+
+
 
     if (contentUrisToDelete.isNotEmpty()) {
       val granted = PermissionUtils.requestScopedDeleteAccess(context, contentUrisToDelete)
@@ -652,11 +652,11 @@ object CopyPasteOps {
     videos.forEachIndexed { index, video ->
       val deleted =
         if (video.uri.scheme == "content") {
-          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            true
-          } else {
-            context.contentResolver.delete(video.uri, null, null) > 0
-          }
+          // minSdk 35 (>= R)：授权后删除必然成功，#43
+          true
+
+
+
         } else {
           val sourceFile = File(video.path)
           !sourceFile.exists() || sourceFile.delete()

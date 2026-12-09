@@ -361,7 +361,7 @@ class ThumbnailRepository(
     return withContext(Dispatchers.IO) {
       // Try MediaStore first
       val mediaStoreThumbnail = runCatching {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+          // minSdk 35 (>= Q)：ContentUris.withAppendedId 恒定可用，#43
           // Use modern API for Android Q+
           // Build proper MediaStore content URI
           val contentUri = android.content.ContentUris.withAppendedId(
@@ -376,34 +376,6 @@ class ThumbnailRepository(
           )
           android.util.Log.d("ThumbnailRepository", "MediaStore thumbnail generated successfully for ${video.displayName}")
           rotateIfNeeded(video, thumbnail)
-        } else {
-          // Use legacy API for older versions
-          android.util.Log.d("ThumbnailRepository", "Generating MediaStore thumbnail for ${video.displayName} using getThumbnail")
-          @Suppress("DEPRECATION")
-          val thumbnail = android.provider.MediaStore.Video.Thumbnails.getThumbnail(
-            context.contentResolver,
-            video.id,
-            android.provider.MediaStore.Video.Thumbnails.MINI_KIND,
-            null
-          )
-          if (thumbnail != null) {
-            // Scale to desired dimension
-            val scaled = Bitmap.createScaledBitmap(
-              thumbnail,
-              dimension,
-              (dimension * thumbnail.height) / thumbnail.width,
-              true
-            )
-            if (scaled != thumbnail) {
-              thumbnail.recycle()
-            }
-            android.util.Log.d("ThumbnailRepository", "MediaStore thumbnail generated successfully for ${video.displayName}")
-            rotateIfNeeded(video, scaled)
-          } else {
-            android.util.Log.w("ThumbnailRepository", "MediaStore returned null thumbnail for ${video.displayName}")
-            null
-          }
-        }
       }.onFailure { e ->
         android.util.Log.w("ThumbnailRepository", "MediaStore thumbnail failed for ${video.displayName}, will try ThumbnailUtils: ${e.message}")
       }.getOrNull()

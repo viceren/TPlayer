@@ -65,11 +65,8 @@ class MPVPipHelper(
       }
 
     val filter = IntentFilter(PIP_INTENTS_FILTER)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      activity.registerReceiver(pipReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-    } else {
-      activity.registerReceiver(pipReceiver, filter)
-    }
+    // minSdk 35 (>= TIRAMISU)：RECEIVER_NOT_EXPORTED 恒定可用，#43
+    activity.registerReceiver(pipReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
   }
 
   private fun unregisterPipReceiver() {
@@ -97,9 +94,9 @@ class MPVPipHelper(
           setSourceRectHint(calculateSourceRect(it))
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+          // minSdk 35 (>= S)：setAutoEnterEnabled 恒定可用，#43
           setAutoEnterEnabled(playerPreferences.pipAutoEnterOnHome.get())
-        }
+
 
         // Note: setAllowResize and setAllowMove are not available in Android SDK
         // These features require Android 14+ (API 34) and are not yet in the public SDK

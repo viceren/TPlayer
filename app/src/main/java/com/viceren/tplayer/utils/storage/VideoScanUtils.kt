@@ -506,11 +506,10 @@ object StorageVolumeUtils {
      */
     fun getVolumePath(volume: StorageVolume): String? {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val directory = volume.directory
-                if (directory != null) {
-                    return directory.absolutePath
-                }
+            // minSdk 35 (>= R)：volume.directory 是 API 30 公共属性，恒定可用，#43
+            val directory = volume.directory
+            if (directory != null) {
+                return directory.absolutePath
             }
 
             val method = volume.javaClass.getMethod("getPath")

@@ -174,11 +174,8 @@ class MediaPlaybackService :
     // Always start as foreground service with notification (like YouTube)
     try {
       val type =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+          // minSdk 35 (>= Q)：FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK 恒定可用，#43
           ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-        } else {
-          0
-        }
       ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), type)
       Log.d(TAG, "Foreground service started successfully")
     } catch (e: Exception) {
@@ -488,13 +485,11 @@ class MediaPlaybackService :
       
       // Stop foreground and remove notification explicitly
       try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-          stopForeground(STOP_FOREGROUND_REMOVE)
-        } else {
-          @Suppress("DEPRECATION")
-          stopForeground(true)
-        }
+        // minSdk 35 (>= N)：stopForeground(STOP_FOREGROUND_REMOVE) 恒定可用，#43
+        stopForeground(STOP_FOREGROUND_REMOVE)
+
       } catch (e: Exception) {
+
         Log.e(TAG, "Error stopping foreground", e)
       }
       
@@ -538,12 +533,9 @@ class MediaPlaybackService :
       
       // Stop foreground and remove notification when task is removed
       try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-          stopForeground(STOP_FOREGROUND_REMOVE)
-        } else {
-          @Suppress("DEPRECATION")
-          stopForeground(true)
-        }
+        // minSdk 35 (>= N)：stopForeground(STOP_FOREGROUND_REMOVE) 恒定可用，#43
+        stopForeground(STOP_FOREGROUND_REMOVE)
+
       } catch (e: Exception) {
         Log.e(TAG, "Error stopping foreground in onTaskRemoved", e)
       }

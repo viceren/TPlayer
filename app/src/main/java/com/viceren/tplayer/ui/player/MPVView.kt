@@ -121,7 +121,7 @@ class MPVView(
     }
     
     // Cap demuxer cache for mobile to prevent memory issues
-    val cacheMegs = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) 64 else 32
+    val cacheMegs = 64 // minSdk 35：demuxer 缓存上限恒定可用，#43
     mpv.setOptionString("demuxer-max-bytes", "${cacheMegs * 1024 * 1024}")
     mpv.setOptionString("demuxer-max-back-bytes", "${cacheMegs * 1024 * 1024}")
     

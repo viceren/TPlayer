@@ -318,11 +318,8 @@ fun AiSubtitleDialog(
                                     data = mediaUri
                                 }
                             }
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                // minSdk 35 (>= O)：startForegroundService 恒定可用，#43
                                 context.startForegroundService(intent)
-                            } else {
-                                context.startService(intent)
-                            }
                         }
                     ) {
                         Text(stringResource(R.string.ai_sub_start))

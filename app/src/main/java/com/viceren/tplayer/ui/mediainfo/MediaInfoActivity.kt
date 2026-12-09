@@ -134,12 +134,8 @@ class MediaInfoActivity : ComponentActivity() {
     LaunchedEffect(Unit) {
       val uri = when (intent?.action) {
         Intent.ACTION_SEND -> {
-          if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            // minSdk 35 (>= TIRAMISU)：带类型 getParcelableExtra 恒定可用，#43
             intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-          } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-          }
         }
 
         Intent.ACTION_VIEW -> {

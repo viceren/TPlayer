@@ -570,10 +570,6 @@ object VulkanUtils {
   fun isVulkanSupported(context: Context): Boolean {
     try {
       // Vulkan 1.3 requires Android 13 (API 33) minimum
-      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        Log.d(TAG, "Vulkan not supported: Android version ${Build.VERSION.SDK_INT} < 33 (Tiramisu)")
-        return false
-      }
 
       val packageManager = context.packageManager
 
