@@ -441,11 +441,26 @@
 | **CredentialCrypto（#2）** | `connectedStandardDebugAndroidTest` | ✅ **11/11 通过**——首轮 8 个失败全部源于 **setUp 断言缺陷**（`isKeyAvailable()` 语义是"密钥已存在"，干净设备上恒 false），修正为"可用性探测"后全过。KeyStore AES/GCM 往返、IV 随机、AEAD 防篡改、Unicode/长口令均真机确认 |
 | **#44 根因修复** | 播放并统计 backfill 触发次数 | ❌ **backfill 仍触发 1 次**。迭代 15 的死锁修复是**有效的防御性改动但不是真正根因**——真机证据：文件加载请求 727ms 后 backfill 命中首个轮询，说明 FILE_LOADED 事件确实**迟到/丢失**，而非被 isExiting 拦截。**根因仍未定位**，兜底机制继续有效 |
 
-**#44 的当前结论（重要）**：
-- 真机复现：两次不同版本（迭代 6b、迭代 24）均稳定 backfill，epoch=1
-- 已排除：`isExiting` 守卫（迭代 15 修复后仍复现）
-- 待排查方向：native 事件循环与 Java observer 注册的时序（`surfaceCreated` 里
-  `loadfile` 发出到 `MPV_EVENT_FILE_LOADED` 回传，与 `mpv.addObserver` 的先后）
+**#44 根因已定位（2026-12-09，仪器化实测）**
+
+**这不是"事件丢失"，而是"延迟 vs 阈值"的临界竞争。**
+
+仪器化打点（`MPVView.surfaceCreated` / `addObserver` / `playFile` / `FILE_LOADED` 到达 / 兜底命中）后真机实测 5 次：
+
+| 阶段 | 时间戳（相对 playFile 请求） |
+|---|---|
+| `addObserver:after` | −20ms |
+| `playFile:request` | 0ms |
+| `surfaceCreated:after`（super 发出 loadfile） | +160ms |
+| `FILE_LOADED arrived`（thread=Thread-11，isExiting=false） | **+349 ~ +371ms** |
+
+原兜底首轮延迟 **400ms** → 与实测延迟只差 **8–14%**。系统稍有余量抖动（首启缩略图扫描、GC、冷缓存）就越过 400ms，兜底抢先 `handledLoadEpoch = epoch`，真实事件到达后被世代守卫丢弃。功能上无害（兜底做同样的事），但产生误导性告警。
+
+**修复**：首轮延迟 400 → **1000ms**（实测延迟的约 2.8 倍），让正常路径永远先赢；真慢加载（网络流）仍在 1s / 3s / 7s 兜底。
+
+**真机回归：8 次连播，`backfill=0`（修复前稳定 1 次），`handleFileLoaded` 每次正常执行 1 次。**
+
+**迭代 15 的 isExiting 守卫修复保留**：它修的是一个真实存在的不可达分支缺陷（自锁死），只是不是 backfill 的成因。两者是不同问题。
 
 ### 2026-12-08 第三次验收（迭代 6b-8）
 

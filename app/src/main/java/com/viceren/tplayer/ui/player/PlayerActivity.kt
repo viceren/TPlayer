@@ -3590,8 +3590,21 @@ class PlayerActivity :
      */
     const val TAG = "mpvex"
 
-    /** FILE_LOADED 兜底轮询间隔（ms）：指数退避，共 4 次约 7.4s */
-    private val FILE_LOADED_BACKFILL_DELAYS_MS = longArrayOf(400, 1_000, 2_000, 4_000)
+    /**
+     * FILE_LOADED 兜底轮询的延迟序列（累计 1s / 3s / 7s，共 3 次）。
+     *
+     * #44 真机实测（HONOR PNM-AN20 / Android 17，本地 content:// 文件，5 次）：
+     * FILE_LOADED 事件到达延迟稳定在 349–371ms（相对 playFile 请求）。
+     * 原先首轮延迟是 400ms —— 与实测延迟只差约 8–14%，属于临界竞争：
+     * 系统稍有余量抖动（首启缩略图扫描、GC、冷缓存）就会越过 400ms，
+     * 兜底抢先设置 handledLoadEpoch，真实事件到达后被世代守卫丢弃。
+     *
+     * 这在功能上是无害的（兜底执行同样的 handleFileLoaded），但会造成
+     * 误导性的 "FILE_LOADED event missed" 告警——让人误以为事件丢失，
+     * 实际只是慢了。故首轮延迟上调到 1000ms（实测延迟的约 2.8 倍），
+     * 让正常路径永远先赢；真正的慢加载（网络流）仍在 1s / 3s / 7s 兜底。
+     */
+    private val FILE_LOADED_BACKFILL_DELAYS_MS = longArrayOf(1_000, 2_000, 4_000)
 
     /** 通知/媒体会话缩略图的目标边长（px）：足够清晰，远小于 1080 截帧的开销 */
     private const val NOTIFICATION_ART_SIZE_PX = 512
