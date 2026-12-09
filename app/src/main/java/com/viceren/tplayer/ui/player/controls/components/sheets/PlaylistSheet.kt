@@ -50,6 +50,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -263,7 +265,8 @@ fun PlaylistSheet(
     }
   }
 
-  val screenWidth = LocalConfiguration.current.screenWidthDp.dp
+  val screenWidth =
+    with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
   val sheetWidth = if (isListMode) {
     if (LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
       640.dp
@@ -278,7 +281,14 @@ fun PlaylistSheet(
     onDismissRequest = onDismissRequest,
     modifier = Modifier.fillMaxWidth(),
     customMaxWidth = sheetWidth,
-    customMaxHeight = if (isPortrait) LocalConfiguration.current.screenHeightDp.dp * 0.5f else null,
+    customMaxHeight =
+    if (isPortrait) {
+      with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.height.toDp() * 0.5f
+      }
+    } else {
+      null
+    },
   ) {
     Surface(
       modifier = Modifier.fillMaxWidth(),

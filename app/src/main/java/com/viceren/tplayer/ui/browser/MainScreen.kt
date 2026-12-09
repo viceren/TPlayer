@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -161,7 +162,13 @@ object MainScreen : Screen {
     // Adaptive layout: compact devices use a floating bottom bar,
     // medium/expanded devices (tablets, unfolded foldables, landscape) use a navigation rail.
     val configuration = LocalConfiguration.current
-    val isWideLayout = configuration.screenWidthDp >= WIDE_LAYOUT_BREAKPOINT_DP
+    // #43：用窗口尺寸而非 Configuration 的屏幕尺寸。多窗口/折叠屏/分屏下
+    // Configuration.screenWidthDp 仍是物理屏幕宽，会把窄窗口误判为宽布局。
+    // WIDE_LAYOUT_BREAKPOINT_DP 是 dp 数值，故这里用 density 换算成 dp 后
+    // 取 value 比较，避免引入 Dp 单位。
+    val isWideLayout = with(LocalDensity.current) {
+      LocalWindowInfo.current.containerSize.width.toDp().value
+    } >= WIDE_LAYOUT_BREAKPOINT_DP
 
     // Shared state (across the app)
     // 共享字段已改为 snapshot state，组合内直读即触发重组（删除原 60fps 轮询）

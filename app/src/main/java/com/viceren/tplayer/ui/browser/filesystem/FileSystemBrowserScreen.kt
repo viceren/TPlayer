@@ -1421,18 +1421,19 @@ private fun FileSystemSearchContent(
           isFabVisible.value = true
         } else {
           // Calculate if scrolling down or up
-          val isScrollingDown = if (currentIndex != previousIndex.value) {
-            currentIndex > previousIndex.value
+          // #43：mutableIntStateOf 用 .intValue 读写，避免 Integer 装箱
+          val isScrollingDown = if (currentIndex != previousIndex.intValue) {
+            currentIndex > previousIndex.intValue
           } else {
-            currentOffset > previousOffset.value
+            currentOffset > previousOffset.intValue
           }
 
           // Hide when scrolling down, show when scrolling up
           isFabVisible.value = !isScrollingDown
         }
 
-        previousIndex.value = currentIndex
-        previousOffset.value = currentOffset
+        previousIndex.intValue = currentIndex
+        previousOffset.intValue = currentOffset
       }
   }
 

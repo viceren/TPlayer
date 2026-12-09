@@ -38,6 +38,8 @@ import org.koin.compose.koinInject
 import kotlin.math.pow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 
 @Composable
 fun FolderCard(
@@ -92,7 +94,12 @@ fun FolderCard(
         val configuration = LocalConfiguration.current
         val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val folderGridColumns = if (isLandscape) folderGridColumnsLandscape else folderGridColumnsPortrait
-        val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
+        // #43：用窗口尺寸而非 Configuration 的屏幕尺寸——多窗口/折叠屏/
+        // 分屏下 Configuration.screenWidthDp 仍是物理屏幕宽，会导致缩略图
+        // 尺寸按屏幕算而与实际可见区域不符。
+        val screenWidthDp = with(LocalDensity.current) {
+          LocalWindowInfo.current.containerSize.width.toDp()
+        }
         val horizontalPadding = 32.dp
         val spacing = 8.dp
 

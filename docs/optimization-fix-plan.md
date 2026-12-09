@@ -313,6 +313,8 @@
 | 3. `DefaultLocale` 18 条 | ✅ **修 4 处真实 bug**，其余经评估为"有意本地化"保留（详见下） |
 | 4. `UseKtx` 38 条 | ✅ 34 `toUri` + 6 `edit{}` + 1 `toColorInt`；显式声明 core-ktx（此前靠传递依赖） |
 | 5. `UnusedResources` 202 条 | ✅ **清零（150 → 0）**：删 149 string + 1 plurals（默认+中文，共 -2086 行）；删前排除动态引用，删后由 lint 抓出一处中文区遗漏的 plurals（真崩溃点） |
+| 6. 依赖类 30 条 | 🔶 第 1 批：版本目录归零 UseTomlInstead + patch/测试依赖升级（Room/Koin BOM/test/constraintlayout/org.json）。**大版本与语言/构建基建升级刻意不动**（Kotlin 2.5、AGP 9.5、compose-bom、core-ktx、okhttp、mockito-kotlin 6.x 等，理由见提交 2e96e2a） |
+| 7. Compose 语义类 32 条 | 🔶 `ModifierParameter` **13 处已清零**（基线 84→71）；`AutoboxingStateCreation` 第 1 批修 8 处热路径数值 state。剩 `AutoboxingStateValueProperty`(5)/`ConfigurationScreenWidthHeight`(7)/`PluralsCandidate`(7) |
 | 6. 依赖类 30 条 | 待做（与 #37 联动） |
 | 7. Compose 语义类 32 条 | 待做 |
 

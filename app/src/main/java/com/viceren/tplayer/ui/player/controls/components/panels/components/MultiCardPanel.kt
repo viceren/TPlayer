@@ -36,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
@@ -84,7 +86,13 @@ fun MultiCardPanel(
         )
         HorizontalPager(
           state = pagerState,
-          pageSize = PageSize.Fixed(LocalConfiguration.current.screenWidthDp.dp * 0.9f),
+          // #43：用窗口尺寸而非 Configuration 的屏幕尺寸
+          pageSize =
+            PageSize.Fixed(
+              with(LocalDensity.current) {
+                LocalWindowInfo.current.containerSize.width.toDp()
+              } * 0.9f,
+            ),
           verticalAlignment = Alignment.Top,
           pageSpacing = MaterialTheme.spacing.smaller,
           contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.smaller),
