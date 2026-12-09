@@ -464,46 +464,22 @@ object MediaFileRepository {
   // FORMATTING UTILITIES
   // =============================================================================
 
-  private fun formatDuration(durationMs: Long): String {
-    if (durationMs <= 0) return "0s"
-
-    val seconds = durationMs / 1000
-    val hours = seconds / 3600
-    val minutes = (seconds % 3600) / 60
-    val secs = seconds % 60
-
-    return when {
-      hours > 0 -> String.format(Locale.getDefault(), "%d:%02d:%02d", hours, minutes, secs)
-      minutes > 0 -> String.format(Locale.getDefault(), "%d:%02d", minutes, secs)
-      else -> "${secs}s"
-    }
-  }
+    private fun formatDuration(durationMs: Long): String =
+      // #43：统一到 FormatUtils（秒级变体：不足一分钟带 s 后缀）
+      FormatUtils.formatDurationSeconds(durationMs, locale = Locale.getDefault())
 
     private fun formatFileSize(bytes: Long): String =
       // #43：统一到 FormatUtils；用户可见展示，随 UI 语言走
       FormatUtils.formatFileSize(bytes, locale = Locale.getDefault())
 
-  private fun formatResolution(
-    width: Int,
-    height: Int,
-  ): String {
-    if (width <= 0 || height <= 0) return "--"
-
-    val label =
-      when {
-        width >= 7680 || height >= 4320 -> "4320p"
-        width >= 3840 || height >= 2160 -> "2160p"
-        width >= 2560 || height >= 1440 -> "1440p"
-        width >= 1920 || height >= 1080 -> "1080p"
-        width >= 1280 || height >= 720 -> "720p"
-        width >= 854 || height >= 480 -> "480p"
-        width >= 640 || height >= 360 -> "360p"
-        width >= 426 || height >= 240 -> "240p"
-        else -> "${height}p"
-      }
-
-    return label
-  }
+    private fun formatResolution(
+      width: Int,
+      height: Int,
+    ): String =
+      // #43：统一到 FormatUtils。原实现的 `width >= 3840 || height >= 2160 ` 或条件
+      // 会把竖屏 1440x2560 误标 2160p；新实现按短边归档（档位名 = 短边像素数）。
+      // 此处沿用细粒度档位以保持既有展示（240p~4320p）。
+      FormatUtils.formatResolution(width, height, style = FormatUtils.ResolutionStyle.FINE)
 
   private fun formatResolutionWithFps(
     width: Int,

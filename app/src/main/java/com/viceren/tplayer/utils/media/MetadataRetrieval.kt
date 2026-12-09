@@ -6,6 +6,7 @@ import android.util.Log
 import com.viceren.tplayer.database.repository.VideoMetadataCacheRepository
 import com.viceren.tplayer.domain.media.model.Video
 import com.viceren.tplayer.domain.media.model.VideoFolder
+import com.viceren.tplayer.utils.FormatUtils
 import com.viceren.tplayer.preferences.BrowserPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -324,20 +325,9 @@ object MetadataRetrieval {
     )
 
     // Formatting utilities
-    private fun formatDuration(durationMs: Long): String {
-        if (durationMs <= 0) return "0s"
-
-        val seconds = durationMs / 1000
-        val hours = seconds / 3600
-        val minutes = (seconds % 3600) / 60
-        val secs = seconds % 60
-
-        return when {
-            hours > 0 -> String.format("%d:%02d:%02d", hours, minutes, secs)
-            minutes > 0 -> String.format("%d:%02d", minutes, secs)
-            else -> "${secs}s"
-        }
-    }
+      private fun formatDuration(durationMs: Long): String =
+          // #43：统一到 FormatUtils（秒级变体，与原实现行为一致）
+          FormatUtils.formatDurationSeconds(durationMs)
 
     private fun formatResolutionWithFps(width: Int, height: Int, fps: Float): String {
         val baseResolution = formatResolution(width, height)
