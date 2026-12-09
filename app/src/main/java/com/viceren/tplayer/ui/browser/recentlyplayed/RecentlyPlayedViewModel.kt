@@ -400,22 +400,11 @@ class RecentlyPlayedViewModel(application: Application) : AndroidViewModel(appli
       // #43：统一到 FormatUtils；用户可见展示，随 UI 语言走
       FormatUtils.formatFileSize(bytes, locale = java.util.Locale.getDefault())
 
-  private fun formatResolution(width: Int, height: Int): String {
-    if (width <= 0 || height <= 0) return "--"
-
-    return when {
-      width >= 7680 || height >= 4320 -> "4320p"
-      width >= 3840 || height >= 2160 -> "2160p"
-      width >= 2560 || height >= 1440 -> "1440p"
-      width >= 1920 || height >= 1080 -> "1080p"
-      width >= 1280 || height >= 720 -> "720p"
-      width >= 854 || height >= 480 -> "480p"
-      width >= 640 || height >= 360 -> "360p"
-      width >= 426 || height >= 240 -> "240p"
-      width >= 256 || height >= 144 -> "144p"
-      else -> "${height}p"
-    }
-  }
+  private fun formatResolution(width: Int, height: Int): String =
+    // #43：统一到 FormatUtils。原实现的 `width >= 3840 || height >= 2160 ` 或条件
+    // 会把竖屏 1440x2560 误标 2160p；新实现按短边归档（档位名 = 短边像素数）。
+    // 此处沿用细粒度档位以保持既有展示（144p~4320p）。
+    FormatUtils.formatResolution(width, height, style = FormatUtils.ResolutionStyle.FINE)
   
   /**
    * Checks if a URL is likely a streaming playlist (M3U, HLS, DASH, etc.)

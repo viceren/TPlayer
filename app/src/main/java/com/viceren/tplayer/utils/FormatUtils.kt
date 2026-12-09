@@ -124,8 +124,10 @@ object FormatUtils {
           shortSide >= 480 -> "480p"
           shortSide >= 360 -> "360p"
           shortSide >= 240 -> "240p"
-          // 极小分辨率：短边不足 240 时用长边兜（如 176x144）
-          longSide >= 240 -> "240p"
+          // 144p 是真实存在的低清档（176x144 / 256x144），补在 240p 之下
+          shortSide >= 144 -> "144p"
+          // 极小分辨率：短边不足 144 时用长边兜
+          longSide >= 144 -> "144p"
           else -> "${shortSide}p"
         }
 
