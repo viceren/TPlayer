@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -200,7 +201,7 @@ object FoldersPreferencesScreen : Screen {
             summary = if (blacklistedFolders.isEmpty()) {
               stringResource(R.string.pref_folders_blacklist_empty)
             } else {
-              stringResource(R.string.pref_folders_blacklist_count, blacklistedFolders.size)
+              pluralStringResource(R.plurals.pref_folders_blacklist_count, blacklistedFolders.size, blacklistedFolders.size)
             },
             onClick = { backstack.add(FoldersBlacklistScreen) },
             showChevron = true,
@@ -216,7 +217,7 @@ object FoldersPreferencesScreen : Screen {
             summary = if (!useWhitelist) {
               stringResource(R.string.pref_folders_whitelist_disabled)
             } else {
-              stringResource(R.string.pref_folders_whitelist_enabled, whitelistedFolders.size)
+              pluralStringResource(R.plurals.pref_folders_whitelist_enabled, whitelistedFolders.size, whitelistedFolders.size)
             },
             onClick = { backstack.add(FoldersWhitelistScreen) },
             showChevron = true,

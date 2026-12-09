@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -355,7 +356,12 @@ internal fun AddFolderDialog(
       ) {
         Text(
           text = if (selectionState.isInSelectionMode) {
-            stringResource(R.string.selected_items, selectionState.selectedCount, availableFolders.size)
+            pluralStringResource(
+              R.plurals.selected_items,
+              selectionState.selectedCount,
+              selectionState.selectedCount,
+              availableFolders.size,
+            )
           } else {
             stringResource(R.string.pref_folders_select_folders)
           },

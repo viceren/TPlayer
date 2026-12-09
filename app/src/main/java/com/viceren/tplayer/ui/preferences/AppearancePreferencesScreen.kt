@@ -20,6 +20,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -328,8 +329,9 @@ object AppearancePreferencesScreen : Screen {
                                 valueRange = 1f..30f,
                                 summary = {
                                     Text(
-                                        text = stringResource(
-                                            id = R.string.pref_appearance_unplayed_old_video_days_summary,
+                                        text = pluralStringResource(
+                                            R.plurals.pref_appearance_unplayed_old_video_days_summary,
+                                            unplayedOldVideoDays,
                                             unplayedOldVideoDays,
                                         ),
                                         color = MaterialTheme.colorScheme.outline,

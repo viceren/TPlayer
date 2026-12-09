@@ -54,6 +54,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -332,7 +333,7 @@ private fun SelectionTopBar(
         modifier = Modifier.clickable { showDropdown = true },
       ) {
         Text(
-          stringResource(R.string.selected_items, selectedCount, totalCount),
+          pluralStringResource(R.plurals.selected_items, selectedCount, selectedCount, totalCount),
           style = MaterialTheme.typography.titleMedium,
           color = MaterialTheme.colorScheme.primary,
           maxLines = 1,

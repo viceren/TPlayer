@@ -24,7 +24,9 @@
   <string name="pref_appearance_show_unplayed_old_video_label_title">显示未播放新视频标记</string>
   <string name="pref_appearance_show_unplayed_old_video_label_summary">为指定天数内添加且从未播放的视频显示“新”标记</string>
   <string name="pref_appearance_unplayed_old_video_days_title">新视频标记的天数阈值</string>
-  <string name="pref_appearance_unplayed_old_video_days_summary">最近 %d 天内添加且无播放记录的视频将标记为新视频</string>
+    <plurals name="pref_appearance_unplayed_old_video_days_summary">
+      <item quantity="other">最近 %d 天内添加且无播放记录的视频将标记为新视频</item>
+    </plurals>
   <string name="pref_appearance_show_network_thumbnails_title">显示网络缩略图（实验性）</string>
   <string name="pref_appearance_show_network_thumbnails_summary">为网络流生成缩略图（在移动网络下可能增加流量消耗）</string>
   <string name="pref_appearance_theme_picker_label">应用主题</string>
@@ -236,7 +238,9 @@
   <string name="pref_about_oss_libraries">开源库</string>
   <string name="player_sheets_add_ext_sub">添加外部字幕</string>
   <string name="player_sheets_subtitles_title">字幕</string>
-  <string name="player_sheets_subtitles_count">%d 条字幕</string>
+    <plurals name="player_sheets_subtitles_count">
+      <item quantity="other">%d 条字幕</item>
+    </plurals>
   <string name="player_sheets_online_subtitles">在线字幕</string>
   <string name="player_sheets_ai_subtitles">AI 字幕</string>
   <string name="player_sheets_translate_subtitles">翻译</string>
@@ -329,7 +333,9 @@
   <string name="deselect_all">取消全选</string>
   <string name="select_all">全选</string>
   <string name="invert_selection">反选</string>
-  <string name="selected_items">已选 %1$d / %2$d</string>
+    <plurals name="selected_items">
+      <item quantity="other">已选 %1$d / %2$d</item>
+    </plurals>
   <string name="selection_options">选择选项</string>
   <string name="back">返回</string>
   <string name="sort">排序</string>
@@ -340,7 +346,9 @@
   <string name="general">通用</string>
   <string name="not_set_video_default">未设置（使用视频默认值）</string>
   <string name="not_set_system_fonts">未设置（使用系统字体）</string>
-  <string name="fonts_loaded">已加载 %1$d 个字体</string>
+    <plurals name="fonts_loaded">
+      <item quantity="other">已加载 %1$d 个字体</item>
+    </plurals>
   <string name="reload_fonts">重新加载字体</string>
   <string name="clear_font_directory">清除字体目录</string>
   <string name="set_as_default">设为默认</string>
@@ -377,11 +385,15 @@
   <string name="pref_folders_minutes">%1$d 分钟</string>
   <string name="pref_folders_whitelist">白名单</string>
   <string name="pref_folders_whitelist_disabled">未启用</string>
-  <string name="pref_folders_whitelist_enabled">已启用 · %1$d 个文件夹</string>
+    <plurals name="pref_folders_whitelist_enabled">
+      <item quantity="other">已启用 · %1$d 个文件夹</item>
+    </plurals>
   <string name="pref_folders_whitelist_empty_title">白名单为空</string>
   <string name="pref_folders_whitelist_empty_message">点击下方按钮，添加仅允许在文件夹列表中显示的文件夹</string>
   <string name="pref_folders_blacklist_empty">没有已屏蔽的文件夹</string>
-  <string name="pref_folders_blacklist_count">已屏蔽 %1$d 个文件夹</string>
+    <plurals name="pref_folders_blacklist_count">
+      <item quantity="other">已屏蔽 %1$d 个文件夹</item>
+    </plurals>
   <string name="pref_folders_scan_paths_title">扫描路径</string>
   <string name="pref_folders_scan_paths_summary">已授权扫描目录：%1$d 个</string>
   <string name="pref_folders_scan_paths_section_system">系统存储</string>
@@ -842,7 +854,9 @@
   <!-- 高级设置 -->
   <string name="export_failed">导出失败：%1$s</string>
   <string name="import_failed">导入失败：%1$s</string>
-  <string name="export_success_body">成功导出 %1$d 项设置。</string>
+    <plurals name="export_success_body">
+      <item quantity="other">成功导出 %1$d 项设置。</item>
+    </plurals>
   <string name="import_success_body">成功导入：%1$d\n失败：%2$d\n版本：%3$s\n\n请重启应用以使所有更改生效。</string>
   <string name="mpv_directory_ready">MPV 目录已就绪</string>
   <string name="section_backup_restore">备份与恢复</string>

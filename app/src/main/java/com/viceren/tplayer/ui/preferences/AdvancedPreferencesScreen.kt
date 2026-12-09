@@ -164,7 +164,11 @@ object AdvancedPreferencesScreen : Screen {
               .verticalScroll(rememberScrollState()),
           ) {
             Text(
-              stringResource(R.string.export_success_body, exportStats?.totalExported ?: 0),
+              pluralStringResource(
+                R.plurals.export_success_body,
+                exportStats?.totalExported ?: 0,
+                exportStats?.totalExported ?: 0,
+              ),
             )
           }
         },

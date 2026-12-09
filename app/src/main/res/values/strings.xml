@@ -24,7 +24,10 @@
   <string name="pref_appearance_show_unplayed_old_video_label_title">Show label for new unplayed videos</string>
   <string name="pref_appearance_show_unplayed_old_video_label_summary">Display a \"New\" label on videos added within specified days that have never been played</string>
   <string name="pref_appearance_unplayed_old_video_days_title">Days threshold for new video label</string>
-  <string name="pref_appearance_unplayed_old_video_days_summary">Videos added within the last %d days without playback history will be marked as new</string>
+    <plurals name="pref_appearance_unplayed_old_video_days_summary">
+      <item quantity="one">Videos added within the last %d day without playback history will be marked as new</item>
+      <item quantity="other">Videos added within the last %d days without playback history will be marked as new</item>
+    </plurals>
   <string name="pref_appearance_show_network_thumbnails_title">Show network thumbnails (Experimental)</string>
   <string name="pref_appearance_show_network_thumbnails_summary">Generate thumbnails for network streams (May increase data usage on mobile networks)</string>
   <string name="pref_appearance_theme_picker_label">App Theme</string>
@@ -244,7 +247,10 @@
   <string name="player_sheets_add_ext_sub">Add external subtitles</string>
   <!-- NeoPlayer style subtitle sheet -->
   <string name="player_sheets_subtitles_title">Subtitles</string>
-  <string name="player_sheets_subtitles_count">%d subtitles</string>
+    <plurals name="player_sheets_subtitles_count">
+      <item quantity="one">%d subtitle</item>
+      <item quantity="other">%d subtitles</item>
+    </plurals>
   <string name="player_sheets_online_subtitles">Online subtitles</string>
   <string name="player_sheets_ai_subtitles">AI subtitles</string>
   <string name="player_sheets_translate_subtitles">Translate</string>
@@ -346,7 +352,10 @@
   <string name="deselect_all">Deselect All</string>
   <string name="select_all">Select All</string>
   <string name="invert_selection">Invert Selection</string>
-  <string name="selected_items">%1$d / %2$d Selected</string>
+    <plurals name="selected_items">
+      <item quantity="one">%1$d / %2$d Selected</item>
+      <item quantity="other">%1$d / %2$d Selected</item>
+    </plurals>
   <string name="selection_options">Selection options</string>
   <string name="back">Back</string>
   <string name="sort">Sort</string>
@@ -357,7 +366,10 @@
   <string name="general">General</string>
   <string name="not_set_video_default">Not set (will use video default)</string>
   <string name="not_set_system_fonts">Not set (using system fonts)</string>
-  <string name="fonts_loaded">%1$d fonts loaded</string>
+    <plurals name="fonts_loaded">
+      <item quantity="one">%1$d font loaded</item>
+      <item quantity="other">%1$d fonts loaded</item>
+    </plurals>
   <string name="reload_fonts">Reload fonts</string>
   <string name="clear_font_directory">Clear font directory</string>
   <string name="set_as_default">Set as default</string>
@@ -399,11 +411,17 @@
   <string name="pref_folders_minutes">%1$d min</string>
   <string name="pref_folders_whitelist">Whitelist</string>
   <string name="pref_folders_whitelist_disabled">Not enabled</string>
-  <string name="pref_folders_whitelist_enabled">Enabled · %1$d folders</string>
+    <plurals name="pref_folders_whitelist_enabled">
+      <item quantity="one">Enabled · %1$d folder</item>
+      <item quantity="other">Enabled · %1$d folders</item>
+    </plurals>
   <string name="pref_folders_whitelist_empty_title">No whitelisted folders</string>
   <string name="pref_folders_whitelist_empty_message">Tap the button below to add folders that should be shown in the folder list</string>
   <string name="pref_folders_blacklist_empty">No hidden folders</string>
-  <string name="pref_folders_blacklist_count">%1$d folders hidden</string>
+    <plurals name="pref_folders_blacklist_count">
+      <item quantity="one">%1$d folder hidden</item>
+      <item quantity="other">%1$d folders hidden</item>
+    </plurals>
   <string name="pref_folders_scan_paths_title">Scan paths</string>
   <string name="pref_folders_scan_paths_summary">Authorized scan directories: %1$d</string>
   <string name="pref_folders_scan_paths_section_system">System storage</string>
@@ -917,7 +935,10 @@
   <!-- 高级设置 -->
   <string name="export_failed">Export failed: %1$s</string>
   <string name="import_failed">Import failed: %1$s</string>
-  <string name="export_success_body">Successfully exported %1$d settings.</string>
+    <plurals name="export_success_body">
+      <item quantity="one">Successfully exported %1$d setting.</item>
+      <item quantity="other">Successfully exported %1$d settings.</item>
+    </plurals>
   <string name="import_success_body">Imported: %1$d\nFailed: %2$d\nVersion: %3$s\n\nRestart the app for all changes to take effect.</string>
   <string name="mpv_directory_ready">MPV directory is ready</string>
   <string name="section_backup_restore">Backup &amp; restore</string>
