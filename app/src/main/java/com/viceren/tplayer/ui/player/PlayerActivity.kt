@@ -3219,25 +3219,26 @@ class PlayerActivity :
     // Update playlist play history if this is a custom playlist
     playlistId?.let { id ->
       lifecycleScope.launch(Dispatchers.IO) {
-        val filePath = when (uri.scheme) {
-          "file" -> uri.path ?: uri.toString()
-          "content" -> {
-            contentResolver.query(
-              uri,
-              arrayOf(MediaStore.MediaColumns.DATA),
-              null,
-              null,
-              null,
-            )?.use { cursor ->
-              if (cursor.moveToFirst()) {
-                val columnIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
-                if (columnIndex != -1) cursor.getString(columnIndex) else null
-              } else null
-            } ?: uri.toString()
-          }
-
-          else -> uri.toString()
+        // #38：URI → 历史键的解析逻辑抽到 PlayerUtils.resolveFilePathForHistory
+        // （纯函数，可单测）；这里只保留 MediaStore 查询这一个副作用。
+        val dataColumn = contentResolver.query(
+          uri,
+          arrayOf(MediaStore.MediaColumns.DATA),
+          null,
+          null,
+          null,
+        )?.use { cursor ->
+          if (cursor.moveToFirst()) {
+            val columnIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
+            if (columnIndex != -1) cursor.getString(columnIndex) else null
+          } else null
         }
+        val filePath = com.viceren.tplayer.ui.player.resolveFilePathForHistory(
+          scheme = uri.scheme,
+          path = uri.path,
+          uriString = uri.toString(),
+          dataColumnValue = dataColumn,
+        )
 
         runCatching {
           playlistRepository.updatePlayHistory(id, filePath)

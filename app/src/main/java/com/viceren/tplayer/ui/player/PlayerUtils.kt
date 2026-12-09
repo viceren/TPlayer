@@ -411,3 +411,30 @@ internal fun getPlayableUriFromIntent(intent: Intent, context: Context): String?
     uri
   }
 }
+
+/**
+ * 选择播放历史键（#38：从 PlayerActivity.loadPlaylistItemInternal 抽出的纯逻辑）。
+ *
+ * 原实现是一个约 20 行的 when，横跨 MediaStore DATA 列查询、file:// 分支与
+ * 兜底，内嵌在 Activity 里无法单测。
+ *
+ * **刻意不接 `android.net.Uri`** ：JVM 单测里 android.jar 是 stub，
+ * `Uri.parse()` 直接返回 null（实测 NPE: parse(...) must not be null），
+ * 传 Uri 的函数等于自弃测试能力。改为由调用方传入 scheme/path/uriString
+ * 三个原始值，本函数只做"该用哪个"的决策。
+ *
+ * 优先级：MediaStore.DATA 列 → file:// 的 path → uri.toString() 兜底。
+ * 注意 DATA 列在 API 29+ 对非本应用创建的 Uri 可能为 null 或空串，
+ * 故必须有兜底，否则播放历史键为空。
+ */
+internal fun resolveFilePathForHistory(
+  scheme: String?,
+  path: String?,
+  uriString: String,
+  dataColumnValue: String?,
+): String =
+  when {
+    !dataColumnValue.isNullOrBlank() -> dataColumnValue
+    scheme == "file" -> path ?: uriString
+    else -> uriString
+  }
