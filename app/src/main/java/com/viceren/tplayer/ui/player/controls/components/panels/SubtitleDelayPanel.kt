@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -163,7 +164,8 @@ fun DelayCardContent( // Renamed from DelayCard and removed the Card wrapper
          horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
        ) {
          var timerStart by remember { mutableStateOf<Long?>(null) }
-         var finalDelay by remember { mutableStateOf(delay) }
+         // #43 AutoboxingStateCreation：delay 是 Float，用特化 state 避免装箱
+          var finalDelay by remember { mutableFloatStateOf(delay) }
          LaunchedEffect(isDirectionPositive) {
            if (isDirectionPositive == null) {
              onDelayChange(finalDelay)

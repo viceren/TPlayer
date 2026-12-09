@@ -222,14 +222,14 @@
     </issue>
 
     <issue
-        id="InflateParams"
-        message="Avoid passing `null` as the view root (needed to resolve layout parameters on the inflated layout&apos;s root element)"
-        errorLine1="    android.view.LayoutInflater.from(this).inflate(R.layout.player_layout, null) as android.widget.FrameLayout"
-        errorLine2="                                                                           ~~~~">
+        id="NonObservableLocale"
+        message="Reading locale in a non-observable way in a composable function"
+        errorLine1="  val locale = java.util.Locale.getDefault()"
+        errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/viceren/tplayer/ui/player/PlayerActivity.kt"
-            line="195"
-            column="76"/>
+            file="src/main/java/com/viceren/tplayer/ui/browser/cards/VideoCard.kt"
+            line="674"
+            column="16"/>
     </issue>
 
     <issue
@@ -453,17 +453,6 @@
     </issue>
 
     <issue
-        id="ComposableNaming"
-        message="Composable functions that return Unit should start with an uppercase letter"
-        errorLine1="    fun trackScrollForFabVisibility("
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/browser/fab/FabScrollHelper.kt"
-            line="20"
-            column="9"/>
-    </issue>
-
-    <issue
         id="ChromeOsAbiSupport"
         message="Missing x86_64 ABI support for ChromeOS"
         errorLine1="      include(&quot;arm64-v8a&quot;)"
@@ -515,50 +504,6 @@
         message="This folder configuration (`v26`) is unnecessary; `minSdkVersion` is 35. Merge all the resources in this folder into `mipmap-anydpi`.">
         <location
             file="src/main/res/mipmap-anydpi-v26"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
-        errorLine1="         var finalDelay by remember { mutableStateOf(delay) }"
-        errorLine2="                                      ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/controls/components/panels/SubtitleDelayPanel.kt"
-            line="166"
-            column="39"/>
-    </issue>
-
-    <issue
-        id="TypographyDashes"
-        message="Replace &quot;-&quot; with an &quot;en dash&quot; character (–, &amp;#8211;) ?"
-        errorLine1="  &lt;string name=&quot;gesture_custom_seek_hint&quot;>输入自定义快进时长，单位为秒（1-120）&lt;/string>"
-        errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values-zh-rCN/strings.xml"
-            line="842"
-            column="43"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="    val editor = sharedPrefs.edit()"
-        errorLine2="                 ~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/preferences/SettingsManager.kt"
-            line="367"
-            column="18"/>
-    </issue>
-
-    <issue
-        id="ConstantLocale"
-        message="Assigning `Locale.getDefault()` to a final static field is suspicious; this code will not work correctly if the user changes locale while the app is running"
-        errorLine1="  java.text.SimpleDateFormat(&quot;MMM dd, yyyy&quot;, java.util.Locale.getDefault())"
-        errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/browser/cards/VideoCard.kt"
-            line="671"
-            column="46"/>
     </issue>
 
 </issues>

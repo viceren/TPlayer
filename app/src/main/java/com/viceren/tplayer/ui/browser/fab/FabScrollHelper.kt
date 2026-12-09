@@ -17,7 +17,8 @@ object FabScrollHelper {
      * Sets up scroll tracking for both list and grid views to control FAB visibility
      */
     @Composable
-    fun trackScrollForFabVisibility(
+    // #43 ComposableNaming：返回 Unit 的 @Composable 必须以大写字母开头
+    fun TrackScrollForFabVisibility(
         listState: LazyListState,
         gridState: LazyGridState?,
         isFabVisible: MutableState<Boolean>,

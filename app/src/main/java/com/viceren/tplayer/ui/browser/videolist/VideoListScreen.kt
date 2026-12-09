@@ -681,7 +681,7 @@ private fun VideoListContent(
               }
       }
 
-      FabScrollHelper.trackScrollForFabVisibility(
+      FabScrollHelper.TrackScrollForFabVisibility(
         listState = listState,
         gridState = if (mediaLayoutMode == MediaLayoutMode.GRID) gridState else null,
         isFabVisible = isFabVisible,

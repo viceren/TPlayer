@@ -166,7 +166,7 @@ object PlaylistScreen : Screen {
 
     // Track scroll for FAB visibility
     val mediaLayoutMode by browserPreferences.mediaLayoutMode.collectAsState()
-    com.viceren.tplayer.ui.browser.fab.FabScrollHelper.trackScrollForFabVisibility(
+    com.viceren.tplayer.ui.browser.fab.FabScrollHelper.TrackScrollForFabVisibility(
       listState = listState,
       gridState = if (mediaLayoutMode == MediaLayoutMode.GRID) gridState else null,
       isFabVisible = isFabVisible,

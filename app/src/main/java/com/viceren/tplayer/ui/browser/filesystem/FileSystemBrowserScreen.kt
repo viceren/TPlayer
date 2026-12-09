@@ -494,7 +494,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
   }
 
   // Track scroll for FAB visibility
-  com.viceren.tplayer.ui.browser.fab.FabScrollHelper.trackScrollForFabVisibility(
+  com.viceren.tplayer.ui.browser.fab.FabScrollHelper.TrackScrollForFabVisibility(
     listState = listState,
     gridState = null,
     isFabVisible = isFabVisible,

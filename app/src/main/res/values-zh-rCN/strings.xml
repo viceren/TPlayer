@@ -839,7 +839,7 @@
   <string name="share_media_info">分享媒体信息</string>
   <string name="share_failed">分享失败：%1$s</string>
   <!-- 手势设置 -->
-  <string name="gesture_custom_seek_hint">输入自定义快进时长，单位为秒（1-120）</string>
+  <string name="gesture_custom_seek_hint">输入自定义快进时长，单位为秒（1–120）</string>
   <string name="gesture_double_tap_seek_area_width">双击快进区域宽度</string>
   <string name="gesture_double_tap_seek_area_current">当前：%1$d%%</string>
   <!-- 播放控制设置 -->

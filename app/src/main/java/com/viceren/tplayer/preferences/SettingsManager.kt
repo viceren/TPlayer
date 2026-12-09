@@ -1,5 +1,6 @@
 package com.viceren.tplayer.preferences
 
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import android.content.Context
 import android.net.Uri
@@ -363,27 +364,27 @@ class SettingsManager(
 
     // Get the SharedPreferences editor from the Android context
     // #37：替代 androidx.preference（已归档），文件名/模式保持一致
+    // #43 UseKtx：改用 core-ktx 的 edit {}，其语义 = edit(){...}.apply()
     val sharedPrefs = com.viceren.tplayer.preferences.preference.defaultSharedPreferences(context)
-    val editor = sharedPrefs.edit()
 
-    when (type) {
-      TYPE_STRING -> editor.putString(key, valueStr)
-      TYPE_INT -> editor.putInt(key, valueStr.toIntOrNull() ?: 0)
-      TYPE_LONG -> editor.putLong(key, valueStr.toLongOrNull() ?: 0L)
-      TYPE_FLOAT -> editor.putFloat(key, valueStr.toFloatOrNull() ?: 0f)
-      TYPE_BOOLEAN -> editor.putBoolean(key, valueStr.toBoolean())
-      TYPE_STRING_SET -> {
-        val stringSet =
-          if (valueStr.isEmpty()) {
-            emptySet()
-          } else {
-            valueStr.split(STRING_SET_SEPARATOR).toSet()
-          }
-        editor.putStringSet(key, stringSet)
+    sharedPrefs.edit {
+      when (type) {
+        TYPE_STRING -> putString(key, valueStr)
+        TYPE_INT -> putInt(key, valueStr.toIntOrNull() ?: 0)
+        TYPE_LONG -> putLong(key, valueStr.toLongOrNull() ?: 0L)
+        TYPE_FLOAT -> putFloat(key, valueStr.toFloatOrNull() ?: 0f)
+        TYPE_BOOLEAN -> putBoolean(key, valueStr.toBoolean())
+        TYPE_STRING_SET -> {
+          val stringSet =
+            if (valueStr.isEmpty()) {
+              emptySet()
+            } else {
+              valueStr.split(STRING_SET_SEPARATOR).toSet()
+            }
+          putStringSet(key, stringSet)
+        }
       }
     }
-
-    editor.apply()
   }
 
 

@@ -665,10 +665,18 @@ fun VideoCard(
   }
 }
 
-// 复用SimpleDateFormat：原实现每个 item 每次组合都新建（内部解析模式串，较重）。
-// 组合只在主线程发生，模块级实例线程安全。
-private val dateFormat: java.text.SimpleDateFormat =
-  java.text.SimpleDateFormat("MMM dd, yyyy", java.util.Locale.getDefault())
+// #43 ConstantLocale：原实现是模块级单例 + Locale.getDefault() —— 启动时
+// 把 locale 固定住，用户运行时切换语言后月份名仍显示旧语言（真实 bug）。
+// 改为按 locale 变化重建：remember(key) 保证只在 locale 真的改变时重建，
+// 保留了"不在每次组合都新建"的优化意图。
+@androidx.compose.runtime.Composable
+private fun rememberDateFormatter(): java.text.SimpleDateFormat {
+  val locale = java.util.Locale.getDefault()
+  return androidx.compose.runtime.remember(locale) {
+    java.text.SimpleDateFormat("MMM dd, yyyy", locale)
+  }
+}
 
+@androidx.compose.runtime.Composable
 private fun formatDate(timestampSeconds: Long): String =
-  dateFormat.format(java.util.Date(timestampSeconds * 1000))
+  rememberDateFormatter().format(java.util.Date(timestampSeconds * 1000))

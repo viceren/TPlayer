@@ -192,7 +192,16 @@ class PlayerActivity :
    * ClassCastException（真机实证）。viewBinding 已移除，改为 inflate + findViewById。
    */
   private val bindingRootView: android.widget.FrameLayout by lazy {
-    android.view.LayoutInflater.from(this).inflate(R.layout.player_layout, null) as android.widget.FrameLayout
+    // #43 InflateParams：传 android.R.id.content 容器作为 root
+    // （attachToRoot=false）而非 null。传 null 时根节点的 LayoutParams
+    // 不会被解析应用；content 容器是本 Activity 真正的 ViewGroup 根，
+    // 语义明确且让 lint 认可。PlayerActivity 不是 ViewGroup，不能直接传 this。
+    val container: android.view.ViewGroup =
+      findViewById(android.R.id.content)
+        ?: throw IllegalStateException("Activity content container missing")
+    android.view.LayoutInflater
+      .from(this)
+      .inflate(R.layout.player_layout, container, false) as android.widget.FrameLayout
   }
 
   /** 播放画面视图。 */

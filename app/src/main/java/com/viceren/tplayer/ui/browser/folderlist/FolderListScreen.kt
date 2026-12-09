@@ -304,7 +304,7 @@ object FolderListScreen : Screen {
     }
 
     // FAB scroll tracking
-    com.viceren.tplayer.ui.browser.fab.FabScrollHelper.trackScrollForFabVisibility(
+    com.viceren.tplayer.ui.browser.fab.FabScrollHelper.TrackScrollForFabVisibility(
       listState = listState,
       gridState = if (mediaLayoutMode == MediaLayoutMode.GRID) gridState else null,
       isFabVisible = isFabVisible,

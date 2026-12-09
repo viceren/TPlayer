@@ -178,7 +178,7 @@ object RecentlyPlayedScreen : Screen {
     val gridState = remember { LazyGridState() }
     val browserPreferences = koinInject<BrowserPreferences>()
     val mediaLayoutMode by browserPreferences.mediaLayoutMode.collectAsState()
-    com.viceren.tplayer.ui.browser.fab.FabScrollHelper.trackScrollForFabVisibility(
+    com.viceren.tplayer.ui.browser.fab.FabScrollHelper.TrackScrollForFabVisibility(
       listState = listState,
       gridState = if (mediaLayoutMode == MediaLayoutMode.GRID) gridState else null,
       isFabVisible = isFabVisible,
