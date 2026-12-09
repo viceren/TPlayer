@@ -31,8 +31,9 @@ import org.junit.runner.RunWith
 class CredentialCryptoTest {
   @Before
   fun setUp() {
-    // 确保 Keystore 中已生成密钥（首次调用惰性生成）
-    assertTrue("Keystore key should be available", CredentialCrypto.isKeyAvailable())
+    // 首次运行时密钥会在惰性访问中生成，因此这一步同时也验证了"生成路径可用"。
+    // 注意：不要把 isKeyAvailable() 断言成"密钥已存在"——那在干净设备上恒 false。
+    assertTrue("Keystore key should be usable", CredentialCrypto.isKeyAvailable())
   }
 
   @Test

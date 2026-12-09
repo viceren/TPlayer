@@ -424,13 +424,28 @@
 
 ---
 
-## 设备验收记录（真机：HONOR PNM-AN20 / Android 17 / API 37，2026-12-07 两次 + 2026-12-08）
+## 设备验收记录（真机：HONOR PNM-AN20 / Android 17 / API 37，2026-12-07 两次 + 2026-12-08 + 2026-12-09）
 
 > **adb 测试前置条件（重要经验）**：`am start` 以 shell 身份拉起播放器时，应用尚未被授予
 > `READ_MEDIA_VIDEO` 运行时权限，MediaStore 访问抛 `SecurityException: has no access`，
 > content:// 解析链全部失败 → 文件不加载。需先
 > `adb shell pm grant com.viceren.tplayer.debug android.permission.READ_MEDIA_VIDEO`
 > （通知还需 `POST_NOTIFICATIONS`）。早期若干轮"服务不启动"的误判即源于此。
+
+### 2026-12-09 第四次验收（迭代 24-26：混淆 release / CredentialCrypto / #44）
+
+| 验证项 | 方法 | 结果 |
+|---|---|---|
+| **混淆 release 包（#30）** | `assembleStandardRelease` → apksigner 用 debug.keystore 重签 → 安装 → adb VIEW intent | ✅ **0 fatal / 0 crash**；播放链路、JNI 回调、kotlinx.serialization 恢复（音轨/字幕偏好/最近播放）全部正常；`handleFileLoaded` 执行、Service connected |
+| **序列化路径** | 启动 MainActivity（设置页读取路径） | ✅ 0 SerializationException / 0 crash |
+| **CredentialCrypto（#2）** | `connectedStandardDebugAndroidTest` | ✅ **11/11 通过**——首轮 8 个失败全部源于 **setUp 断言缺陷**（`isKeyAvailable()` 语义是"密钥已存在"，干净设备上恒 false），修正为"可用性探测"后全过。KeyStore AES/GCM 往返、IV 随机、AEAD 防篡改、Unicode/长口令均真机确认 |
+| **#44 根因修复** | 播放并统计 backfill 触发次数 | ❌ **backfill 仍触发 1 次**。迭代 15 的死锁修复是**有效的防御性改动但不是真正根因**——真机证据：文件加载请求 727ms 后 backfill 命中首个轮询，说明 FILE_LOADED 事件确实**迟到/丢失**，而非被 isExiting 拦截。**根因仍未定位**，兜底机制继续有效 |
+
+**#44 的当前结论（重要）**：
+- 真机复现：两次不同版本（迭代 6b、迭代 24）均稳定 backfill，epoch=1
+- 已排除：`isExiting` 守卫（迭代 15 修复后仍复现）
+- 待排查方向：native 事件循环与 Java observer 注册的时序（`surfaceCreated` 里
+  `loadfile` 发出到 `MPV_EVENT_FILE_LOADED` 回传，与 `mpv.addObserver` 的先后）
 
 ### 2026-12-08 第三次验收（迭代 6b-8）
 

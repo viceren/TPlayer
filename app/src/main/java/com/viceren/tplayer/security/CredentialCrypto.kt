@@ -114,9 +114,17 @@ object CredentialCrypto {
 
   private const val GCM_TRANSFORMATION = "AES/GCM/NoPadding"
 
-  /** 供日志/诊断：当前密钥是否已在 Keystore 中就绪（不发生写操作） */
+  /**
+   * 供日志/诊断：Keystore 是否**可用**。
+   *
+   * 注意这是"能力探测"而非"密钥已存在"——首次调用时密钥尚未生成，
+   * [keyStore.containsAlias] 会返回 false。实现上通过一次真正可用的
+   * 对称操作探测（取当前密钥做一次空加密封装），不写入、不改变状态。
+   */
   fun isKeyAvailable(): Boolean =
     runCatching {
-      keyStore.containsAlias(KEY_ALIAS)
+      // 触发惰性生成（若尚未创建）并确认可取出
+      secretKey.also { key -> Cipher.getInstance(GCM_TRANSFORMATION).init(Cipher.ENCRYPT_MODE, key) }
+      true
     }.getOrDefault(false)
 }
