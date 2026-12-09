@@ -1745,57 +1745,53 @@ class PlayerActivity :
 
     viewModel.unpause()
 
-    // Autoload subtitles
+    // Autoload subtitles / audio tracks
+    // #38：两段同构代码（取网络上下文 → 分流到带 connectionId 的重载或本地重载）
+    // 合并为 autoloadAuxiliaryTracks，各自只差"调用哪个 Ops"与"读哪个偏好"。
     if (subtitlesPreferences.autoloadMatchingSubtitles.get()) {
       lifecycleScope.launch {
-        // For network files played via proxy (SMB/WebDAV/FTP), use the original network file path
-        val networkFilePath = intent.getStringExtra("network_file_path")
-        val networkConnectionId = intent.getLongExtra("network_connection_id", -1L)
-
-        if (networkFilePath != null && networkConnectionId != -1L) {
-          // Pass network file path and connection ID for subtitle discovery
-          SubtitleOps.autoloadSubtitles(
-            videoFilePath = networkFilePath,
-            videoFileName = fileName,
-            networkConnectionId = networkConnectionId,
-            loadAllInDirectory = subtitlesPreferences.autoloadAllSubtitlesInDirectory.get(),
-          )
-        } else {
-          // Regular file or direct network stream
-          val filePath = parsePathFromIntent(intent)
-          if (filePath != null) {
+        autoloadAuxiliaryTracks(
+          intent = intent,
+          videoFileName = fileName,
+          loadAllInDirectory = subtitlesPreferences.autoloadAllSubtitlesInDirectory.get(),
+        ) { path, name, connectionId, loadAll ->
+          if (connectionId != null) {
             SubtitleOps.autoloadSubtitles(
-              videoFilePath = filePath,
-              videoFileName = fileName,
-              loadAllInDirectory = subtitlesPreferences.autoloadAllSubtitlesInDirectory.get(),
+              videoFilePath = path,
+              videoFileName = name,
+              networkConnectionId = connectionId,
+              loadAllInDirectory = loadAll,
+            )
+          } else {
+            SubtitleOps.autoloadSubtitles(
+              videoFilePath = path,
+              videoFileName = name,
+              loadAllInDirectory = loadAll,
             )
           }
         }
       }
     }
 
-    // Autoload audio tracks
     if (audioPreferences.autoloadMatchingAudio.get()) {
       lifecycleScope.launch {
-        // For network files played via proxy (SMB/WebDAV/FTP), use the original network file path
-        val networkFilePath = intent.getStringExtra("network_file_path")
-        val networkConnectionId = intent.getLongExtra("network_connection_id", -1L)
-
-        if (networkFilePath != null && networkConnectionId != -1L) {
-          AudioOps.autoloadAudio(
-            videoFilePath = networkFilePath,
-            videoFileName = fileName,
-            networkConnectionId = networkConnectionId,
-            loadAllInDirectory = audioPreferences.autoloadAllAudioInDirectory.get(),
-          )
-        } else {
-          // Regular file or direct network stream
-          val filePath = parsePathFromIntent(intent)
-          if (filePath != null) {
+        autoloadAuxiliaryTracks(
+          intent = intent,
+          videoFileName = fileName,
+          loadAllInDirectory = audioPreferences.autoloadAllAudioInDirectory.get(),
+        ) { path, name, connectionId, loadAll ->
+          if (connectionId != null) {
             AudioOps.autoloadAudio(
-              videoFilePath = filePath,
-              videoFileName = fileName,
-              loadAllInDirectory = audioPreferences.autoloadAllAudioInDirectory.get(),
+              videoFilePath = path,
+              videoFileName = name,
+              networkConnectionId = connectionId,
+              loadAllInDirectory = loadAll,
+            )
+          } else {
+            AudioOps.autoloadAudio(
+              videoFilePath = path,
+              videoFileName = name,
+              loadAllInDirectory = loadAll,
             )
           }
         }
@@ -3331,6 +3327,63 @@ class PlayerActivity :
    */
   private fun isUriM3U(uri: Uri): Boolean =
     com.viceren.tplayer.ui.player.isM3uUri(uri.toString())
+
+  /**
+   * 从 Intent 取出网络文件上下文（#38：抽自 handleFileLoaded 的重复代码）。
+   *
+   * 经代理播放的网络文件（SMB/WebDAV/FTP）需要带上**原始网络路径**与连接 ID
+   * 才能发现同目录的字幕/音轨；本地文件则两项都取不到。原先 handleFileLoaded
+   * 里为"字幕自动加载"和"音轨自动加载"各写了一遍这四行取 intent extra 的代码。
+   */
+  private data class NetworkFileContext(
+    val networkFilePath: String?,
+    val networkConnectionId: Long,
+  ) {
+    val isNetworkPlayback: Boolean
+      get() = networkFilePath != null && networkConnectionId != -1L
+  }
+
+  private fun networkFileContextFrom(intent: Intent): NetworkFileContext =
+    NetworkFileContext(
+      networkFilePath = intent.getStringExtra("network_file_path"),
+      networkConnectionId = intent.getLongExtra("network_connection_id", -1L),
+    )
+
+  /**
+   * 自动加载字幕/音轨（#38：合并 handleFileLoaded 里两段同构代码）。
+   *
+   * 两段原本只在"调用哪个 Ops"和"读哪个偏好"上不同，逻辑完全相同：
+   * 取网络上下文 → 网络文件走带 connectionId 的重载，否则本地路径走普通重载。
+   */
+  private suspend fun autoloadAuxiliaryTracks(
+    intent: Intent,
+    videoFileName: String,
+    loadAllInDirectory: Boolean,
+    autoloader: AuxiliaryTrackLoader,
+  ) {
+    val ctx = networkFileContextFrom(intent)
+    // networkFilePath 可空：isNetworkPlayback 已保证非空，但智能转换
+    // 不穿透到 data class 属性，故显式判空一次。
+    val networkPath = ctx.networkFilePath
+    if (ctx.isNetworkPlayback && networkPath != null) {
+      autoloader.load(networkPath, videoFileName, ctx.networkConnectionId, loadAllInDirectory)
+    } else {
+      val filePath = parsePathFromIntent(intent)
+      if (filePath != null) {
+        autoloader.load(filePath, videoFileName, connectionId = null, loadAllInDirectory)
+      }
+    }
+  }
+
+  /** [autoloadAuxiliaryTracks] 的策略接口：字幕/音轨各自的加载入口。 */
+  private fun interface AuxiliaryTrackLoader {
+    suspend fun load(
+      videoFilePath: String,
+      videoFileName: String,
+      connectionId: Long?,
+      loadAllInDirectory: Boolean,
+    )
+  }
 
   /**
    * Save recently played for a specific URI
