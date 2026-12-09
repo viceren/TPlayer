@@ -642,13 +642,14 @@ fun GestureHandler(
         if (!pinchToZoomGesture || areControlsLocked || isVerticalGestureActive) return@pointerInput
 
         // Helper: get video display dimensions at 1x (how mpv fits the video to screen)
-        fun videoDisplaySize(): Pair<Float, Float> {
-          val sw = size.width.toFloat()
-          val sh = size.height.toFloat()
-          val va = MPVLib.getPropertyDouble("video-params/aspect")?.toFloat() ?: (sw / sh)
-          val sa = sw / sh
-          return if (va >= sa) Pair(sw, sw / va) else Pair(sh * va, sh)
-        }
+        // #38：统一到 PlayerUtils.videoDisplaySize（原两份实现完全相同，
+        // 且混用 MPVLib 属性读取与视图尺寸，非纯函数）
+        fun videoDisplaySize(): Pair<Float, Float> =
+          com.viceren.tplayer.ui.player.videoDisplaySize(
+            viewWidth = size.width.toFloat(),
+            viewHeight = size.height.toFloat(),
+            videoAspect = MPVLib.getPropertyDouble("video-params/aspect")?.toFloat() ?: 0f,
+          )
 
         // Helper: apply pan with EMA smoothing and bounds clamping
         fun applyPan(
@@ -751,13 +752,14 @@ fun GestureHandler(
           val panSmooth = floatArrayOf(0f, 0f, 0f)
 
           // Helper: get video display dimensions at 1x
-          fun videoDisplaySize(): Pair<Float, Float> {
-            val sw = size.width.toFloat()
-            val sh = size.height.toFloat()
-            val va = MPVLib.getPropertyDouble("video-params/aspect")?.toFloat() ?: (sw / sh)
-            val sa = sw / sh
-            return if (va >= sa) Pair(sw, sw / va) else Pair(sh * va, sh)
-          }
+          // #38：统一到 PlayerUtils.videoDisplaySize（原两份实现完全相同，
+          // 且混用 MPVLib 属性读取与视图尺寸，非纯函数）
+          fun videoDisplaySize(): Pair<Float, Float> =
+            com.viceren.tplayer.ui.player.videoDisplaySize(
+              viewWidth = size.width.toFloat(),
+              viewHeight = size.height.toFloat(),
+              videoAspect = MPVLib.getPropertyDouble("video-params/aspect")?.toFloat() ?: 0f,
+            )
 
           do {
             val event = awaitPointerEvent()

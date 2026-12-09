@@ -205,20 +205,8 @@ class WebDavClient(private val connection: NetworkConnection) : NetworkClient {
       }
     }
 
-  private fun getMimeType(fileName: String): String? {
-    val extension = fileName.substringAfterLast('.', "").lowercase()
-    return when (extension) {
-      "mp4", "m4v" -> "video/mp4"
-      "mkv" -> "video/x-matroska"
-      "avi" -> "video/x-msvideo"
-      "mov" -> "video/quicktime"
-      "wmv" -> "video/x-ms-wmv"
-      "flv" -> "video/x-flv"
-      "webm" -> "video/webm"
-      "mpeg", "mpg" -> "video/mpeg"
-      "3gp" -> "video/3gpp"
-      "ts" -> "video/mp2t"
-      else -> null
-    }
-  }
+  private fun getMimeType(fileName: String): String? =
+    // #38：统一到 PlayerUtils.videoMimeType（原先三个客户端各有一份
+    // 字节级完全相同的实现，各约 45 行）
+    com.viceren.tplayer.ui.player.videoMimeType(fileName)
 }

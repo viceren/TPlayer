@@ -502,6 +502,22 @@ internal fun calculateSavePosition(
  * @param watchedThresholdPercent 用户偏好阈值（0-100）
  * @param alreadyWatched 旧记录里是否已标记已看过
  */
+/**
+ * 判断该视频是否算"已看过"（#38：抽自 PlayerActivity.saveVideoPlaybackState 的
+ * `hasBeenWatched` 计算，原为 12 行内联表达式，无法单测）。
+ *
+ * 满足任一条件即视为已看过：
+ * 1. 当前进度已达用户阈值（百分比，如 90%）
+ * 2. 已播放到距结尾不足 1 秒（视为看完，容忍 float 误差）
+ * 3. 本次会话的保存进度已达阈值（退出时保存的是"中途"位置的情况）
+ * 4. 上次保存时就已标记为已看过（**单调不回退**：一旦看过永远显示看过）
+ *
+ * @param durationSeconds 总时长（秒）；<= 0 时进度类判定全部不成立
+ * @param currentPos 当前位置（秒）
+ * @param lastPosition 本次要保存的位置（秒）
+ * @param watchedThresholdPercent 用户偏好阈值（0-100）
+ * @param alreadyWatched 旧记录里是否已标记已看过
+ */
 internal fun isMarkedWatched(
   durationSeconds: Int,
   currentPos: Int,
@@ -520,4 +536,74 @@ internal fun isMarkedWatched(
   val lastReachedThreshold = lastProgress >= threshold
 
   return reachedThreshold || isFinished || lastReachedThreshold || alreadyWatched
+}
+
+/**
+ * 文件扩展名 → MIME 类型（#38：合并 FtpClient / SmbClient / WebDavClient
+ * 三份**字节级完全相同**的 `getMimeType`，各约 45 行）。
+ *
+ * 三处零分歧，是纯粹的"复制了三遍"。抽到这里后三个客户端各自委托，
+ * 以后新增视频格式只改一处。
+ *
+ * **与原实现的唯一行为差异（有意修复）**：原实现直接
+ * `substringAfterLast('.')`，遇到带查询串的 URL（如 `live.ts?token=x`）
+ * 会取到 `ts?token=x` 而返回 null。这里先去掉 `?` 及其后的查询串
+ * 与 `#` 片段，再取扩展名——对本地路径无影响（不含 ?/#），对流媒体 URL
+ * 是修复。
+ *
+ * @param fileName 文件名或 URL（含扩展名）
+ * @return MIME 类型；**未收录的扩展名返回 null**——调用方应据此决定
+ *   是否仍按视频处理（三个客户端原本都是这个语义：null 表示"不认"，由
+ *   各自的 handledExtensions 之类再过滤）。常见视频格式已收录；
+ *   字幕/音频/图片格式**故意不收**：这三个客户端只列举视频。
+ */
+internal fun videoMimeType(fileName: String): String? {
+  // 去掉查询串与片段，避免 "live.ts?token=abc" 取到 "ts?token=abc"
+  val path = fileName.substringBefore('?').substringBefore('#')
+  val extension = path.substringAfterLast('.', "").lowercase()
+  return when (extension) {
+    "mp4", "m4v" -> "video/mp4"
+    "mkv" -> "video/x-matroska"
+    "avi" -> "video/x-msvideo"
+    "mov" -> "video/quicktime"
+    "wmv" -> "video/x-ms-wmv"
+    "flv" -> "video/x-flv"
+    "webm" -> "video/webm"
+    "mpeg", "mpg" -> "video/mpeg"
+    "3gp" -> "video/3gpp"
+    "ts" -> "video/mp2t"
+    else -> null
+  }
+}
+
+/**
+ * 视频在视图内的实际显示尺寸（#38：合并 GestureHandler 里两份完全相同的
+ * `videoDisplaySize`）。
+ *
+ * 原本是 `MPVLib.getPropertyDouble("video-params/aspect")` + 视图 size 的
+ * 混合计算，不是纯函数。这里把两个输入作为参数传入，计算本身可测。
+ *
+ * 规则（letterbox/pillarbox 适配）：
+ * - 视频宽高比 >= 视图宽高比 → 宽度撑满，高度按比例收缩
+ * - 否则 → 高度撑满，宽度按比例收缩
+ *
+ * @param viewWidth 视图宽（px）
+ * @param viewHeight 视图高（px）
+ * @param videoAspect 视频宽高比；<= 0 或 NaN 时视为与视图相同（不缩放）
+ * @return (显示宽, 显示高)
+ */
+internal fun videoDisplaySize(
+  viewWidth: Float,
+  viewHeight: Float,
+  videoAspect: Float,
+): Pair<Float, Float> {
+  if (viewWidth <= 0f || viewHeight <= 0f) return Pair(0f, 0f)
+
+  val sw = viewWidth
+  val sh = viewHeight
+  // 视频宽高比不可用时退回视图比例（等价于"不缩放"）
+  val va = if (videoAspect > 0f && !videoAspect.isNaN()) videoAspect else (sw / sh)
+  val sa = sw / sh
+
+  return if (va >= sa) Pair(sw, sw / va) else Pair(sh * va, sh)
 }
