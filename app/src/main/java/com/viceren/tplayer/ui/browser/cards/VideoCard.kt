@@ -671,9 +671,14 @@ fun VideoCard(
 // 保留了"不在每次组合都新建"的优化意图。
 @androidx.compose.runtime.Composable
 private fun rememberDateFormatter(): java.text.SimpleDateFormat {
-  val locale = java.util.Locale.getDefault()
-  return androidx.compose.runtime.remember(locale) {
-    java.text.SimpleDateFormat("MMM dd, yyyy", locale)
+  // #43 NonObservableLocale：Composable 里不能直接读 Locale.getDefault()——
+  // Compose 观察不到它变化。唯一的 locale 来源用 LocalConfiguration
+  // （CompositionLocal，资源配置变化会触发重组）；remember key 也用
+  // configuration，保证非 CompositionLocal 路径下也能正确失效。
+  val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+  return androidx.compose.runtime.remember(configuration) {
+    val locale = configuration.locales.takeIf { !it.isEmpty }?.get(0)
+    java.text.SimpleDateFormat("MMM dd, yyyy", locale ?: java.util.Locale.US)
   }
 }
 
