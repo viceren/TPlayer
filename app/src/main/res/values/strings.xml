@@ -6,7 +6,6 @@
   <string name="generic_cancel">Cancel</string>
   <string name="generic_ok">OK</string>
   <string name="generic_done">Done</string>
-  <string name="generic_unit_ms">ms</string>
   <string name="generic_disabled">Disabled</string>
   <string name="pref_preferences">Preferences</string>
   <string name="pref_appearance_title">Appearance</string>
@@ -17,9 +16,6 @@
   <string name="pref_appearance_darkmode_dark">Dark</string>
   <string name="pref_appearance_amoled_mode_title">AMOLED Black Mode</string>
   <string name="pref_appearance_amoled_mode_summary">Use pure black background for dark themes</string>
-  <string name="pref_appearance_material_you_title">Material You</string>
-  <string name="pref_appearance_material_you_summary">Enable dynamic colors</string>
-  <string name="pref_appearance_material_you_summary_disabled">Only available on Android 12 and above</string>
   <string name="pref_appearance_unlimited_name_lines_title">Show full names</string>
   <string name="pref_appearance_unlimited_name_lines_summary">Show full folder and video names without truncation</string>
   <string name="pref_appearance_hide_player_buttons_background_title">Hide player buttons background</string>
@@ -91,24 +87,16 @@
   <string name="pref_export_settings_summary">Export settings to an XML file</string>
   <string name="pref_import_settings_title">Import Settings</string>
   <string name="pref_import_settings_summary">Import settings from an XML file</string>
-  <string name="pref_enable_lua_scripts_title">Enable Lua Scripts</string>
-  <string name="pref_enable_lua_scripts_summary">Load Lua scripts from configuration directory</string>
-  <string name="pref_manage_lua_scripts_title">Manage Lua Scripts</string>
-  <string name="pref_manage_lua_scripts_summary">Manage enabled Lua scripts</string>
   <string name="pref_clear_config_cache_title">Clear config cache</string>
   <string name="pref_clear_config_cache_summary">Clear the cached mpv.conf settings</string>
   <string name="pref_clear_thumbnail_cache_title">Clear thumbnail cache</string>
   <string name="pref_clear_thumbnail_cache_summary">Delete all cached video thumbnails (will regenerate as you browse folders)</string>
   <string name="pref_layout_title">Player Layout</string>
   <string name="pref_layout_summary">Customize player button layout</string>
-  <string name="pref_layout_reset_default">Reset to default</string>
   <string name="pref_layout_top_right_controls">Top Right Controls</string>
   <string name="pref_layout_bottom_right_controls">Bottom Right Controls</string>
   <string name="pref_layout_bottom_left_controls">Bottom Left Controls</string>
   <string name="pref_layout_portrait_bottom_controls">Portrait Bottom Controls</string>
-  <string name="pref_layout_preview">Preview</string>
-  <string name="pref_layout_reset_title">Reset layout?</string>
-  <string name="pref_layout_reset_summary">All customized player control layouts will be reset to default positions</string>
   <string name="pref_player">Player</string>
   <string name="pref_player_summary">Orientation, gestures and controls</string>
   <string name="pref_player_orientation">Orientation</string>
@@ -132,16 +120,13 @@
   <string name="pref_player_gestures_volume">Volume gestures</string>
   <string name="pref_player_gestures_pinch_to_zoom">Pinch to zoom</string>
   <string name="pref_player_gestures_horizontal_swipe_to_seek">Horizontal swipe to seek</string>
-  <string name="pref_player_gestures_horizontal_swipe_to_seek_summary">Swipe left or right on screen to seek forward or backward</string>
   <string name="pref_player_gestures_horizontal_swipe_sensitivity">Horizontal swipe sensitivity</string>
   <string name="pref_player_gestures_horizontal_swipe_sensitivity_summary">Adjust how much distance is covered per swipe</string>
   <string name="pref_player_gestures_hold_for_multiple_speed">Hold for multi - x speed</string>
   <string name="pref_player_controls">Controls</string>
   <string name="pref_player_controls_allow_gestures_in_panels">Allow gestures in panels</string>
-  <string name="pref_player_controls_display_volume_as_percentage">Display volume as percentage</string>
   <string name="pref_player_controls_show_loading_circle">Show loading circle</string>
   <string name="pref_player_display_show_status_bar">Show system status bar with controls</string>
-  <string name="pref_player_display_panel_opacity">Panel opacity</string>
   <string name="pref_player_display">Display</string>
   <string name="pref_gesture">Gestures</string>
   <string name="pref_gesture_summary">Double tap, media controls</string>
@@ -156,7 +141,6 @@
   <string name="pref_gesture_double_tap_right_title">Double tap (right)</string>
   <string name="pref_gesture_use_single_tap_for_center_title">Use single tap for center gesture</string>
   <string name="pref_gesture_use_single_tap_for_center_summary">Use a single tap in the center for gestures (like play/pause) instead of a double tap.</string>
-  <string name="pref_gesture_view_title">View</string>
   <string name="pref_gesture_double_tap_custom_info">You can bind custom actions to these gestures in input.conf using the following key codes:\n\nLeft: MBTN_LEFT_DBL\nCenter: MBTN_MID_DBL\nRight: MBTN_RIGHT_DBL</string>
   <string name="pref_gesture_media_title">Media controls</string>
   <string name="pref_gesture_media_previous">Previous</string>
@@ -194,8 +178,6 @@
   <string name="pref_subtitles_summary">Preferred languages, fonts and search</string>
   <string name="pref_subtitle_search_title">Online Subtitle Search</string>
   <string name="pref_subtitle_search_summary">Search and download subtitles from Online sources</string>
-  <string name="pref_custom_lua_title">Custom Lua Buttons</string>
-  <string name="pref_custom_lua_summary">Manage custom player buttons with Lua code</string>
   <string name="pref_preferred_languages">Preferred languages</string>
   <string name="pref_subtitles_fonts_dir">Fonts directory</string>
   <string name="pref_subtitles_autoload_title">Automatically load subtitles</string>
@@ -220,7 +202,6 @@
   <string name="pref_audio_channels_mono">Mono</string>
   <string name="pref_audio_channels_stereo">Stereo</string>
   <string name="pref_audio_channels_stereo_reversed">Reversed Stereo</string>
-  <string name="pref_audio_preferred_language">Audio language(s) to be selected by default on a video with multiple audio streams, Two- or three-letter languages codes work. Multiple values can be delimited by comma.</string>
   <string name="pref_audio_volume_boost_cap">Volume boost cap</string>
   <string name="pref_advanced">Advanced</string>
   <string name="pref_advanced_summary">Configuration location, mpv.conf</string>
@@ -239,16 +220,12 @@
   <string name="pref_advanced_cleared_fonts_cache">Cleared cached fonts</string>
   <string name="pref_advanced_enable_recently_played_title">Recently Played</string>
   <string name="pref_advanced_enable_recently_played_summary">Track and display recently played videos and playlists</string>
-  <string name="pref_advanced_features_tooltip">Enable experimental or advanced features such as stats page and Anime4K upscaling</string>
   <string name="pref_anime4k_title">Anime4K upscaling (Experimental)</string>
   <string name="pref_anime4k_summary">Enable Anime4K upscaling filter</string>
   <string name="pref_anime4k_incompatibility">Anime4K Incompatibility</string>
   <string name="pref_anime4k_gpu_next_error">gpu-next is incompatible with Anime4K shaders. When Anime4K is enabled, the app will automatically use the legacy \'gpu\' backend for shader compatibility.</string>
-  <string name="pref_anime4k_cannot_use_with_gpu_next">Cannot use Anime4K when gpu-next is enabled</string>
   <string name="anime4k_mode_title">Anime4K Presets</string>
-  <string name="anime4k_mode_toast">Anime4K: Preset %1$s</string>
   <string name="anime4k_quality_title">Anime4K Variants</string>
-  <string name="anime4k_quality_toast">Anime4K Variant: %1$s</string>
   <!-- Anime4K Modes (Renamed to Presets in UI) -->
   <string name="anime4k_mode_off">Off</string>
   <string name="anime4k_mode_a">A</string>
@@ -307,9 +284,6 @@
   <string name="player_sheets_sub_delay_card_title">Subtitle delay</string>
   <string name="player_sheets_sub_delay_card_delay">Delay</string>
   <string name="player_sheets_sub_delay_card_speed">Speed</string>
-  <string name="player_sheets_sub_delay_subtitle_type_primary">Primary subtitle</string>
-  <string name="player_sheets_sub_delay_subtitle_type_secondary">Secondary subtitle</string>
-  <string name="player_sheets_sub_delay_subtitle_type_primary_and_secondary">Both</string>
   <string name="player_sheets_sub_delay_subtitle_voice_heard">Voice heard</string>
   <string name="player_sheets_sub_delay_subtitle_text_seen">Text seen</string>
   <string name="player_sheets_delay_set_as_default">Set as default</string>
@@ -341,12 +315,6 @@
   <string name="player_sheets_more_title">More</string>
   <string name="player_sheets_stats_page_title">Default statistics page</string>
   <string name="player_sheets_stats_page_chip">Page %d</string>
-  <string name="player_sheets_stats_page_0_desc">Disabled. No overlay statistics.</string>
-  <string name="player_sheets_stats_page_1_desc">Overview. CPU/GPU usage, A/V sync, dropped frames, clock speed.</string>
-  <string name="player_sheets_stats_page_2_desc">Frame timing. Decode/render times, scaler info.</string>
-  <string name="player_sheets_stats_page_3_desc">Cache status. Buffer health, demuxer cache, seekable ranges.</string>
-  <string name="player_sheets_stats_page_4_desc">Current keybindings. List of mapped keyboard shortcuts.</string>
-  <string name="player_sheets_stats_page_5_desc">Track list. Details of video, audio and subtitle tracks.</string>
   <string name="player_aspect_fit">Fit Screen</string>
   <string name="player_aspect_crop">Crop</string>
   <string name="player_aspect_stretch">Stretch</string>
@@ -359,7 +327,6 @@
   <string name="crash_screen_database_deleted">Database deleted successfully. Please restart the app.</string>
   <string name="crash_screen_database_hint">This crash appears to be database-related. Try deleting the database to fix it.</string>
   <string name="timer_picker_enter_timer">Enter time</string>
-  <string name="timer_picker_pick_time">Pick time</string>
   <string name="timer_title">Sleep timer</string>
   <string name="timer_remaining">%s remaining</string>
   <string name="toast_sleep_timer_ended">Sleep timer ended</string>
@@ -374,10 +341,6 @@
   <string name="player_sheets_frame_navigation_snapshot_saved" translatable="false">Saved to Pictures/mpvSnaps</string>
   <string name="player_sheets_frame_navigation_include_subtitles">Include subtitles in snapshot</string>
   <string name="player_sheets_zoom_slider_label">Video Zoom</string>
-  <plurals name="seconds">
-    <item quantity="one">%1$d second</item>
-    <item quantity="other">%1$d seconds</item>
-  </plurals>
   <!-- Background Playback -->
   <string name="background_playback_title">Background playback</string>
   <string name="deselect_all">Deselect All</string>
@@ -393,18 +356,10 @@
   <string name="got_it">Got it</string>
   <string name="general">General</string>
   <string name="not_set_video_default">Not set (will use video default)</string>
-  <string name="enter_language_codes">Enter language codes separated by commas (e.g., eng,jpn,spa)</string>
-  <string name="language_codes_placeholder">eng,jpn,spa</string>
-  <string name="pref_audio_channels_auto_safe_desc">Default, safe auto selection</string>
-  <string name="pref_audio_channels_auto_desc">Auto selection</string>
-  <string name="pref_audio_channels_mono_desc">Downmix to mono</string>
-  <string name="pref_audio_channels_stereo_desc">Downmix to stereo</string>
-  <string name="pref_audio_channels_reverse_stereo_desc">Swap left and right channels</string>
   <string name="not_set_system_fonts">Not set (using system fonts)</string>
   <string name="fonts_loaded">%1$d fonts loaded</string>
   <string name="reload_fonts">Reload fonts</string>
   <string name="clear_font_directory">Clear font directory</string>
-  <string name="reset_to_default_font">Reset to default font</string>
   <string name="set_as_default">Set as default</string>
   <!-- Notification strings -->
   <string name="notification_channel_name">Media Playback</string>
@@ -428,7 +383,6 @@
   <string name="pref_folders_blacklisted">Folder(s) blacklisted</string>
 
   <!-- Folder Filtering Preferences -->
-  <string name="pref_folders_filter_category">Folder Filtering</string>
   <string name="pref_folders_section_content">Content discovery &amp; filtering</string>
   <string name="pref_folders_section_rules">Directory rules &amp; access</string>
   <string name="pref_folders_section_maintenance">Library maintenance</string>
@@ -443,7 +397,6 @@
   <string name="pref_folders_unlimited">No limit</string>
   <string name="pref_folders_seconds">%1$d s</string>
   <string name="pref_folders_minutes">%1$d min</string>
-  <string name="pref_folders_done">Done</string>
   <string name="pref_folders_whitelist">Whitelist</string>
   <string name="pref_folders_whitelist_disabled">Not enabled</string>
   <string name="pref_folders_whitelist_enabled">Enabled · %1$d folders</string>
@@ -453,8 +406,6 @@
   <string name="pref_folders_blacklist_count">%1$d folders hidden</string>
   <string name="pref_folders_scan_paths_title">Scan paths</string>
   <string name="pref_folders_scan_paths_summary">Authorized scan directories: %1$d</string>
-  <string name="pref_folders_scan_paths_dialog_title">Authorized scan directories</string>
-  <string name="pref_folders_scan_paths_note">The app has full file access and scans videos in the following storage volumes.</string>
   <string name="pref_folders_scan_paths_section_system">System storage</string>
   <string name="pref_folders_scan_paths_section_custom">Custom paths</string>
   <string name="pref_folders_scan_paths_empty">No custom scan paths yet</string>
@@ -469,13 +420,6 @@
   <string name="pref_folders_add_to_whitelist">Add folder to whitelist</string>
   <string name="pref_folders_use_whitelist_title">Use whitelist mode</string>
   <string name="pref_folders_use_whitelist_summary">Only show whitelisted folders and their subfolders in the folder list</string>
-  <string name="pref_folders_min_duration_title">Minimum video duration</string>
-  <string name="pref_folders_min_duration_summary">Hide videos shorter than this duration (in seconds, 0 = no limit)</string>
-  <string name="pref_folders_min_size_title">Minimum video file size</string>
-  <string name="pref_folders_min_size_summary">Hide videos smaller than this size (in bytes, 0 = no limit)</string>
-  <string name="pref_folders_min_size_unit_mb">MB</string>
-  <string name="pref_folders_min_size_unit_kb">KB</string>
-  <string name="pref_folders_min_size_unit_bytes">Bytes</string>
 
   <!-- Audio/Subtitle Auto-load Preferences -->
   <string name="pref_audio_autoload_category">External Audio Auto-load</string>
@@ -484,9 +428,6 @@
   <string name="pref_audio_autoload_all_title">Load all audio tracks in directory</string>
   <string name="pref_audio_autoload_all_summary">Load ALL audio files in the video directory, not just matching ones</string>
 
-  <string name="pref_subtitle_autoload_category">External Subtitle Auto-load</string>
-  <string name="pref_subtitle_autoload_enabled_title">Auto-load matching subtitles</string>
-  <string name="pref_subtitle_autoload_enabled_summary">Automatically load subtitle files in the same directory that match the video filename</string>
   <string name="pref_subtitle_autoload_all_title">Load all subtitles in directory</string>
   <string name="pref_subtitle_autoload_all_summary">Load ALL subtitle files in the video directory, not just matching ones</string>
 
@@ -498,9 +439,7 @@
   <string name="pref_screenshot_format_jpeg">JPEG</string>
   <string name="pref_screenshot_format_webp">WebP</string>
   <string name="pref_screenshot_jpeg_quality_title">JPEG Quality</string>
-  <string name="pref_screenshot_jpeg_quality_summary">JPEG compression quality (1-100)</string>
   <string name="pref_screenshot_png_compression_title">PNG Compression</string>
-  <string name="pref_screenshot_png_compression_summary">PNG compression level (0-9, lower = faster but larger)</string>
   <string name="pref_screenshot_webp_lossless_title">WebP Lossless</string>
   <string name="pref_screenshot_webp_lossless_summary">Use lossless WebP compression</string>
   <string name="pref_screenshot_filename_template_title">Filename Template</string>
@@ -513,11 +452,9 @@
   <string name="pref_skip_intro_enabled_title">Skip Intro</string>
   <string name="pref_skip_intro_enabled_summary">Automatically skip the first N seconds of each video</string>
   <string name="pref_skip_intro_duration_title">Intro Skip Duration</string>
-  <string name="pref_skip_intro_duration_summary">Number of seconds to skip at the beginning (default: 90s)</string>
   <string name="pref_skip_outro_enabled_title">Skip Outro</string>
   <string name="pref_skip_outro_enabled_summary">Automatically skip the last N seconds of each video</string>
   <string name="pref_skip_outro_duration_title">Outro Skip Duration</string>
-  <string name="pref_skip_outro_duration_summary">Number of seconds to skip at the end (default: 60s)</string>
   <string name="pref_skip_intro_outro_per_folder_title">Remember Per Folder</string>
   <string name="pref_skip_intro_outro_per_folder_summary">Remember skip settings per folder and apply them to all videos in that folder</string>
 
@@ -536,7 +473,6 @@
   <!-- Gesture Details Preferences -->
   <string name="pref_gesture_details_category">Gesture Details</string>
   <string name="pref_gesture_vertical_slider_width_title">Vertical Slider Width</string>
-  <string name="pref_gesture_vertical_slider_width_summary">Width of the vertical slider areas (brightness/volume) in dp</string>
   <string name="pref_gesture_show_seek_time_title">Show Seek Time</string>
   <string name="pref_gesture_show_seek_time_summary">Display time preview when seeking horizontally</string>
   <string name="pref_gesture_swipe_to_dismiss_title">Swipe to Dismiss</string>
@@ -566,11 +502,8 @@
   <string name="pref_preferred_subtitle_codec_title">Preferred Subtitle Codec</string>
   <string name="pref_preferred_subtitle_codec_summary">Preferred subtitle codec (leave empty for auto). Example: srt, ass, vtt</string>
   <string name="pref_sub_delay_step_title">Subtitle Delay Step</string>
-  <string name="pref_sub_delay_step_summary">Step size for subtitle delay adjustment (seconds)</string>
   <string name="pref_audio_delay_step_title">Audio Delay Step</string>
-  <string name="pref_audio_delay_step_summary">Step size for audio delay adjustment (seconds)</string>
   <string name="pref_speed_step_title">Speed Step</string>
-  <string name="pref_speed_step_summary">Step size for playback speed adjustment</string>
   <string name="pref_show_speed_in_percent_title">Show Speed as Percentage</string>
   <string name="pref_show_speed_in_percent_summary">Display playback speed as percentage (e.g., 150%) instead of multiplier (e.g., 1.5x)</string>
   <string name="pref_keep_aspect_ratio_title">Keep Aspect Ratio</string>
@@ -580,24 +513,16 @@
   <string name="pref_sleep_timer_title">Sleep Timer</string>
   <string name="pref_sleep_timer_summary">Automatically stop playback after specified time</string>
   <string name="pref_sleep_timer_duration_title">Sleep Timer Duration</string>
-  <string name="pref_sleep_timer_duration_summary">Duration in minutes before stopping playback</string>
 
   <!-- P1-2: Decoder/Network/Equalizer/Playlist -->
   <string name="pref_decoder_category">Decoder</string>
-  <string name="pref_hw_decoding_codec_title">HW Decoding Codec</string>
-  <string name="pref_hw_decoding_codec_summary">Specific hardware decoding codec (empty for auto). Options: mediacodec, mediacodec-copy</string>
   <string name="pref_equalizer_category">Audio Equalizer</string>
-  <string name="pref_equalizer_enabled_title">Enable Equalizer</string>
   <string name="pref_equalizer_enabled_summary">Adjust 5 band gains with mpv\'s FFmpeg equalizer filter. Applies after reopening the video.</string>
   <string name="pref_equalizer_preamp_title">Preamp Gain</string>
-  <string name="pref_equalizer_preamp_summary">Global gain adjustment before equalizer (-20 to +20 dB)</string>
   <string name="pref_network_category">Network</string>
   <string name="pref_network_buffer_size_title">Network Buffer Size</string>
-  <string name="pref_network_buffer_size_summary">Buffer size in KB for network streams</string>
   <string name="pref_network_buffer_duration_title">Network Buffer Duration</string>
-  <string name="pref_network_buffer_duration_summary">Target buffer duration in seconds</string>
   <string name="pref_network_timeout_title">Network Timeout</string>
-  <string name="pref_network_timeout_summary">Connection timeout in seconds</string>
   <string name="pref_network_user_agent_title">User Agent</string>
   <string name="pref_network_user_agent_summary">HTTP User-Agent string for network requests</string>
   <string name="pref_playlist_category">Playlist</string>
@@ -618,7 +543,6 @@
   <string name="pref_private_folder_path_title">Private Folder Path</string>
   <string name="pref_private_folder_path_summary">Select folder to protect (will be hidden from media scan)</string>
   <string name="pref_private_folder_timeout_title">Auto-lock Timeout</string>
-  <string name="pref_private_folder_timeout_summary">Minutes before auto-locking the private folder</string>
   <string name="pref_font_management_category">Font Management</string>
   <string name="pref_font_dir_title">Custom Font Directory</string>
   <string name="pref_font_dir_summary">Directory to store downloaded subtitle fonts</string>
@@ -633,12 +557,9 @@
   <string name="pref_opensubtitles_api_key_summary">API key for OpenSubtitles.org (register at opensubtitles.com)</string>
   <string name="pref_opensubtitles_user_agent_title">OpenSubtitles User Agent</string>
   <string name="pref_opensubtitles_user_agent_summary">User agent string for OpenSubtitles API</string>
-  <string name="pref_opensubtitles_languages_title">OpenSubtitles Languages</string>
-  <string name="pref_opensubtitles_languages_summary">Preferred languages for OpenSubtitles search</string>
   <string name="pref_auto_search_online_subtitles_title">Auto-search Online Subtitles</string>
   <string name="pref_auto_search_online_subtitles_summary">Automatically search online subtitles when playing a video</string>
   <string name="pref_max_online_subtitle_results_title">Max Online Results</string>
-  <string name="pref_max_online_subtitle_results_summary">Maximum number of online subtitle results to show</string>
   <string name="pref_preferred_subtitle_provider_title">Preferred Subtitle Provider</string>
   <string name="pref_preferred_subtitle_provider_summary">Preferred provider for online subtitle search</string>
 
@@ -666,11 +587,8 @@
   <string name="pref_portrait_controls_bottom">Bottom</string>
   <string name="pref_portrait_controls_floating">Floating</string>
   <string name="pref_portrait_gesture_seek_sensitivity_title">Seek Sensitivity</string>
-  <string name="pref_portrait_gesture_seek_sensitivity_summary">Horizontal swipe sensitivity for seeking</string>
   <string name="pref_portrait_gesture_volume_sensitivity_title">Volume Sensitivity</string>
-  <string name="pref_portrait_gesture_volume_sensitivity_summary">Vertical swipe sensitivity for volume (right side)</string>
   <string name="pref_portrait_gesture_brightness_sensitivity_title">Brightness Sensitivity</string>
-  <string name="pref_portrait_gesture_brightness_sensitivity_summary">Vertical swipe sensitivity for brightness (left side)</string>
   <string name="pref_portrait_show_seek_time_title">Show Seek Time</string>
   <string name="pref_portrait_show_seek_time_summary">Display time preview when seeking</string>
   <string name="pref_portrait_double_tap_seek_title">Double-tap to Seek</string>
@@ -750,18 +668,11 @@
   <string name="pref_theme_editor_imported">Theme imported</string>
 
   <!-- P2: Backup & Restore -->
-  <string name="pref_backup_category">Backup &amp; Restore</string>
   <string name="pref_backup_contents_category">Backup Contents</string>
   <string name="pref_backup_include_preferences_title">Preferences</string>
   <string name="pref_backup_include_preferences_summary">Include all app preferences</string>
   <string name="pref_backup_include_network_title">Network Connections</string>
   <string name="pref_backup_include_network_summary">Include SMB / WebDAV / FTP connections</string>
-  <string name="pref_backup_include_playlists_title">Playlists</string>
-  <string name="pref_backup_include_playlists_summary">Include saved playlists (experimental)</string>
-  <string name="pref_backup_include_local_storage_title">Local Storage Entries</string>
-  <string name="pref_backup_include_local_storage_summary">Include local folder entries (experimental)</string>
-  <string name="pref_backup_include_mpv_config_title">MPV Configuration</string>
-  <string name="pref_backup_include_mpv_config_summary">Include mpv.conf and input.conf</string>
   <string name="pref_backup_include_theme_title">Theme Colors</string>
   <string name="pref_backup_include_theme_summary">Include custom theme editor colors</string>
   <string name="pref_auto_backup_category">Automatic Backup</string>
@@ -775,7 +686,6 @@
   <string name="pref_auto_backup_interval_weekly">Weekly</string>
   <string name="pref_auto_backup_interval_monthly">Monthly</string>
   <string name="pref_auto_backup_keep_title">Backups to Keep</string>
-  <string name="pref_auto_backup_keep_summary">Older backups beyond this count are deleted</string>
   <string name="pref_auto_backup_now_title">Back Up Now</string>
   <string name="pref_auto_backup_now_summary">Create a backup immediately</string>
 
@@ -815,13 +725,11 @@
   <string name="pref_ai_transcription_delete">Delete</string>
   <string name="pref_translation_category">Subtitle Translation</string>
   <!-- P2: Bilingual / Realtime / Online ASR -->
-  <string name="pref_bilingual_category">Bilingual Subtitles</string>
   <string name="pref_bilingual_enabled_title">Bilingual Subtitles</string>
   <string name="pref_bilingual_enabled_summary">Show two subtitle tracks at once</string>
   <string name="pref_bilingual_order_title">Display Order</string>
   <string name="pref_bilingual_original_first">Original on top</string>
   <string name="pref_bilingual_translation_first">Translation on top</string>
-  <string name="pref_realtime_category">Realtime Subtitles</string>
   <string name="pref_realtime_enabled_title">Realtime Subtitles</string>
   <string name="pref_realtime_enabled_summary">Transcribe while playing and show subtitles with a short delay</string>
   <string name="pref_realtime_window_title">Recognition Window</string>
@@ -833,7 +741,6 @@
   <string name="pref_online_asr_api_key_title">API Key</string>
   <string name="pref_online_asr_model_title">Model</string>
   <string name="pref_online_asr_language_title">Language Hint</string>
-  <string name="pref_online_asr_language_summary">Leave empty for auto-detect</string>
   <string name="bilingual_toggle">Bilingual</string>
   <string name="realtime_toggle">Realtime</string>
   <string name="pref_translation_engine_title">Translation Engine</string>
@@ -845,9 +752,6 @@
   <string name="pref_translation_llm_model">Local translation model</string>
   <string name="pref_translation_llm_model_empty">No model selected</string>
   <string name="pref_translation_llm_model_ready">Ready: %1$s</string>
-  <string name="pref_translation_llm_import">Import local GGUF model</string>
-  <string name="pref_translation_llm_download">Download Hy-MT2-1.8B (~1.1GB)</string>
-  <string name="pref_translation_llm_downloading">Downloading model…</string>
   <string name="pref_translation_llm_context">Context lines</string>
   <string name="pref_translation_llm_context_summary">Use surrounding subtitle lines for more coherent translations</string>
   <string name="pref_translation_llm_threads">Inference threads</string>
@@ -855,52 +759,25 @@
   <string name="pref_translation_llm_force_cpu_summary">Use CPU even when GPU (Vulkan) is available; more stable on some drivers</string>
   <string name="pref_translate_during_generation">Translate while generating</string>
   <string name="pref_translate_during_generation_summary">Translate and display each finished segment immediately</string>
-  <string name="pref_ai_subtitle_language">Recognition language</string>
-  <string name="pref_ai_subtitle_language_auto">Auto detect</string>
   <string name="pref_translation_target_language_title">Target Language</string>
   <string name="pref_translation_target_language_summary">Language to translate subtitles into</string>
   <string name="pref_auto_translate_on_import_title">Auto-translate Imported Subtitles</string>
   <string name="pref_auto_translate_on_import_summary">Translate new subtitles right after they are added</string>
   <string name="pref_translation_batch_size_title">Batch Size</string>
-  <string name="pref_translation_batch_size_summary">Number of subtitle lines sent per request</string>
   <string name="translate_subtitle_title">Translate Subtitles</string>
   <string name="translate_start">Translate</string>
-  <string name="translate_downloading_model">Downloading language pack…</string>
   <string name="translate_progress">Translating %1$d / %2$d</string>
-  <string name="translate_done">Translation complete</string>
-  <string name="translate_failed">Translation failed: %s</string>
-  <string name="translate_no_subtitle">No subtitle loaded</string>
   <string name="translate_language_pack_hint">ML Kit needs a one-time language pack download</string>
   <!-- M3U Playlist Strings -->
-  <string name="pref_subtitles_searching">Searching…</string>
-  <string name="pref_subtitles_found">%d subtitles found</string>
-  <string name="pref_subtitles_online_search_title">Online Subtitle Search</string>
   <!-- Additional strings for Chinese translation compatibility -->
-  <string name="settings">Settings</string>
   <string name="export_settings">Export settings</string>
   <string name="import_settings">Import settings</string>
-  <string name="clear_config_cache">Clear config cache</string>
   <string name="clear_thumbnail_cache">Clear thumbnail cache</string>
-  <string name="double_tap_seek_area_width">Double tap seek area width</string>
-  <string name="autoplay_next_video">Autoplay next video</string>
-  <string name="enable_next_previous_navigation">Enable next/previous navigation</string>
-  <string name="open_file">Open file</string>
-  <string name="recently_played">Recently played</string>
-  <string name="open_link">Open link</string>
   <string name="install">Install</string>
   <string name="download">Download</string>
-  <string name="failed_load_audio_invalid_uri">Failed to load audio file: Invalid URI</string>
-  <string name="audio_track_added">Audio track added</string>
-  <string name="failed_load_audio">Failed to load audio: %s</string>
-  <string name="invalid_subtitle_format">Invalid subtitle file format</string>
-  <string name="subtitle_added">%s added</string>
-  <string name="failed_load_subtitle">Failed to load subtitle</string>
-  <string name="remove_from_playlist">Remove %1$d %2$s from playlist?</string>
-  <string name="remove_playlist_items_confirm">The selected %2$s will be removed from this playlist. Original %3$s will not be deleted.</string>
   <string name="search_videos">Search videos…</string>
   <string name="search_folders_and_videos">Search folders and videos…</string>
   <string name="search_playlists">Search playlists…</string>
-  <string name="play_recently_played_or_first">Play recently played or first video</string>
   <string name="toggle_menu">Toggle menu</string>
   <string name="close">Close</string>
   <string name="cancel">Cancel</string>
@@ -927,8 +804,6 @@
   <string name="auto_picture_in_picture">Auto picture-in-picture</string>
   <string name="dynamic_speed_overlay">Dynamic speed overlay</string>
   <string name="show_navigation_bar_with_controls">Show navigation bar with controls</string>
-  <string name="enable_lua_scripts">Enable Lua scripts</string>
-  <string name="manage_lua_scripts">Manage Lua scripts</string>
   <string name="rename_playlist">Rename playlist</string>
   <string name="create_playlist">Create playlist</string>
   <string name="add_connection">Add connection</string>
@@ -938,37 +813,24 @@
   <string name="new_name">New name</string>
   <string name="folder_name">Folder name</string>
   <string name="video_url">Video URL</string>
-  <string name="choose_local_m3u_file">Choose local M3U file</string>
   <string name="add_from_url">Add from URL</string>
-  <string name="home">Home</string>
-  <string name="recents">Recents</string>
-  <string name="playlists">Playlists</string>
-  <string name="network">Network</string>
   <string name="seconds">Seconds</string>
   <string name="milliseconds">Milliseconds</string>
   <string name="name">Name</string>
   <string name="protocol">Protocol</string>
-  <string name="host_ip_address">Host/IP address</string>
   <string name="port">Port</string>
   <string name="path">Path</string>
   <string name="anonymous_guest_access">Anonymous/Guest access</string>
-  <string name="use_https_secure_connection">Use HTTPS (secure connection)</string>
   <string name="username">Username</string>
   <string name="password">Password</string>
-  <string name="selected_long_press_to_reorder">Selected (long press to reorder)</string>
-  <string name="available">Available</string>
   <string name="width">Width</string>
   <string name="height">Height</string>
   <string name="filter_presets">Filter presets</string>
   <string name="no_storage_devices_found">No storage devices found</string>
   <string name="no_folders_or_supported_files">No folders or supported files</string>
-  <string name="hello_world">Hello world</string>
   <!-- M3U Playlist Strings -->
-  <string name="playlist_add_m3u_title">Add M3U Playlist</string>
   <!-- AI 语音转字幕（本地离线） -->
-  <string name="ai_subtitles">AI Subtitles</string>
   <string name="ai_sub_dialog_title">AI Speech-to-Subtitle</string>
-  <string name="ai_sub_model">Model</string>
   <string name="ai_sub_format">Format</string>
   <string name="ai_sub_download">Download</string>
   <string name="ai_sub_downloading">Downloading %1$s (%2$d%%)</string>
@@ -988,21 +850,7 @@
   <string name="ai_sub_translation_incomplete">Translation was incomplete; untranslated lines keep the original text</string>
   <string name="ai_sub_no_speech_warning">No speech detected in recent chunks: check the audio track, ASR model and language settings</string>
   <string name="ai_sub_no_speech_error">No speech was recognized: check the audio track, ASR model and language settings (audio RMS diagnostics are in logcat)</string>
-  <string name="playlist_add_m3u_description">Enter the URL of an M3U playlist file</string>
-  <string name="playlist_url_label">Playlist URL</string>
-  <string name="playlist_url_placeholder">https://example.com/playlist.m3u</string>
-  <string name="playlist_url_hint">Supports .m3u and .m3u8 formats</string>
-  <string name="playlist_add_success">M3U playlist added successfully</string>
-  <string name="playlist_add_error">Failed to add M3U playlist: %s</string>
-  <string name="playlist_create_empty">Create empty playlist</string>
-  <string name="playlist_add_from_url">Add from M3U/M3U8 URL</string>
-  <string name="playlist_refresh_m3u">Refresh M3U playlist</string>
-  <string name="playlist_refresh_success">Playlist refreshed successfully</string>
-  <string name="playlist_refresh_error">Failed to refresh playlist: %s</string>
-  <string name="playlist_m3u_badge">M3U</string>
   <!-- Language selection -->
-  <string name="pref_language_auto">Auto (use video default)</string>
-  <string name="pref_language_auto_short">Auto</string>
   <string name="pref_ui_language_system">Follow system</string>
   <string name="pref_ui_language_chinese">简体中文</string>
   <string name="pref_ui_language_english">English</string>
@@ -1080,7 +928,6 @@
   <string name="backup_failed">Backup failed: %1$s</string>
   <string name="tap_to_edit_config">Tap to edit config</string>
   <string name="section_history">History</string>
-  <string name="clear_history_failed">Clear failed: %1$s</string>
   <string name="section_cache">Cache</string>
   <string name="clear_mpv_conf_cache">Clear config cache</string>
   <string name="clear_mpv_conf_cache_summary">Clear cached mpv.conf settings</string>
