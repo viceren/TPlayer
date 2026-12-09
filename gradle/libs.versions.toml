@@ -1,5 +1,5 @@
 [versions]
-agp = "9.1.0"
+agp = "9.1.1"
 commonsNet = "3.13.0"
 smbj = "0.14.0"
 kotlin = "2.3.20"
@@ -22,7 +22,7 @@ sardineAndroid = "0.8"
 reorderable = "3.1.0"
 # #43：原为 build.gradle.kts 里硬编码坐标（lint UseTomlInstead），
 # 统一收进版本目录便于升级与审计
-material-views = "1.13.0"
+material-views = "1.14.0"
 mediarouter = "1.6.0"
 mlkitTranslate = "17.0.3"
 mlkitLanguageId = "17.0.6"
@@ -60,11 +60,11 @@ androidx-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-toolin
 # 公开后再收敛到 BOM（届时删除本行 version）。已在计划文档记录。
 androidx-material3-android = { group = "androidx.compose.material3", name = "material3", version = "1.5.0-alpha15" }
 androidx-compose-material = { group = "androidx.compose.material", name = "material" }
-androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version = "1.7.1" }
+androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version = "1.8.0" }
 androidx-material3-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended", version = "1.7.8" }
 androidx-compose-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout-compose", version.ref = "constraintlayoutCompose" }
 androidx-compose-animation-graphics = { group = "androidx.compose.animation", name = "animation-graphics-android" }
-mediasession = { group = "androidx.media", name = "media", version = "1.7.1" }
+mediasession = { group = "androidx.media", name = "media", version = "1.8.0" }
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3" }
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
 androidx-documentfile = { group = "androidx.documentfile", name = "documentfile", version = "1.1.0" }

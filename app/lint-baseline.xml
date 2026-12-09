@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<issues format="6" by="lint 9.1.0" type="baseline" client="gradle" dependencies="false" name="AGP (9.1.0)" variant="all" version="9.1.0">
+<issues format="6" by="lint 9.1.1" type="baseline" client="gradle" dependencies="false" name="AGP (9.1.1)" variant="all" version="9.1.1">
 
     <issue
         id="DefaultLocale"
@@ -201,8 +201,8 @@
 
     <issue
         id="AndroidGradlePluginVersion"
-        message="A newer version of com.android.application than 9.1.0 is available: 9.5.3. (There is also a newer version of 9.1.𝑥 available, if upgrading to 9.5.3 is difficult: 9.1.1)"
-        errorLine1="agp = &quot;9.1.0&quot;"
+        message="A newer version of com.android.application than 9.1.1 is available: 9.5.3"
+        errorLine1="agp = &quot;9.1.1&quot;"
         errorLine2="      ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
@@ -219,39 +219,6 @@
             file="../gradle/libs.versions.toml"
             line="11"
             column="14"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.navigation3:navigation3-runtime than 1.0.1 is available: 1.2.2"
-        errorLine1="navigation3 = &quot;1.0.1&quot;"
-        errorLine2="              ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="17"
-            column="15"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.navigation3:navigation3-ui than 1.0.1 is available: 1.2.2"
-        errorLine1="navigation3 = &quot;1.0.1&quot;"
-        errorLine2="              ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="17"
-            column="15"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of com.google.android.material:material than 1.13.0 is available: 1.14.0"
-        errorLine1="material-views = &quot;1.13.0&quot;"
-        errorLine2="                 ~~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="25"
-            column="18"/>
     </issue>
 
     <issue
@@ -296,28 +263,6 @@
             file="../gradle/libs.versions.toml"
             line="61"
             column="100"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.appcompat:appcompat than 1.7.1 is available: 1.8.0"
-        errorLine1="androidx-appcompat = { group = &quot;androidx.appcompat&quot;, name = &quot;appcompat&quot;, version = &quot;1.7.1&quot; }"
-        errorLine2="                                                                                   ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="63"
-            column="84"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.media:media than 1.7.1 is available: 1.8.0"
-        errorLine1="mediasession = { group = &quot;androidx.media&quot;, name = &quot;media&quot;, version = &quot;1.7.1&quot; }"
-        errorLine2="                                                                     ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="67"
-            column="70"/>
     </issue>
 
     <issue
