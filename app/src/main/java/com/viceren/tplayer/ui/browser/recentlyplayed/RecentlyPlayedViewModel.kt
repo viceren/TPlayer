@@ -1,5 +1,6 @@
 package com.viceren.tplayer.ui.browser.recentlyplayed
 
+import androidx.core.net.toUri
 import android.app.Application
 import android.net.Uri
 import android.util.Log
@@ -246,7 +247,7 @@ class RecentlyPlayedViewModel(application: Application) : AndroidViewModel(appli
     entity: RecentlyPlayedEntity?,
   ): Video {
     // Extract URI components
-    val uri = Uri.parse(url)
+    val uri = url.toUri()
     
     // Use parsed title from database if available, otherwise fallback to URI path
     val videoTitle = parsedVideoTitle ?: uri.lastPathSegment ?: "Stream"

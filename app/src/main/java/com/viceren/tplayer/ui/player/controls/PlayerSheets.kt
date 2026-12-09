@@ -1,5 +1,6 @@
 package com.viceren.tplayer.ui.player.controls
 
+import androidx.core.net.toUri
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -108,7 +109,7 @@ fun PlayerSheets(
               },
               onFileSelected = { path ->
                   showFilePicker = false
-                   onAddSubtitle(Uri.parse("file://$path"))
+                   onAddSubtitle(("file://$path").toUri())
               },
               onSystemPickerRequest = {
                   showFilePicker = false

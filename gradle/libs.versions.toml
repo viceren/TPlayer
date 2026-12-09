@@ -30,6 +30,10 @@ lazycolumnscrollbar = { module = "com.github.nanihadesuka:LazyColumnScrollbar", 
 nanohttpd = { module = "org.nanohttpd:nanohttpd", version.ref = "nanohttpd" }
 sardine-android = { module = "com.github.thegrizzlylabs:sardine-android", version.ref = "sardineAndroid" }
 saveable = { group = "androidx.compose.runtime", name = "runtime-saveable", version = "1.10.5" }
+# #43：代码已在使用其 KTX 扩展（androidx.core.net.toUri / core.content.edit /
+# core.graphics.toColorInt），此前靠传递依赖隐式引入——显式声明，
+# 避免上游某天调整传递关系后编译中断。
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version = "1.17.0" }
 # #41：安装 Baseline Profile；AGP 的 art-profile 任务在 release 时自动把
 # src/main/baseline-prof.txt 合成 baseline.prof 并打进 APK，运行时由本库安装。
 profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileInstaller" }

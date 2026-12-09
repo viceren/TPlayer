@@ -293,6 +293,10 @@ dependencies {
   implementation(libs.mediasession)
   implementation(libs.androidx.documentfile)
   implementation(libs.saveable)
+  // #43：显式声明 core-ktx（此前靠传递依赖隐式引入）。
+  // 提供 Uri.parse→toUri、prefs.edit()→prefs.edit{}、Color.parseColor→toColorInt
+  // 三个 KTX 扩展，同时消除 UseKtx lint 噪声。
+  implementation(libs.androidx.core.ktx)
   // #41 启动性能：Baseline Profile 安装器。AGP release 构建会自动把
   // app/src/main/baseline-prof.txt（或 androidx.startup 生成的 profile）
   // 合成为 baseline.prof 打进 APK；本库在首启时将其安装到 ART。

@@ -1,5 +1,6 @@
 package com.viceren.tplayer.utils.media
 
+import androidx.core.net.toUri
 import android.net.Uri
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
@@ -16,7 +17,7 @@ object HttpUtils {
 
   suspend fun extractFilenameFromUrl(url: String): String? = withContext(Dispatchers.IO) {
     try {
-      val uri = Uri.parse(url)
+      val uri = url.toUri()
       val filenameFromHeaders = getFilenameFromHttpHeaders(url)
       if (filenameFromHeaders != null) {
         Log.d(TAG, "Extracted filename from headers: $filenameFromHeaders")
@@ -52,7 +53,7 @@ object HttpUtils {
       }
 
       connection.getHeaderField("Content-Location")?.let {
-        return extractFilenameFromUrlPath(Uri.parse(it))
+        return extractFilenameFromUrlPath(it.toUri())
       }
 
       return null

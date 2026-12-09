@@ -1,5 +1,6 @@
 package com.viceren.tplayer.utils.history
 
+import androidx.core.net.toUri
 import android.annotation.SuppressLint
 import android.net.Uri
 import com.viceren.tplayer.database.entities.RecentlyPlayedEntity
@@ -32,7 +33,7 @@ object RecentlyPlayedOps {
     // Check if recently played feature is enabled
     if (!preferences.enableRecentlyPlayed.get()) return
 
-    val uri = Uri.parse(filePath)
+    val uri = filePath.toUri()
 
     if (uri.scheme in listOf("smb", "ftp", "ftps", "webdav", "webdavs")) return
     if (uri.host?.lowercase() in listOf("127.0.0.1", "localhost", "0.0.0.0")) return
@@ -170,7 +171,7 @@ object RecentlyPlayedOps {
         java.io.File(filePath).exists()
       } else {
         // It's likely a network URI - parse it normally
-        val uri = Uri.parse(path)
+        val uri = path.toUri()
         val scheme = uri.scheme
         if (scheme == null || scheme.equals("file", ignoreCase = true)) {
           java.io.File(path).exists()
@@ -188,7 +189,7 @@ object RecentlyPlayedOps {
         false
       } else {
         // For other paths, check if they have a non-file scheme
-        val scheme = Uri.parse(path).scheme
+        val scheme = path.toUri().scheme
         scheme != null && !scheme.equals("file", ignoreCase = true)
       }
     }.getOrDefault(false)

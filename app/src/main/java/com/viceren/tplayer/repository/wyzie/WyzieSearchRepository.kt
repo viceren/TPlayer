@@ -1,5 +1,6 @@
 package com.viceren.tplayer.repository.wyzie
 
+import androidx.core.net.toUri
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -402,7 +403,7 @@ class WyzieSearchRepository(
             val subFileName = "${fullTitle}.${langCode}.$extension"
 
             if (saveFolderUri.isNotBlank()) {
-                val parentDir = DocumentFile.fromTreeUri(context, Uri.parse(saveFolderUri))
+                val parentDir = DocumentFile.fromTreeUri(context, saveFolderUri.toUri())
                 if (parentDir?.exists() == true) {
                     var movieDir = parentDir.findFile(folderName) ?: parentDir.createDirectory(folderName)
                     if (movieDir != null) {
@@ -536,7 +537,7 @@ class WyzieSearchRepository(
             if (file == null || !file.exists()) return@withContext false
             val deleted = file.delete()
             if (deleted) {
-                preferences.subtitleSaveFolder.get().takeIf { it.isNotBlank() }?.let { cleanupEmptyFolders(Uri.parse(it)) }
+                preferences.subtitleSaveFolder.get().takeIf { it.isNotBlank() }?.let { cleanupEmptyFolders(it.toUri()) }
             }
             deleted
         } catch (e: Exception) {

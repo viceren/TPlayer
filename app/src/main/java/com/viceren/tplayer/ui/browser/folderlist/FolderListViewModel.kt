@@ -1,5 +1,6 @@
 package com.viceren.tplayer.ui.browser.folderlist
 
+import androidx.core.content.edit
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -179,7 +180,7 @@ class FolderListViewModel(
         val prefs =
           getApplication<Application>().getSharedPreferences("folder_cache", android.content.Context.MODE_PRIVATE)
         val json = serializeFoldersToJson(folders)
-        prefs.edit().putString("folders", json).apply()
+        prefs.edit { putString("folders", json) }
         Log.d(TAG, "Saved ${folders.size} folders to cache")
       } catch (e: Exception) {
         Log.e(TAG, "Error saving folders to cache", e)

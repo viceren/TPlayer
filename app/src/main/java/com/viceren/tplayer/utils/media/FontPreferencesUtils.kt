@@ -1,5 +1,6 @@
 package com.viceren.tplayer.utils.media
 
+import androidx.core.net.toUri
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
@@ -26,7 +27,7 @@ fun copyFontsFromDirectory(
       File(destinationPath).mkdirs()
     }
 
-    val sourceDir = fileManager.fromUri(Uri.parse(uriString))
+    val sourceDir = fileManager.fromUri(uriString.toUri())
     if (sourceDir != null && fileManager.exists(sourceDir)) {
       fileManager.listFiles(sourceDir).forEach { file ->
         if (fileManager.isFile(file)) {

@@ -2,6 +2,7 @@
 
 package com.viceren.tplayer.ui.browser.states
 
+import androidx.core.net.toUri
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -168,7 +169,7 @@ fun PermissionDeniedState(
               // minSdk 35 (>= R)：ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION 恒定可用，#43
               try {
                 val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
-                intent.data = Uri.parse("package:${context.packageName}")
+                intent.data = ("package:${context.packageName}").toUri()
                 context.startActivity(intent)
               } catch (_: Exception) {
                 // Fallback to general All Files Access settings

@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.viceren.tplayer.BuildConfig
@@ -173,9 +174,7 @@ class UpdateManager(
         }
         
         val prefs = context.getSharedPreferences("mpvEx_prefs", Context.MODE_PRIVATE)
-        prefs.edit()
-            .putString("ignored_version", version)
-            .apply()
+        prefs.edit { putString("ignored_version", version) }
     }
 
     private suspend fun getLatestRelease(url: String): Release = withContext(Dispatchers.IO) {
@@ -304,7 +303,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         
-        prefs.edit().putBoolean("auto_update", enabled).apply()
+        prefs.edit { putBoolean("auto_update", enabled) }
         _isAutoUpdateEnabled.value = enabled
         if (enabled) {
             checkForUpdate(manual = false)

@@ -1,5 +1,6 @@
 package com.viceren.tplayer.ui.browser.networkstreaming.clients
 
+import androidx.core.net.toUri
 import android.net.Uri
 import com.viceren.tplayer.domain.network.NetworkConnection
 import com.viceren.tplayer.domain.network.NetworkFile
@@ -360,7 +361,7 @@ class SmbClient(private val connection: NetworkConnection) : NetworkClient {
             "smb://${connection.username}:${connection.password}@$hostPart${connection.path}$pathPart"
           }
 
-        Result.success(Uri.parse(uriString))
+        Result.success(uriString.toUri())
       } catch (e: Exception) {
         Result.failure(e)
       }

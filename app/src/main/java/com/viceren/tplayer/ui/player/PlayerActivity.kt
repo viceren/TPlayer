@@ -35,6 +35,7 @@ import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.graphics.toColorInt
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
 import com.viceren.tplayer.R
@@ -917,7 +918,8 @@ class PlayerActivity :
 
     // Set status bar color for when it will be shown (with controls)
     if (playerPreferences.showSystemStatusBar.get()) {
-      window.statusBarColor = android.graphics.Color.parseColor("#80000000") // Semi-transparent black
+      // #43：KTX 扩展替代 android.graphics.Color.parseColor
+        window.statusBarColor = "#80000000".toColorInt() // Semi-transparent black
     }
 
     // Always start with status bar hidden - it will show when controls are shown
@@ -2149,7 +2151,7 @@ class PlayerActivity :
       Log.d(TAG, "Restoring ${externalSubUris.size} external subtitle(s)")
 
       for (subUri in externalSubUris) {
-        viewModel.addSubtitle(Uri.parse(subUri), select = false, silent = true)
+        viewModel.addSubtitle(subUri.toUri(), select = false, silent = true)
       }
     }
 

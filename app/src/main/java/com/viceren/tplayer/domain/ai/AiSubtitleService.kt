@@ -12,6 +12,8 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -196,7 +198,7 @@ class AiSubtitleService : Service() {
             val allValid = listOfNotNull(original, translated, combined)
                 .all { isUriReadable(context, it) }
             if (!allValid) {
-                prefs.edit().remove(key).apply()
+                prefs.edit { remove(key) }
                 return null
             }
             return Results(original, translated, combined, format, incompleteTranslation)
@@ -211,7 +213,7 @@ class AiSubtitleService : Service() {
                 if (results.translationIncomplete) "1" else "0",
             ).joinToString("\u001f")
             context.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
-                .edit().putString(key, value).apply()
+                .edit { putString(key, value) }
         }
     }
 
@@ -258,7 +260,7 @@ class AiSubtitleService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val videoUri = Uri.parse(uriStr)
+        val videoUri = uriStr.toUri()
         // content:// 的读权限由 startService 的 FLAG_GRANT_READ_URI_PERMISSION 自动授予
         val title = intent.getStringExtra(EXTRA_MEDIA_TITLE) ?: getString(R.string.ai_sub_default_title)
         val modelId = intent.getStringExtra(EXTRA_MODEL_ID) ?: AiSubtitleModels.DEFAULT.id

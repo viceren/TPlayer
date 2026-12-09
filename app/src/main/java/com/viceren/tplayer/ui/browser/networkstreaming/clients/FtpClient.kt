@@ -1,5 +1,6 @@
 package com.viceren.tplayer.ui.browser.networkstreaming.clients
 
+import androidx.core.net.toUri
 import android.net.Uri
 import com.viceren.tplayer.domain.network.NetworkConnection
 import com.viceren.tplayer.domain.network.NetworkFile
@@ -321,7 +322,7 @@ class FtpClient(private val connection: NetworkConnection) : NetworkClient {
             "ftp://${connection.username}:${connection.password}@${connection.host}:${connection.port}$path"
           }
 
-        Result.success(Uri.parse(uriString))
+        Result.success(uriString.toUri())
       } catch (e: Exception) {
         Result.failure(e)
       }

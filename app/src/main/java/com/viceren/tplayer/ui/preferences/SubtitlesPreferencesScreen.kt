@@ -1,5 +1,6 @@
 package com.viceren.tplayer.ui.preferences
 
+import androidx.core.net.toUri
 import android.content.Intent
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -391,7 +392,7 @@ object SubtitlesPreferencesScreen : Screen {
                   val folderPath = if (subtitleSaveFolder.isBlank()) {
                     stringResource(R.string.not_set_video_default)
                   } else {
-                    Uri.parse(subtitleSaveFolder).path ?: subtitleSaveFolder
+                    subtitleSaveFolder.toUri().path ?: subtitleSaveFolder
                   }
                   Text(
                     text = folderPath,
@@ -570,7 +571,7 @@ object SubtitlesPreferencesScreen : Screen {
                         showClearDialog = false
                         scope.launch(Dispatchers.IO) {
                           runCatching {
-                            val uri = Uri.parse(subtitleSaveFolder)
+                            val uri = subtitleSaveFolder.toUri()
                             val folder = DocumentFile.fromTreeUri(context, uri)
                             folder?.listFiles()?.forEach { it.delete() }
                             withContext(Dispatchers.Main) {
@@ -616,7 +617,7 @@ object SubtitlesPreferencesScreen : Screen {
                   color = MaterialTheme.colorScheme.primary,
                   fontWeight = FontWeight.Bold,
                   modifier = Modifier.clickable {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://sub.wyzie.ru"))
+                    val intent = Intent(Intent.ACTION_VIEW, "https://sub.wyzie.ru".toUri())
                     context.startActivity(intent)
                   }
                 )

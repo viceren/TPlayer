@@ -12,6 +12,7 @@ import android.util.Log
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -629,7 +630,7 @@ class PlayerViewModel(
         val sanitizedTitle = MediaInfoParser.parse(mediaTitle).title
         val fullTitle = mediaTitle.substringBeforeLast(".")
         val checksumTitle = ChecksumUtils.getCRC32(mediaTitle)
-        val parentDir = DocumentFile.fromTreeUri(host.context, Uri.parse(saveFolderUri)) ?: return@launch
+        val parentDir = DocumentFile.fromTreeUri(host.context, saveFolderUri.toUri()) ?: return@launch
         
         // Scan potential folder names for compatibility: checksum, full, and sanitized
         listOf(checksumTitle, fullTitle, sanitizedTitle).distinct().forEach { folderName ->
@@ -734,7 +735,7 @@ class PlayerViewModel(
       if (trackToRemove?.external == true && trackToRemove.externalFilename != null) {
         val mpvPath = trackToRemove.externalFilename
         val originalUriString = mpvPathToUriMap[mpvPath] ?: mpvPath
-        val uri = Uri.parse(originalUriString)
+        val uri = originalUriString.toUri()
         
         val deleted = wyzieRepository.deleteSubtitleFile(uri)
         
@@ -1056,10 +1057,10 @@ class PlayerViewModel(
     // 1) 已加载的外挂字幕中，第二个（secondary）或当前 sid 对应项
     val currentTrackUri = mpv.getPropertyString("current-tracks/sub/external-filename")
     if (!currentTrackUri.isNullOrBlank()) {
-      runCatching { Uri.parse(currentTrackUri) }.getOrNull()?.let { return it }
+      runCatching { currentTrackUri.toUri() }.getOrNull()?.let { return it }
     }
     // 2) 最近添加的外挂字幕
-    _externalSubtitles.lastOrNull()?.let { s -> return runCatching { Uri.parse(s) }.getOrNull() }
+    _externalSubtitles.lastOrNull()?.let { s -> return runCatching { s.toUri() }.getOrNull() }
     return null
   }
 

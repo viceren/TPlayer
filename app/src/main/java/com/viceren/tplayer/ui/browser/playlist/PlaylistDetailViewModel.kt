@@ -1,5 +1,6 @@
 package com.viceren.tplayer.ui.browser.playlist
 
+import androidx.core.net.toUri
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -88,7 +89,7 @@ class PlaylistDetailViewModel(
                     title = item.fileName,
                     displayName = item.fileName,
                     path = item.filePath,
-                    uri = android.net.Uri.parse(item.filePath),
+                    uri = (item.filePath).toUri(),
                     duration = 0L, // Duration unknown for streams
                     durationFormatted = "00:00",
                     size = 0L, // Size unknown for streams
@@ -176,7 +177,7 @@ class PlaylistDetailViewModel(
                 title = item.fileName,
                 displayName = item.fileName,
                 path = item.filePath,
-                uri = android.net.Uri.parse(item.filePath),
+                uri = (item.filePath).toUri(),
                 duration = 0L,
                 durationFormatted = "00:00",
                 size = 0L,

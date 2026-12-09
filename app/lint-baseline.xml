@@ -8,7 +8,7 @@
         errorLine2="                ^">
         <location
             file="src/main/java/com/viceren/tplayer/domain/ai/AiSubtitleService.kt"
-            line="716"
+            line="718"
             column="17"/>
     </issue>
 
@@ -140,7 +140,7 @@
         errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/viceren/tplayer/ui/player/PlayerViewModel.kt"
-            line="1961"
+            line="1964"
             column="7"/>
     </issue>
 
@@ -151,7 +151,7 @@
         errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/viceren/tplayer/ui/player/PlayerViewModel.kt"
-            line="1963"
+            line="1966"
             column="7"/>
     </issue>
 
@@ -162,7 +162,7 @@
         errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/viceren/tplayer/ui/player/PlayerViewModel.kt"
-            line="2161"
+            line="2164"
             column="23"/>
     </issue>
 
@@ -173,7 +173,7 @@
         errorLine2="                                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/viceren/tplayer/ui/player/PlayerViewModel.kt"
-            line="2161"
+            line="2164"
             column="67"/>
     </issue>
 
@@ -195,7 +195,7 @@
         errorLine2="           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/viceren/tplayer/utils/update/UpdateFeature.kt"
-            line="540"
+            line="539"
             column="12"/>
     </issue>
 
@@ -239,7 +239,7 @@
         errorLine2="                                                                           ~~~~">
         <location
             file="src/main/java/com/viceren/tplayer/ui/player/PlayerActivity.kt"
-            line="194"
+            line="195"
             column="76"/>
     </issue>
 
@@ -283,7 +283,7 @@
         errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="308"
+            line="312"
             column="18"/>
     </issue>
 
@@ -388,12 +388,23 @@
 
     <issue
         id="GradleDependency"
+        message="A newer version of androidx.core:core-ktx than 1.17.0 is available: 1.19.1"
+        errorLine1="androidx-core-ktx = { group = &quot;androidx.core&quot;, name = &quot;core-ktx&quot;, version = &quot;1.17.0&quot; }"
+        errorLine2="                                                                            ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="36"
+            column="77"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
         message="A newer version of androidx.compose.material3:material3 than 1.5.0-alpha15 is available: 1.5.0"
         errorLine1="androidx-material3-android = { group = &quot;androidx.compose.material3&quot;, name = &quot;material3&quot;, version = &quot;1.5.0-alpha15&quot; }"
         errorLine2="                                                                                                   ~~~~~~~~~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="46"
+            line="50"
             column="100"/>
     </issue>
 
@@ -404,7 +415,7 @@
         errorLine2="                                                                                   ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="48"
+            line="52"
             column="84"/>
     </issue>
 
@@ -415,7 +426,7 @@
         errorLine2="                                                                                                                        ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="50"
+            line="54"
             column="121"/>
     </issue>
 
@@ -426,7 +437,7 @@
         errorLine2="                                                                     ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="52"
+            line="56"
             column="70"/>
     </issue>
 
@@ -437,7 +448,7 @@
         errorLine2="                                                                                   ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="73"
+            line="77"
             column="84"/>
     </issue>
 
@@ -448,7 +459,7 @@
         errorLine2="                                                                             ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="74"
+            line="78"
             column="78"/>
     </issue>
 
@@ -459,7 +470,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="351"
+            line="355"
             column="22"/>
     </issue>
 
@@ -569,7 +580,7 @@
         errorLine2="                                                                                                            ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="79"
+            line="83"
             column="109"/>
     </issue>
 
@@ -997,7 +1008,7 @@
         errorLine2="                                       ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/viceren/tplayer/ui/player/controls/components/sheets/AiSubtitleDialog.kt"
-            line="55"
+            line="56"
             column="40"/>
     </issue>
 
@@ -2873,420 +2884,13 @@
 
     <issue
         id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="                            val mediaUri = runCatching { android.net.Uri.parse(mediaPath) }.getOrNull()"
-        errorLine2="                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/controls/components/sheets/AiSubtitleDialog.kt"
-            line="305"
-            column="58"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="                prefs.edit().remove(key).apply()"
-        errorLine2="                ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/domain/ai/AiSubtitleService.kt"
-            line="199"
-            column="17"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="            context.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)"
-        errorLine2="            ^">
-        <location
-            file="src/main/java/com/viceren/tplayer/domain/ai/AiSubtitleService.kt"
-            line="213"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="        val videoUri = Uri.parse(uriStr)"
-        errorLine2="                       ~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/domain/ai/AiSubtitleService.kt"
-            line="261"
-            column="24"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="      prefs.edit().putLong(&quot;last_full_media_scan_ms&quot;, now).apply()"
-        errorLine2="      ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/App.kt"
-            line="100"
-            column="7"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(&quot;https://github.com/bloc97/Anime4K&quot;))"
-        errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/preferences/DecoderPreferencesScreen.kt"
-            line="307"
-            column="61"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="        prefs.edit().putString(&quot;folders&quot;, json).apply()"
-        errorLine2="        ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/browser/folderlist/FolderListViewModel.kt"
-            line="182"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="        Result.success(Uri.parse(uriString))"
-        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/browser/networkstreaming/clients/FtpClient.kt"
-            line="324"
-            column="24"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="      val uri = Uri.parse(url)"
-        errorLine2="                ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/utils/media/HttpUtils.kt"
-            line="19"
-            column="17"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="        return extractFilenameFromUrlPath(Uri.parse(it))"
-        errorLine2="                                          ~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/utils/media/HttpUtils.kt"
-            line="55"
-            column="43"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="          android.net.Uri.parse(proxyUrl)"
-        errorLine2="          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/browser/networkstreaming/NetworkBrowserViewModel.kt"
-            line="97"
-            column="11"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="      return Uri.parse(&quot;content://$authority/$connectionId/${Uri.encode(filePath)}&quot;)"
-        errorLine2="             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/browser/networkstreaming/NetworkStreamingProvider.kt"
-            line="31"
-            column="14"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toColorInt` instead?"
-        errorLine1="      window.statusBarColor = android.graphics.Color.parseColor(&quot;#80000000&quot;) // Semi-transparent black"
-        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/PlayerActivity.kt"
-            line="920"
-            column="31"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toColorInt` instead?"
-        errorLine1="      window.statusBarColor = android.graphics.Color.parseColor(&quot;#80000000&quot;) // Semi-transparent black"
-        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/PlayerActivity.kt"
-            line="920"
-            column="31"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="        viewModel.addSubtitle(Uri.parse(subUri), select = false, silent = true)"
-        errorLine2="                              ~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/PlayerActivity.kt"
-            line="2152"
-            column="31"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="                   onAddSubtitle(Uri.parse(&quot;file://$path&quot;))"
-        errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/controls/PlayerSheets.kt"
-            line="111"
-            column="34"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="        val parentDir = DocumentFile.fromTreeUri(host.context, Uri.parse(saveFolderUri)) ?: return@launch"
-        errorLine2="                                                               ~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/PlayerViewModel.kt"
-            line="632"
-            column="64"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="        val uri = Uri.parse(originalUriString)"
-        errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/PlayerViewModel.kt"
-            line="737"
-            column="19"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="      runCatching { Uri.parse(currentTrackUri) }.getOrNull()?.let { return it }"
-        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/PlayerViewModel.kt"
-            line="1059"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="    _externalSubtitles.lastOrNull()?.let { s -> return runCatching { Uri.parse(s) }.getOrNull() }"
-        errorLine2="                                                                     ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/player/PlayerViewModel.kt"
-            line="1062"
-            column="70"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="                    uri = android.net.Uri.parse(item.filePath),"
-        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/browser/playlist/PlaylistDetailViewModel.kt"
-            line="91"
-            column="27"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="                uri = android.net.Uri.parse(item.filePath),"
-        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/browser/playlist/PlaylistDetailViewModel.kt"
-            line="179"
-            column="23"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="    return getPlaylistItems(playlistId).map { Uri.parse(it.filePath) }"
-        errorLine2="                                              ~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/database/repository/PlaylistRepository.kt"
-            line="89"
-            column="47"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="      .map { Uri.parse(it.filePath) }"
-        errorLine2="             ~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/database/repository/PlaylistRepository.kt"
-            line="121"
-            column="14"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="    val uri = Uri.parse(filePath)"
-        errorLine2="              ~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/utils/history/RecentlyPlayedOps.kt"
-            line="35"
-            column="15"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="    val uri = Uri.parse(url)"
-        errorLine2="              ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/browser/recentlyplayed/RecentlyPlayedViewModel.kt"
-            line="249"
-            column="15"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="        val tree = DocumentFile.fromTreeUri(context, Uri.parse(folderUri))"
-        errorLine2="                                                     ~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/preferences/SettingsManager.kt"
-            line="143"
-            column="54"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
         message="Use the KTX extension function `SharedPreferences.edit` instead?"
         errorLine1="    val editor = sharedPrefs.edit()"
         errorLine2="                 ~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/viceren/tplayer/preferences/SettingsManager.kt"
-            line="361"
+            line="367"
             column="18"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="        Result.success(Uri.parse(uriString))"
-        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/browser/networkstreaming/clients/SmbClient.kt"
-            line="363"
-            column="24"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="                    Uri.parse(subtitleSaveFolder).path ?: subtitleSaveFolder"
-        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/preferences/SubtitlesPreferencesScreen.kt"
-            line="394"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="                            val uri = Uri.parse(subtitleSaveFolder)"
-        errorLine2="                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/preferences/SubtitlesPreferencesScreen.kt"
-            line="573"
-            column="39"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(&quot;https://sub.wyzie.ru&quot;))"
-        errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/preferences/SubtitlesPreferencesScreen.kt"
-            line="619"
-            column="61"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="        prefs.edit()"
-        errorLine2="        ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/utils/update/UpdateFeature.kt"
-            line="176"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="        prefs.edit().putBoolean(&quot;auto_update&quot;, enabled).apply()"
-        errorLine2="        ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/utils/update/UpdateFeature.kt"
-            line="307"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="        Result.success(Uri.parse(uriString))"
-        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/ui/browser/networkstreaming/clients/WebDavClient.kt"
-            line="201"
-            column="24"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="                val parentDir = DocumentFile.fromTreeUri(context, Uri.parse(saveFolderUri))"
-        errorLine2="                                                                  ~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/repository/wyzie/WyzieSearchRepository.kt"
-            line="405"
-            column="67"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="                preferences.subtitleSaveFolder.get().takeIf { it.isNotBlank() }?.let { cleanupEmptyFolders(Uri.parse(it)) }"
-        errorLine2="                                                                                                           ~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/repository/wyzie/WyzieSearchRepository.kt"
-            line="539"
-            column="108"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="                val parentDir = DocumentFile.fromTreeUri(context, Uri.parse(saveFolderUri))"
-        errorLine2="                                                                  ~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/repository/xunlei/XunleiSubtitleRepository.kt"
-            line="131"
-            column="67"/>
     </issue>
 
     <issue
@@ -3307,7 +2911,7 @@
         errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="308"
+            line="312"
             column="18"/>
     </issue>
 
@@ -3318,7 +2922,7 @@
         errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="312"
+            line="316"
             column="18"/>
     </issue>
 
@@ -3329,7 +2933,7 @@
         errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="314"
+            line="318"
             column="18"/>
     </issue>
 
@@ -3340,7 +2944,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="340"
+            line="344"
             column="22"/>
     </issue>
 
@@ -3351,7 +2955,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="351"
+            line="355"
             column="22"/>
     </issue>
 

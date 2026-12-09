@@ -1,5 +1,6 @@
 package com.viceren.tplayer.ui.player
 
+import androidx.core.net.toUri
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -50,7 +51,7 @@ data class PlayerScreen(
 
 @SuppressLint("UseKtx")
 private fun resolveToUri(source: String): Uri {
-  val parsed = Uri.parse(source)
+  val parsed = source.toUri()
   return if (parsed.scheme.isNullOrEmpty()) {
     Uri.fromFile(File(source))
   } else {

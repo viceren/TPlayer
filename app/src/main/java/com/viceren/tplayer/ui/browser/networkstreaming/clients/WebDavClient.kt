@@ -1,5 +1,6 @@
 package com.viceren.tplayer.ui.browser.networkstreaming.clients
 
+import androidx.core.net.toUri
 import android.net.Uri
 import android.util.Log
 import com.viceren.tplayer.domain.network.NetworkConnection
@@ -198,7 +199,7 @@ class WebDavClient(private val connection: NetworkConnection) : NetworkClient {
           "$protocol://${connection.username}:${connection.password}@${connection.host}:${connection.port}/$fullPath"
         }
 
-        Result.success(Uri.parse(uriString))
+        Result.success(uriString.toUri())
       } catch (e: Exception) {
         Result.failure(e)
       }

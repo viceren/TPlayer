@@ -1,5 +1,6 @@
 package com.viceren.tplayer.ui.browser.networkstreaming
 
+import androidx.core.net.toUri
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
@@ -28,7 +29,7 @@ class NetworkStreamingProvider : ContentProvider() {
 
     fun getUri(context: android.content.Context, connectionId: Long, filePath: String): Uri {
       val authority = "${context.packageName}.networkstreaming"
-      return Uri.parse("content://$authority/$connectionId/${Uri.encode(filePath)}")
+      return ("content://$authority/$connectionId/${Uri.encode(filePath)}").toUri()
     }
 
     fun setConnection(connectionId: Long, connection: NetworkConnection) {

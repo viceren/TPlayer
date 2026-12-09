@@ -1,5 +1,6 @@
 package com.viceren.tplayer.ui.browser.networkstreaming
 
+import androidx.core.net.toUri
 import android.app.Application
 import android.content.Intent
 import android.util.Log
@@ -94,7 +95,7 @@ class NetworkBrowserViewModel(
             fileSize = file.size,
             mimeType = file.mimeType ?: "video/mp4",
           )
-          android.net.Uri.parse(proxyUrl)
+          proxyUrl.toUri()
         } else {
           NetworkStreamingProvider.setConnection(connectionId, connection)
           NetworkStreamingProvider.getUri(application, connectionId, file.path)

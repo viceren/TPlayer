@@ -1,5 +1,6 @@
 package com.viceren.tplayer.ui.preferences
 
+import androidx.core.net.toUri
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -304,7 +305,7 @@ object DecoderPreferencesScreen : Screen {
                   color = MaterialTheme.colorScheme.primary,
                   textDecoration = TextDecoration.Underline,
                   modifier = Modifier.clickable {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/bloc97/Anime4K"))
+                    val intent = Intent(Intent.ACTION_VIEW, "https://github.com/bloc97/Anime4K".toUri())
                     context.startActivity(intent)
                   },
                 )

@@ -97,7 +97,7 @@ class App : Application() {
       val now = System.currentTimeMillis()
       val lastScan = prefs.getLong("last_full_media_scan_ms", 0L)
       if (now - lastScan < 6 * 60 * 60 * 1000L) return
-      prefs.edit().putLong("last_full_media_scan_ms", now).apply()
+      prefs.edit { putLong("last_full_media_scan_ms", now) }
 
       val externalStorage = android.os.Environment.getExternalStorageDirectory()
 

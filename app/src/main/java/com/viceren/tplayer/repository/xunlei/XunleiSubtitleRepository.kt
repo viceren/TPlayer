@@ -1,5 +1,6 @@
 package com.viceren.tplayer.repository.xunlei
 
+import androidx.core.net.toUri
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -128,7 +129,7 @@ class XunleiSubtitleRepository(
 
             val saveFolderUri = preferences.subtitleSaveFolder.get()
             if (saveFolderUri.isNotBlank()) {
-                val parentDir = DocumentFile.fromTreeUri(context, Uri.parse(saveFolderUri))
+                val parentDir = DocumentFile.fromTreeUri(context, saveFolderUri.toUri())
                 if (parentDir?.exists() == true) {
                     var movieDir = parentDir.findFile(folderName) ?: parentDir.createDirectory(folderName)
                     if (movieDir != null) {

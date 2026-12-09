@@ -1,5 +1,6 @@
 package com.viceren.tplayer.preferences
 
+import androidx.core.net.toUri
 import android.content.Context
 import android.net.Uri
 import android.util.Xml
@@ -140,7 +141,7 @@ class SettingsManager(
         val folderUri = backupPreferences.autoBackupFolderUri.get()
         if (folderUri.isBlank()) return@withContext Result.failure(Exception("No backup folder configured"))
 
-        val tree = DocumentFile.fromTreeUri(context, Uri.parse(folderUri))
+        val tree = DocumentFile.fromTreeUri(context, folderUri.toUri())
           ?: return@withContext Result.failure(Exception("Cannot access backup folder"))
         if (!tree.canWrite()) return@withContext Result.failure(Exception("Backup folder is not writable"))
 

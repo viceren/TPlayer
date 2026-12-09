@@ -1,5 +1,6 @@
 package com.viceren.tplayer.database.repository
 
+import androidx.core.net.toUri
 import android.content.Context
 import android.net.Uri
 import com.viceren.tplayer.database.dao.PlaylistDao
@@ -86,7 +87,7 @@ class PlaylistRepository(private val playlistDao: PlaylistDao) {
 
   // Helper to get playlist items as URIs for playback
   suspend fun getPlaylistItemsAsUris(playlistId: Int): List<Uri> {
-    return getPlaylistItems(playlistId).map { Uri.parse(it.filePath) }
+    return getPlaylistItems(playlistId).map { (it.filePath).toUri() }
   }
 
   /**
@@ -118,7 +119,7 @@ class PlaylistRepository(private val playlistDao: PlaylistDao) {
     
     // Get items in range
     return playlistDao.getPlaylistItemsInRange(playlistId, startPosition, endPosition)
-      .map { Uri.parse(it.filePath) }
+      .map { (it.filePath).toUri() }
   }
 
   // Play history operations
