@@ -15,11 +15,11 @@ lazycolumnscrollbar = "2.2.0"
 nanohttpd = "2.3.1"
 room = "2.8.5"
 navigation3 = "1.0.1"
-kotlinx-serialization = "1.10.0"
+kotlinx-serialization = "1.13.0"
 accompanist = "0.37.3"
 okhttp = "5.3.2"
 sardineAndroid = "0.8"
-reorderable = "3.0.0"
+reorderable = "3.1.0"
 # #43：原为 build.gradle.kts 里硬编码坐标（lint UseTomlInstead），
 # 统一收进版本目录便于升级与审计
 material-views = "1.13.0"
@@ -97,7 +97,7 @@ kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-t
 mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version.ref = "mockitoKotlin" }
 
 
-kotlinx-immutable-collections = { module = "org.jetbrains.kotlinx:kotlinx-collections-immutable", version = "0.4.0" }
+kotlinx-immutable-collections = { module = "org.jetbrains.kotlinx:kotlinx-collections-immutable", version = "0.5.2" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 
 truetype-parser = { module = "io.github.yubyf:truetypeparser-light", version = "2.1.4" }

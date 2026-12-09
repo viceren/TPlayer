@@ -37,28 +37,6 @@
     <issue
         id="DefaultLocale"
         message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="            hours > 0 -> String.format(&quot;%d:%02d:%02d&quot;, hours, minutes, secs)"
-        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/utils/media/MetadataRetrieval.kt"
-            line="336"
-            column="26"/>
-    </issue>
-
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="            minutes > 0 -> String.format(&quot;%d:%02d&quot;, minutes, secs)"
-        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/utils/media/MetadataRetrieval.kt"
-            line="337"
-            column="28"/>
-    </issue>
-
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
         errorLine1="    else -> String.format(&quot;%.2f GB&quot;, bytes / (1024.0 * 1024.0 * 1024.0))"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
@@ -186,17 +164,6 @@
             file="src/main/java/com/viceren/tplayer/ui/player/controls/components/SpeedControlSlider.kt"
             line="235"
             column="13"/>
-    </issue>
-
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="    return String.format(&quot;%.1f %s&quot;, size / Math.pow(1024.0, digitGroups.toDouble()), units[digitGroups])"
-        errorLine2="           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/viceren/tplayer/utils/update/UpdateFeature.kt"
-            line="539"
-            column="12"/>
     </issue>
 
     <issue
@@ -399,17 +366,6 @@
 
     <issue
         id="NewerVersionAvailable"
-        message="A newer version of org.jetbrains.kotlinx:kotlinx-serialization-json than 1.10.0 is available: 1.13.0"
-        errorLine1="kotlinx-serialization = &quot;1.10.0&quot;"
-        errorLine2="                        ~~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="18"
-            column="25"/>
-    </issue>
-
-    <issue
-        id="NewerVersionAvailable"
         message="A newer version of com.squareup.okhttp3:okhttp than 5.3.2 is available: 5.5.1"
         errorLine1="okhttp = &quot;5.3.2&quot;"
         errorLine2="         ~~~~~~~">
@@ -417,28 +373,6 @@
             file="../gradle/libs.versions.toml"
             line="20"
             column="10"/>
-    </issue>
-
-    <issue
-        id="NewerVersionAvailable"
-        message="A newer version of sh.calvin.reorderable:reorderable than 3.0.0 is available: 3.1.0"
-        errorLine1="reorderable = &quot;3.0.0&quot;"
-        errorLine2="              ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="22"
-            column="15"/>
-    </issue>
-
-    <issue
-        id="NewerVersionAvailable"
-        message="A newer version of org.jetbrains.kotlinx:kotlinx-collections-immutable than 0.4.0 is available: 0.5.2"
-        errorLine1="kotlinx-immutable-collections = { module = &quot;org.jetbrains.kotlinx:kotlinx-collections-immutable&quot;, version = &quot;0.4.0&quot; }"
-        errorLine2="                                                                                                            ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="100"
-            column="109"/>
     </issue>
 
     <issue
