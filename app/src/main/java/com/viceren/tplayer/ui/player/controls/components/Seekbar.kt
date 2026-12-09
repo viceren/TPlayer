@@ -77,10 +77,10 @@ fun SeekbarWithTimers(
   durationTimerOnCLick: () -> Unit,
   chapters: ImmutableList<Segment>,
   paused: Boolean,
+  modifier: Modifier = Modifier,
   seekbarStyle: SeekbarStyle = SeekbarStyle.Wavy,
   loopStart: Float? = null,
   loopEnd: Float? = null,
-  modifier: Modifier = Modifier,
 ) {
   val clickEvent = LocalPlayerButtonsClickEvent.current
   var isUserInteracting by remember { mutableStateOf(false) }
@@ -276,9 +276,9 @@ private fun SquigglySeekbar(
   seekbarStyle: SeekbarStyle,
   onSeek: (Float) -> Unit,
   onSeekFinished: () -> Unit,
+  modifier: Modifier = Modifier,
   loopStart: Float? = null,
   loopEnd: Float? = null,
-  modifier: Modifier = Modifier,
 ) {
   val primaryColor = MaterialTheme.colorScheme.primary
   val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
@@ -541,6 +541,7 @@ fun StandardSeekbar(
     position: Float,
     duration: Float,
     chapters: ImmutableList<Segment>,
+    modifier: Modifier = Modifier,
     isPaused: Boolean = false,
     isScrubbing: Boolean = false,
     useWavySeekbar: Boolean = false,
@@ -549,7 +550,6 @@ fun StandardSeekbar(
     onSeekFinished: () -> Unit,
     loopStart: Float? = null,
     loopEnd: Float? = null,
-    modifier: Modifier = Modifier,
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val interactionSource = remember { MutableInteractionSource() }

@@ -36,6 +36,7 @@ sealed class OnlineSubtitleItem {
 
 @Composable
 fun OnlineSubtitleSearchSheet(
+  modifier: Modifier = Modifier,
   onDismissRequest: () -> Unit,
   onDownloadOnline: (WyzieSubtitle) -> Unit,
   isSearching: Boolean = false,
@@ -52,7 +53,6 @@ fun OnlineSubtitleSearchSheet(
   selectedProviders: Set<SubtitleProvider> = setOf(SubtitleProvider.WYZIE, SubtitleProvider.XUNLEI),
   onToggleProvider: (SubtitleProvider) -> Unit = {},
   onSelectAllProviders: () -> Unit = {},
-  modifier: Modifier = Modifier,
   mediaTitle: String = "",
   // Autocomplete & Series Selection
   mediaSearchResults: ImmutableList<com.viceren.tplayer.repository.wyzie.WyzieTmdbResult> = emptyList<com.viceren.tplayer.repository.wyzie.WyzieTmdbResult>().toImmutableList(),

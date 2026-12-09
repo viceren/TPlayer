@@ -37,6 +37,7 @@ sealed class SubtitleItem {
 
 @Composable
 fun SubtitlesSheet(
+  modifier: Modifier = Modifier,
   tracks: ImmutableList<TrackNode>,
   onToggleSubtitle: (Int) -> Unit,
   isSubtitleSelected: (Int) -> Boolean,
@@ -52,7 +53,6 @@ fun SubtitlesSheet(
   // 实时字幕当前是否在运行（用于胶囊高亮）
   isRealtimeRunning: Boolean = false,
   onDismissRequest: () -> Unit,
-  modifier: Modifier = Modifier
 ) {
   val items = remember(tracks) {
     val list = mutableListOf<SubtitleItem>()

@@ -208,13 +208,13 @@ private fun extractVideoId(uri: Uri, context: Context): Long? {
 
 @Composable
 fun PlaylistSheet(
+  modifier: Modifier = Modifier,
   playlist: ImmutableList<PlaylistItem>,
   onDismissRequest: () -> Unit,
   onItemClick: (PlaylistItem) -> Unit,
   totalCount: Int = playlist.size,
   isM3UPlaylist: Boolean = false,
   playerPreferences: com.viceren.tplayer.preferences.PlayerPreferences,
-  modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
   val configuration = LocalConfiguration.current
@@ -397,13 +397,13 @@ fun PlaylistSheet(
 
 @Composable
 fun PlaylistTrackListItem(
+  modifier: Modifier = Modifier,
   item: PlaylistItem,
   context: Context,
   thumbnailCache: LRUBitmapCache,
   onClick: () -> Unit,
   skipThumbnail: Boolean = false,
   accentColor: Color,
-  modifier: Modifier = Modifier,
 ) {
   // Use theme colors dynamically
   val accentSecondary = MaterialTheme.colorScheme.tertiary
@@ -597,12 +597,12 @@ fun PlaylistTrackListItem(
 
 @Composable
 fun PlaylistTrackGridItem(
+  modifier: Modifier = Modifier,
   item: PlaylistItem,
   context: Context,
   thumbnailCache: LRUBitmapCache,
   onClick: () -> Unit,
   skipThumbnail: Boolean = false,
-  modifier: Modifier = Modifier,
 ) {
   // Use theme colors dynamically
   val accentColor = MaterialTheme.colorScheme.primary
@@ -816,10 +816,10 @@ fun PlaylistTrackGridItem(
 
 @Composable
 fun LoadingChip(
+  modifier: Modifier = Modifier,
   width: androidx.compose.ui.unit.Dp,
   height: androidx.compose.ui.unit.Dp = 18.dp,
   isDark: Boolean = false,
-  modifier: Modifier = Modifier,
 ) {
   val infiniteTransition = rememberInfiniteTransition(label = "shimmer")
   val shimmerTranslate = infiniteTransition.animateFloat(

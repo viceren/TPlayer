@@ -349,9 +349,9 @@ internal fun NeoSettingDivider() {
 internal fun NeoSettingRow(
   icon: ImageVector,
   title: String,
+  modifier: Modifier = Modifier,
   summary: String? = null,
   summaryContent: (@Composable () -> Unit)? = null,
-  modifier: Modifier = Modifier,
   onClick: (() -> Unit)? = null,
   trailing: (@Composable () -> Unit)? = null,
   showChevron: Boolean = false,

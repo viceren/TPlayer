@@ -311,8 +311,8 @@ private fun SortOrderSelector(
 @Composable
 private fun ViewModeSelectorComponent(
   viewModeSelector: ViewModeSelector,
-  enabled: Boolean = true,
   modifier: Modifier = Modifier,
+  enabled: Boolean = true,
 ) {
   val options = listOf(viewModeSelector.firstOptionLabel, viewModeSelector.secondOptionLabel)
   val icons = listOf(viewModeSelector.firstOptionIcon, viewModeSelector.secondOptionIcon)

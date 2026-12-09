@@ -34,10 +34,10 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun LoadingState(
+  modifier: Modifier = Modifier,
   icon: ImageVector = Icons.Filled.FolderOpen,
   title: String = "正在扫描视频...",
   message: String = "正在搜索您的设备，请稍候",
-  modifier: Modifier = Modifier,
 ) {
   // Animated alpha for subtle pulsing effect (same as EmptyState)
   val infiniteTransition = rememberInfiniteTransition(label = "loading_state")
