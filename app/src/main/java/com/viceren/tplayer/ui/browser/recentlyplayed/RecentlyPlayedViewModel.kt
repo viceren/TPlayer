@@ -15,6 +15,7 @@ import com.viceren.tplayer.database.repository.PlaylistRepository
 import com.viceren.tplayer.database.repository.VideoMetadataCacheRepository
 import com.viceren.tplayer.domain.media.model.Video
 import com.viceren.tplayer.domain.recentlyplayed.repository.RecentlyPlayedRepository
+import com.viceren.tplayer.utils.FormatUtils
 import com.viceren.tplayer.utils.permission.PermissionUtils
 
 
@@ -395,17 +396,9 @@ class RecentlyPlayedViewModel(application: Application) : AndroidViewModel(appli
     }
   }
 
-  private fun formatFileSize(bytes: Long): String {
-    if (bytes <= 0) return "0 B"
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
-    val digitGroups = (kotlin.math.log10(bytes.toDouble()) / kotlin.math.log10(1024.0)).toInt()
-    return String.format(
-      java.util.Locale.getDefault(),
-      "%.1f %s",
-      bytes / 1024.0.pow(digitGroups.toDouble()),
-      units[digitGroups],
-    )
-  }
+    private fun formatFileSize(bytes: Long): String =
+      // #43：统一到 FormatUtils；用户可见展示，随 UI 语言走
+      FormatUtils.formatFileSize(bytes, locale = java.util.Locale.getDefault())
 
   private fun formatResolution(width: Int, height: Int): String {
     if (width <= 0 || height <= 0) return "--"

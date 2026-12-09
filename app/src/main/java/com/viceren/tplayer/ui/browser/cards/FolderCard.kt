@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.viceren.tplayer.domain.media.model.VideoFolder
 import com.viceren.tplayer.preferences.AppearancePreferences
 import com.viceren.tplayer.preferences.BrowserPreferences
+import com.viceren.tplayer.utils.FormatUtils
 import com.viceren.tplayer.preferences.preference.collectAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.ListItemDefaults.verticalAlignment
@@ -362,13 +363,11 @@ private fun formatDuration(durationMs: Long): String {
   }
 }
 
-private fun formatFileSize(bytes: Long): String {
-  if (bytes <= 0) return "0 B"
-  val units = arrayOf("B", "KB", "MB", "GB", "TB")
-  val digitGroups = (kotlin.math.log10(bytes.toDouble()) / kotlin.math.log10(1024.0)).toInt()
-  val value = bytes / 1024.0.pow(digitGroups.toDouble())
-  return String.format(java.util.Locale.getDefault(), "%.1f %s", value, units[digitGroups])
-}
+private fun formatFileSize(bytes: Long): String =
+    // #43：统一到 FormatUtils（原先 7 处几乎相同的重复实现）。
+    // 这里原用 Locale.getDefault()，是**用户可见展示**，随 UI 语言走合理，
+    // 故显式传入而非改用 Locale.US（判断准则见计划文档 DefaultLocale 一节）。
+    FormatUtils.formatFileSize(bytes, locale = java.util.Locale.getDefault())
 
 private fun formatDate(timestampSeconds: Long): String {
   val sdf = java.text.SimpleDateFormat("MMM dd, yyyy", java.util.Locale.getDefault())

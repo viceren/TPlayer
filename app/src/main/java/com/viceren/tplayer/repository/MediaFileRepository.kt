@@ -15,6 +15,7 @@ import com.viceren.tplayer.utils.storage.VideoScanUtils
 import com.viceren.tplayer.utils.storage.StorageVolumeUtils
 import com.viceren.tplayer.utils.storage.FileTypeUtils
 import com.viceren.tplayer.utils.storage.FileFilterUtils
+import com.viceren.tplayer.utils.FormatUtils
 import com.viceren.tplayer.utils.media.MediaInfoOps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -478,17 +479,9 @@ object MediaFileRepository {
     }
   }
 
-  private fun formatFileSize(bytes: Long): String {
-    if (bytes <= 0) return "0 B"
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
-    val digitGroups = (log10(bytes.toDouble()) / log10(1024.0)).toInt()
-    return String.format(
-      Locale.getDefault(),
-      "%.1f %s",
-      bytes / 1024.0.pow(digitGroups.toDouble()),
-      units[digitGroups],
-    )
-  }
+    private fun formatFileSize(bytes: Long): String =
+      // #43：统一到 FormatUtils；用户可见展示，随 UI 语言走
+      FormatUtils.formatFileSize(bytes, locale = Locale.getDefault())
 
   private fun formatResolution(
     width: Int,
