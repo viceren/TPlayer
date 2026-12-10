@@ -99,6 +99,9 @@ class PlayerViewModel(
   private val audioPreferences: AudioPreferences by inject()
   private val subtitlesPreferences: SubtitlesPreferences by inject()
   private val advancedPreferences: AdvancedPreferences by inject()
+  // #68：播放列表的"已观看"阈值需跟随用户偏好（原先 getPlaylistData 里
+  // 硬编码 95f，用户改偏好后与视频列表/最近播放显示不一致）
+  private val browserPreferences: com.viceren.tplayer.preferences.BrowserPreferences by inject()
   private val json: Json by inject()
   private val playbackStateDao: com.viceren.tplayer.database.dao.PlaybackStateDao by inject()
   private val wyzieRepository: WyzieSearchRepository by inject()
@@ -1720,9 +1723,12 @@ class PlayerViewModel(
     // Get current video progress
     val currentPos = pos ?: 0
     val currentDuration = duration ?: 0
-    val currentProgress = if (currentDuration > 0) {
-      ((currentPos.toFloat() / currentDuration.toFloat()) * 100f).coerceIn(0f, 100f)
-    } else 0f
+    // #68：抽到 PlayerUtils.computeProgressPercent（纯逻辑、可测）
+    val currentProgress = com.viceren.tplayer.ui.player.computeProgressPercent(currentPos, currentDuration)
+    // #68：原先这里硬编码 95f，而其他地方（VideoList/RecentlyPlayed/isMarkedWatched）
+    // 用的都是用户偏好 watchedThreshold（默认恰好 95）。用户一改偏好，播放列表的
+    // "已观看"标记就不跟随，造成同一视频在不同列表显示不一致。改为跟随偏好。
+    val watchedThreshold = browserPreferences.watchedThreshold.get()
 
     return activity.playlist.mapIndexed { index, uri ->
       val title = activity.getPlaylistItemTitle(uri)
@@ -1742,7 +1748,7 @@ class PlayerViewModel(
         isPlaying = isCurrentlyPlaying,
         path = path,
         progressPercent = if (isCurrentlyPlaying) currentProgress else 0f,
-        isWatched = isCurrentlyPlaying && currentProgress >= 95f,
+        isWatched = isCurrentlyPlaying && currentProgress >= watchedThreshold,
         duration = durationStr,
         resolution = resolutionStr,
       )

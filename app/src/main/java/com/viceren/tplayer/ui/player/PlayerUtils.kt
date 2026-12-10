@@ -440,6 +440,21 @@ internal fun resolveFilePathForHistory(
   }
 
 /**
+ * 播放进度百分比（0–100，已 clamp）（#38：抽自
+ * `PlayerViewModel.getPlaylistData` 的内联计算）。
+ *
+ * 三条边界：duration <= 0（未知）返回 0；pos 超界时 clamp 到 0~100；
+ * pos/duration 均为 Int，除法前必须转 Float 否则整除得 0。
+ *
+ * @param currentPos 当前位置（秒）
+ * @param duration 总时长（秒）；<= 0 返回 0
+ */
+internal fun computeProgressPercent(currentPos: Int, duration: Int): Float {
+  if (duration <= 0) return 0f
+  return ((currentPos.toFloat() / duration.toFloat()) * 100f).coerceIn(0f, 100f)
+}
+
+/**
  * 视频输出宽高比计算（#38：抽自 `MPVView.getVideoOutAspect` 的核心计算部分）。
  *
  * 原实现的 mpv 属性读取与计算逻辑混在一起，无法测试；这里把三个输入作为
