@@ -153,6 +153,73 @@ adb install -r app-standard-arm64-v8a-debug.apk
 
 ---
 
+## 4. 真机验证流程（标准操作，2026-12-10 起）
+
+> 项目所有者决定：**APK 由 CI 构建 → 下载 → 装机 → 真机验证，以后都这么做。**
+> 不在本地构建 APK 用于真机（本地签名与 CI 不同，覆盖安装会
+> `INSTALL_FAILED_UPDATE_INCOMPATIBLE`）。
+
+### 4.1 标准步骤
+
+```bash
+# 1. 等 CI 跑完（push 自动触发 build-apk.yml），用固定名下载最新 APK
+gh run download --repo viceren/TPlayer --name tplayer-debug
+
+# 2. 装机（先卸旧版，避免签名不匹配）
+adb uninstall com.viceren.tplayer.debug
+adb install -r app-standard-arm64-v8a-debug.apk
+
+# 3. 授权（每次重装后都要给）
+adb shell pm grant com.viceren.tplayer.debug android.permission.READ_MEDIA_VIDEO
+adb shell pm grant com.viceren.tplayer.debug android.permission.POST_NOTIFICATIONS
+adb shell appops set com.viceren.tplayer.debug MANAGE_EXTERNAL_STORAGE allow   # 关键！
+
+# 4. 启动
+adb shell am start -n com.viceren.tplayer.debug/com.viceren.tplayer.MainActivity
+
+# 5. 清日志后操作，再查崩溃
+adb logcat -c
+adb shell input swipe 540 1600 540 600 400     # 触摸滚动，触发手势路径
+adb logcat -d | grep -E "FATAL EXCEPTION|NoSuchMethodError"
+
+# 6. UI 文本检查（验证格式化/本地化是否正确）
+adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml
+```
+
+**必须真的触摸/滚动**——纯 `am start` 只走到首屏绘制，触发不了
+手势路径。本次 `ScrollableNode.onPointerEvent` 的崩溃就只有在触摸后才出现。
+
+权限要点：漏掉 `MANAGE_EXTERNAL_STORAGE`（step 3 的 appops）时应用会停在
+"需要存储访问权限"页，看不到文件列表，容易被误判为"启动失败"。
+
+### 4.2 本地为何测不出（本流程存在的理由）
+
+本地能做的验证（单测 240、lint、编译、release 构建全过）与真机的差距：
+
+| | 本地 | 真机 |
+|---|---|---|
+| 编译期 API 兼容 | ✅ | ✅ |
+| **运行时依赖版本混装** | ❌ 测不出 | ✅ 一启动就崩 |
+| **签名/装机** | ❌ 测不出 | ✅ |
+| **格式化字符串实际显示** | ❌ 测不出 | ✅ 能看到 `1.0 GB` |
+| 手势路径（触摸事件） | ❌ 测不出 | ✅ |
+
+**结论：依赖一致性属于"编译期不报、运行时才炸"的问题。**
+本次 compose foundation(alpha06)/ui(rc01) 混装即是典型：240 个单测
++ lint + release 构建全绿，装机 3 秒后崩溃。
+
+### 4.3 已验证的检查点
+
+每次真机验证至少覆盖：
+
+- [ ] 主界面启动无崩溃
+- [ ] **触摸滚动**后无崩溃（触发手势路径）
+- [ ] 文件大小显示（`1.0 GB` 等 FormatUtils 格式）
+- [ ] 播放器启动播放无崩溃
+- [ ] `adb logcat -d` 无 `FATAL EXCEPTION` / `NoSuchMethodError`
+
+---
+
 ## 5. 故障排查速查
 
 | 现象 | 处理 |
@@ -197,6 +264,46 @@ node -e "const y=require('/tmp/yamlcheck/node_modules/js-yaml'),f=require('fs');
 rm -rf app/build build
 ./gradlew testStandardDebugUnitTest lintStandardDebug lintVitalStandardRelease assembleStandardRelease
 ```
-本次实测：该命令本地全部通过（24 分钟），而 CI 同一 SHA 失败
-→ 判定为 CI 环境问题（最可能是 free runner 的内存/并发限制：
-两个 workflow 同时启动 + R8 fullMode 内存密集）。
+
+### 5.2 依赖混装（"编译全过但真机炸"）——本次最贵的教训
+
+**症状**：本地单测/lint/编译/release 构建全绿，装机后 3 秒崩溃：
+
+```
+java.lang.NoSuchMethodError: No virtual method getPan()I in class
+androidx/compose/ui/input/pointer/PointerEventType$Companion
+	  at androidx.compose.foundation.gestures.ScrollableNode.onPointerEvent
+```
+
+**诊断三步**（本次实测路径）：
+
+1. **从 APK 读真实版本**（不要信依赖树的第一印象）：
+   ```powershell
+   Add-Type -AssemblyName System.IO.Compression.FileSystem
+   $z = [System.IO.Compression.ZipFile]::OpenRead($apk)
+   $z.Entries | Where-Object { $_.FullName -like 'META-INF/*.version' } | ForEach-Object {
+     $s = New-Object System.IO.StreamReader($_.Open()); "$($_.FullName) = $($s.ReadToEnd().Trim())"; $s.Close()
+   }
+   ```
+   → 发现 `foundation=1.11.0-alpha06` 而 `ui=1.11.0-rc01`（混装）
+
+2. **查谁提升了版本**：
+   ```bash
+   ./gradlew :app:dependencies --configuration standardDebugRuntimeClasspath > deps.txt
+   # 搜 "foundation:1.11.0-alpha06"，看点号 (c) = constraint
+   ```
+   → 发现是 `material3:1.5.0-alpha15`（显式钉的 alpha 版）
+   自身元数据不同步：pom 要 foundation alpha06，constraint 要 ui rc01
+
+3. **对照 BOM 声明的版本**：
+   ```bash
+   curl -s https://dl.google.com/dl/android/maven2/androidx/compose/compose-bom/2026.03.00/compose-bom-2026.03.00.pom | grep -A2 'foundation"'
+   ```
+   → BOM 声明 1.10.5，说明 1.11.0 全是某个依赖自己拉进来的
+
+**修复**：显式为冲突的组件声明统一版本（`libs.versions.toml` + `build.gradle.kts`），
+把混装方抬到同一档次。修复后需重看依赖树确认**所有**路径都收敛。
+
+**根因教训**：显式钉某个 alpha 版库（我们为 Expressive API 钉 material3
+1.5.0-alpha15）时，**必须检查它的传递依赖是否与 BOM 冲突**——
+alpha 版的依赖元数据可能自身不同步（Google 的 alpha bug，不是我们的错）。
