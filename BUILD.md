@@ -244,10 +244,9 @@ adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml
 | 现象 | 处理 |
 |---|---|
 | `另一个程序正在使用此文件` | 杀 java daemon → 删 intermediates → 重试（§2.1） |
-| `Cannot find the schema file in the assets folder` | 删 `app/src/androidTest/assets` 与 `intermediates/assets/standardDebugAndroidTest`，重跑 `stageRoomSchemasForAndroidTest` |
+| `Cannot find the schema file in the assets folder` | **已根治（2026-12-11，见 §5.4）**。此前靠删 intermediates 临时缓解，但会反复 |
 | `Could not find <group>:<artifact>:<version>` | 版本号是猜的。先用 `Invoke-WebRequest` 查 maven-metadata.xml 确认存在 |
 | 构建慢到无法忍受 | 推到 CI 跑，本地只留 `compileStandardDebugKotlin` |
-| Room 迁移测试失败但 schema 在 `app/schemas` | `./gradlew stageRoomSchemasForAndroidTest` 重新 staging |
 
 ### 5.2 CI 失败排查（2026-12-10 实测经验）
 
@@ -329,7 +328,56 @@ alpha 版的依赖元数据可能自身不同步（Google 的 alpha bug，不是
 
 ---
 
-## 6. 本地常用命令速查
+### 5.4 Room schema 双源冲突（2026-12-11 根治，曾是"反复删 intermediates"的无底洞）
+
+**症状**：设备测试报
+
+```
+java.io.FileNotFoundException: Cannot find the schema file in the assets folder.
+  Missing file: com.viceren.tplayer.database.MpvExDatabase/5.json
+```
+
+且该症状**反复出现**：删 `intermediates`、杀 daemon、`--rerun-tasks`
+各自能"治好"一次，然后又复发。此前三轮都按"增量状态陈旧"处理（缓解而非根治）。
+
+**真正的根因（两个源竞争）**：
+
+| 源 | 目录名 | 产出者 |
+|---|---|---|
+| `app/schemas` → `src/androidTest/assets` | `MpvExDatabase`（**大写**，正确） | 我们的 `stageRoomSchemasForAndroidTest` |
+| → `build/generated/assets` | `mpvExDatabase`（**小写**） | **Room 插件自动的** `copyRoomSchemasToAndroidTestAssetsStandardDebugAndroidTest` |
+
+数据库类是 `com.viceren.tplayer.database.MpvExDatabase`（**大写 M**），
+`MigrationTestHelper` 按类名找 —— **测试要的名字是对的**，是 Room 插件的
+导出目录名用了小写约定。两个源都被 `mergeStandardDebugAndroidTestAssets`
+读，最终打进 APK 的那个不稳定 → 症状时好时坏。
+
+**诊断手法（值得复用的）**：用通配符全盘搜目录名，看有几份：
+
+```powershell
+Get-ChildItem 'D:\A - TPlayer' -Recurse -Directory -Filter '*mpvExDatabase*' |
+  Where-Object { $_.FullName -like '*\build\*' } | ForEach-Object { "$($_.FullName)" }
+```
+
+这次一下就看出 build 下有 3 份（generated/assets 小写、merge 大写、
+compressed 小写），配合任务列表里陌生的 `copyRoomSchemasToAndroidTestAssets`
+才定位到"Room 插件自己也复制了一份"。
+
+**根治**（`build.gradle.kts`）：
+
+```kotlin
+tasks.matching { it.name.startsWith("copyRoomSchemasToAndroidTestAssets") }
+  .configureEach { enabled = false }
+```
+
+让我们的 staging 成为唯一来源（输出测试需要的大写名）。
+
+验证：`assembleStandardDebugAndroidTest` 后该任务显示 `SKIPPED`，
+APK 内 6 个 schema 全为 `assets/com.viceren.tplayer.database.MpvExDatabase/<n>.json`，
+且连续两次构建结果一致（可重复）。
+
+> **教训**：症状反复+清理只能暂时缓解 = 有两个源在竞争，别继续跟
+> "增量状态"搏斗，去搜"有几份同名产物"更快。
 
 ```bash
 # 改完源码的快速验证（秒级）

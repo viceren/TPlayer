@@ -164,6 +164,20 @@ android {
   tasks.matching { it.name.startsWith("merge") && it.name.endsWith("AndroidTestAssets") }
     .configureEach { dependsOn(stageRoomSchemasForAndroidTest) }
 
+  // #70：禁用 Room 插件自带的 schema 自动复制任务。
+  // Room Gradle Plugin 会生成 copyRoomSchemasToAndroidTestAssetsStandardDebugAndroidTest，
+  // 把 app/schemas 原样（**小写目录名** com.viceren.tplayer.database.mpvExDatabase）
+  // 复制到 build/generated/assets。它与上面的 stageRoomSchemasForAndroidTest
+  // （输出**大写** MpExDatabase，MigrationTestHelper 要的名字）并存，
+  // mergeStandardDebugAndroidTestAssets 同时读到两个目录，最终 APK 打的是小写
+  // → 设备测试报 "Cannot find the schema file ... Missing file:
+  //   com.viceren.tplayer.database.MpvExDatabase/5.json"（2026-12-11 实证）。
+  // 数据库类本身是 com.viceren.tplayer.database.MpvExDatabase（大写 M），
+  // 故测试要求的名字是对的，是 Room 插件的导出目录名用了小写约定。
+  // 禁用它后由 stageRoomSchemasForAndroidTest 单一来源提供大写版本。
+  tasks.matching { it.name.startsWith("copyRoomSchemasToAndroidTestAssets") }
+    .configureEach { enabled = false }
+
   // Gradle 9 隐式依赖校验：lint 的 androidTest 模型/分析任务读取
   // androidTest sourceSet 的 assets（即 src/androidTest/assets，含暂存的
   // Room schema）。staging 任务写入该源码树目录，必须显式声明依赖，
