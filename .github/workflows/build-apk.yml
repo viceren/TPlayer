@@ -58,7 +58,7 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleStandardDebug
 
-      - name: Sanity: unit tests
+      - name: "Sanity: unit tests"
         run: ./gradlew testStandardDebugUnitTest
 
       # **只保留最新 APK**（所有者要求，2026-12-10）：
