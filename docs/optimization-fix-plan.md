@@ -342,7 +342,92 @@
 
 ---
 
-## 迭代 52-56 汇总（依赖第 4 批 / 为已有纯逻辑补测试债）
+## 迭代 57-64 汇总（死代码清理 / CI 流程重建 / compose 混装致命修复）
+
+**本轮最贵的发现：一个本地全绿、真机 3 秒崩溃的依赖混装 bug。**
+
+### 阶段 A：死代码扫描（迭代 57）
+
+三类扫描，只有一类有产出：
+
+| 扫描项 | 结果 |
+|---|---|
+| 私有函数从未调用 | 13 候选 → **删 3 个**（51 行）：`seekToWithText`/`seekByWithText`/`createVideoFromFileWithMetadata` |
+| 死参数 | 三版扫描器收敛 484→3→**0**（全是误报；可靠判定需 Kotlin parser，文本正则会一直漏） |
+| 注释掉的代码 | 41 处 → **0**（全为分节标题/算法步骤注释，本项目注释纪律好） |
+
+保留 11 个 `Preview*`：Compose preview 被 IDE 调用而非代码调用，grep 不到调用点。
+
+### 阶段 B：CI 流程按所有者要求重建（迭代 58-62）
+
+确立三条规则并落地：
+
+1. **APK 一律走 CI 构建并下载**，不在本地构建 APK → 新增 `.github/workflows/build-apk.yml`
+2. **产物只保留最新**：artifact 固定名 `tplayer-debug`（upload-artifact@v4 同名即覆盖）
+3. **产物只保留一天**：`retention-days: 1` 省 Actions 存储配额
+4. **推送需所有者明确指令**（写进 BUILD.md §3.0）
+
+CI 首次运行即失败，且 jobs 列表为空——`failure + jobs 空 = workflow 语法错误`
+（不是构建失败）。根因是我写的 `name: Sanity: unit tests` 裸冒号被 YAML
+当成嵌套 mapping。已修并写进排查手册。
+
+**顺带修正了两个此前的错误归因**：
+- `mergeStandardDebugAndroidTestAssets` "文件被占用"：实为运行 9 小时的
+  陈旧 Gradle daemon 持有资源，杀掉即恢复。此前迭代 21/24/41 三次都
+  误改为构建配置。
+- lint 基线漏过滤：把坐标移进 `versions.toml` 后，警告改报在 toml 上，
+  基线条目的 file path 失效 → 冒出"新"告警。
+
+### 阶段 C：compose 依赖混装（迭代 63）——本轮最贵的教训
+
+**本地 240 单测 + lint + 编译 + release 构建全绿，装机 3 秒崩溃**：
+
+```
+java.lang.NoSuchMethodError: No virtual method getPan()I in class
+androidx/compose/ui/input/pointer/PointerEventType$Companion
+	  at androidx.compose.foundation.gestures.ScrollableNode.onPointerEvent
+```
+
+根因链：`material3` 钉在 `1.5.0-alpha15`（因代码用了 Expressive 的
+alpha-only API）→ 该 alpha 版**自身依赖元数据不同步**：pom 声明
+foundation/animation `1.11.0-alpha06`，却用 Gradle constraint 要求
+ui `1.11.0-rc01` → APK 里两个档位混装 → 调用链断裂。
+
+BOM（2026.03.00）声明的是 1.10.5，与两者都不同，所以 BOM 没能兜住。
+
+**修复**：显式为 foundation/animation 声明 `1.11.0-rc01`，全部收敛到同一档。
+
+**这条教训的方法论价值**：
+
+> **依赖一致性属于"编译期不报、运行时才炸"的问题。** 编译期 API 兼容，
+> 单测和 lint 都在编译期，所以全绿也不能说明依赖没问题。只有装机真跑
+> 才能发现。这正是"APK 走 CI + 下载 + 真机验证"流程存在的理由——
+> 该流程在上线第一天就抓出了一个能让所有人必崩的 bug。
+
+诊断三步法已写进 BUILD.md §5.2：读 APK 内 `META-INF/*.version` 拿真实版本
+→ 查 `dependencies` 输出里谁提升的（认准 `(c)` = constraint）→ 对照 BOM pom。
+
+### 阶段 D：真机验证标准流程（迭代 64）
+
+BUILD.md §4 固化了"下载→卸载→装机→三连授权（含 `MANAGE_EXTERNAL_STORAGE`）→
+启动→**必须触摸滚动**→logcat 查崩溃→uiautomator dump 查显示"。
+
+两个易踩点：纯 `am start` 触发不了手势路径；漏给
+`MANAGE_EXTERNAL_STORAGE` 会停在权限页，容易被误判为"启动失败"。
+
+### 累计
+
+| 指标 | 值 |
+|---|---|
+| lint 基线 | **33 条**（437→33，-92.4%） |
+| 单测 | **240 个**（105→240，+135） |
+| 提交 | **124 个**（91→124，全部已推送） |
+| 真机验证覆盖 | compose 混装（已修）、FormatUtils 显示格式（`1.0 GB` 正确）、播放器启动 |
+
+**仍未闭环**：修好后的 CI APK（ci_apk2）已下载但**尚未装机验证**——
+设备当前离线。下次设备回来后按 BUILD.md §4 走一遍即可闭环。
+
+---
 
 **用一个"零依赖可测函数"扫描器**（签名参数全是 String/Int/Long/集合等原始类型，
 且函数体 >=25 行，同时排除已有测试的类），发现四个**早就可以测、却一直没测**
