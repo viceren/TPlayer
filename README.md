@@ -55,15 +55,26 @@ TPlayer 是在 mpvEx 基础上独立维护的 Android 视频播放器，使用 l
 sdkmanager --channel=3 "platforms;android-37.0" "build-tools;37.0.0"
 ```
 
-```bash
-# Debug
-./gradlew assembleStandardDebug
+**APK 一律由 GitHub Actions 构建并下载，不在本地构建 APK**（本地 Windows 构建
+存在 AGP worker 文件锁与构建时长问题，详见 [BUILD.md](BUILD.md)）：
 
-# Release（GitHub 发布渠道）
-./gradlew assembleStandardRelease
+```bash
+# 下载最新 main 的 debug APK（可直接装机）
+gh run download --repo viceren/TPlayer --name tplayer-debug-<SHORT_SHA>
+adb install -r app-standard-arm64-v8a-debug.apk
 ```
 
-产物位于 `app/build/outputs/apk/standard/release/app-standard-arm64-v8a-release-unsigned.apk`，加签后用于 GitHub Release 发布。
+本地只保留快速检查（单测 / lint / 编译）：
+
+```bash
+./gradlew testStandardDebugUnitTest compileStandardDebugKotlin lintStandardDebug
+```
+
+发布用 release 产物位于
+`app/build/outputs/apk/standard/release/app-standard-arm64-v8a-release-unsigned.apk`，
+由 CI 加签后用于 GitHub Release。
+
+更多本地命令、故障排查（文件锁、schema 缺失等）见 [BUILD.md](BUILD.md)。
 
 ## 项目结构
 
@@ -81,6 +92,7 @@ app/src/main/java/com/viceren/tplayer/
 
 ## CI
 
+- `build-apk.yml`：**push 到 `main` 构建可直接安装的 debug APK** 并上传 artifact（默认的取包渠道）
 - `build.yml`：PR 构建 `standard` Release 并上传产物
 - `release.yml`：推送 `vX.Y.Z` 标签构建、签名并发布到 GitHub Releases
 - `auto-release.yml`：推送到 `main` 自动构建
