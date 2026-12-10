@@ -127,32 +127,6 @@ adb install -r app-standard-arm64-v8a-debug.apk
 
 ---
 
-## 4. 本地常用命令速查
-
-```bash
-# 改完源码的快速验证（秒级）
-./gradlew compileStandardDebugKotlin
-
-# 提交前的常规检查
-./gradlew testStandardDebugUnitTest lintStandardDebug
-
-# 设备测试（需 adb 连接 + 已装 APK）
-./gradlew connectedStandardDebugAndroidTest
-
-# 维护 lint 基线（删除已修复问题的条目）
-./gradlew updateLintBaseline
-```
-
-版本命名相关：
-
-- `-PGIT_SHA=<sha> -PGIT_COUNT=<n>` 是本地构建时注入 BuildConfig 的参数；
-  不传则为占位值。CI 由 workflow 传入真实值。
-- AGP 9 **不生成** `testStandardReleaseUnitTest`：release 变体单测不可用，
-  release 侧质量由 `lintVitalStandardRelease` 覆盖。
-- `connectedAndroidTest` **不接受** `--tests` 过滤参数：一次跑全部。
-
----
-
 ## 4. 真机验证流程（标准操作，2026-12-10 起）
 
 > 项目所有者决定：**APK 由 CI 构建 → 下载 → 装机 → 真机验证，以后都这么做。**
@@ -222,6 +196,51 @@ adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml
 
 ## 5. 故障排查速查
 
+三条 CI/构建问题的定位路径，按症状选：
+
+| 症状 | 章节 |
+|---|---|
+| CI `failure` 且 jobs 为空 | §5.2 |
+| 本地全绿但真机崩 | §5.3 |
+| `auto-release.yml` 偶发立即失败 | §5.1 |
+
+### 5.1 auto-release.yml 的偶发失败（结论：平台偶发，不猜测性修改）
+
+**症状**：push 后 run 立即 `failure`，且 jobs = 0（job 从未启动）。
+
+**已排除的原因**（全部有实证）：
+
+| 怀疑 | 证据 |
+|---|---|
+| workflow 语法错 | js-yaml 验证 6 个 workflow 全合法；CI 跑的那个 commit 版本也合法 |
+| workflow 被禁用 | `state=active` |
+| 仓库配额用尽 | 仓库 public，GitHub 对公开仓库无限免费分钟 |
+| GitHub 故障期 | status page 显示 12/07 那次 critical 已于 20:09 恢复（早于 12/10） |
+| 并发组被占 | 历史 run 全部 completed，无 in_progress 卡死 |
+| 我造成的 | **12/04 就发生过一次相同症状**（那时尚未参与项目） |
+
+**统计**：auto-release 历史 41 次 run：37 成功、4 失败（12/04、12/05、12/10×2）。
+其中仅 12/05 那次是真构建失败（`Build release APK` step），其余 3 次全是
+"jobs = 0"的平台级未启动。
+
+**结论与处置**：
+
+这是 GitHub 侧偶发的 **job 启动失败**，无日志、无 job 记录、API 也查不到
+（`/logs` 返回 404）。**我们没有可靠的代码级修复手段**，任何改动都是猜测——
+本项目已有三次"猜测性改构建配置"最后证明无效的前科（见 §2.1）。
+
+**处置：不修改 workflow，偶发失败时手动重跑**：
+
+1. 打开 https://github.com/viceren/TPlayer/actions
+2. 找到失败的 run → 右上 **Re-run jobs**
+3. 或在代码无变动时，`workflow_dispatch` 手动触发
+
+它**不影响** `build-apk.yml`（两者独立；build-apk 在同期全部成功）。
+
+**这条的经验价值**：区分"我能修的"与"我只能记录的"。把三类症状写清
+（§5.1：failure+jobs 空 = 语法错；§5.2：编译全过但运行时崩 = 依赖混装；
+§5.3：语法对但 jobs 仍空 = 平台偶发），下次遇到同类症状不必从零查 40 分钟。
+
 | 现象 | 处理 |
 |---|---|
 | `另一个程序正在使用此文件` | 杀 java daemon → 删 intermediates → 重试（§2.1） |
@@ -230,7 +249,7 @@ adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml
 | 构建慢到无法忍受 | 推到 CI 跑，本地只留 `compileStandardDebugKotlin` |
 | Room 迁移测试失败但 schema 在 `app/schemas` | `./gradlew stageRoomSchemasForAndroidTest` 重新 staging |
 
-### 5.1 CI 失败排查（2026-12-10 实测经验）
+### 5.2 CI 失败排查（2026-12-10 实测经验）
 
 **先判断症状类别**——这决定排查方向，避免在错误的方向上花 20 分钟：
 
@@ -265,7 +284,7 @@ rm -rf app/build build
 ./gradlew testStandardDebugUnitTest lintStandardDebug lintVitalStandardRelease assembleStandardRelease
 ```
 
-### 5.2 依赖混装（"编译全过但真机炸"）——本次最贵的教训
+### 5.3 依赖混装（"编译全过但真机炸"）——本次最贵的教训
 
 **症状**：本地单测/lint/编译/release 构建全绿，装机后 3 秒崩溃：
 
@@ -307,3 +326,29 @@ androidx/compose/ui/input/pointer/PointerEventType$Companion
 **根因教训**：显式钉某个 alpha 版库（我们为 Expressive API 钉 material3
 1.5.0-alpha15）时，**必须检查它的传递依赖是否与 BOM 冲突**——
 alpha 版的依赖元数据可能自身不同步（Google 的 alpha bug，不是我们的错）。
+
+---
+
+## 6. 本地常用命令速查
+
+```bash
+# 改完源码的快速验证（秒级）
+./gradlew compileStandardDebugKotlin
+
+# 提交前的常规检查
+./gradlew testStandardDebugUnitTest lintStandardDebug
+
+# 设备测试（需 adb 连接 + 已装 APK）
+./gradlew connectedStandardDebugAndroidTest
+
+# 维护 lint 基线（删除已修复问题的条目）
+./gradlew updateLintBaseline
+```
+
+版本命名相关：
+
+- `-PGIT_SHA=<sha> -PGIT_COUNT=<n>` 是本地构建时注入 BuildConfig 的参数；
+  不传则为占位值。CI 由 workflow 传入真实值。
+- AGP 9 **不生成** `testStandardReleaseUnitTest`：release 变体单测不可用，
+  release 侧质量由 `lintVitalStandardRelease` 覆盖。
+- `connectedAndroidTest` **不接受** `--tests` 过滤参数：一次跑全部。
