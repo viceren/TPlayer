@@ -43,32 +43,18 @@ class MPVView(
     val rotate = mpv.getPropertyInt("video-params/rotate") ?: 0
 
     // If aspect is not available or 0, calculate from width and height
-    val finalAspect = if (rawAspect == null || rawAspect < 0.001) {
-      val width = runCatching {
+    // #38：核心计算抽到 PlayerUtils.computeVideoOutAspect（可测；旋转 90/270
+    // 的宽高比矫正是手机竖拍视频的关键路径，原先无测试）
+    return com.viceren.tplayer.ui.player.computeVideoOutAspect(
+      rawAspect = rawAspect,
+      width = runCatching {
         mpv.getPropertyInt("width") ?: mpv.getPropertyInt("video-params/w") ?: 0
-      }.getOrDefault(0)
-
-      val height = runCatching {
+      }.getOrDefault(0),
+      height = runCatching {
         mpv.getPropertyInt("height") ?: mpv.getPropertyInt("video-params/h") ?: 0
-      }.getOrDefault(0)
-
-      if (width > 0 && height > 0) {
-        width.toDouble() / height.toDouble()
-      } else {
-        null
-      }
-    } else {
-      rawAspect
-    }
-
-    return finalAspect?.let { aspect ->
-      if (aspect <= 0.001) {
-        return null
-      }
-      val isRotated = (rotate % 180 == 90)
-      val correctedAspect = if (isRotated) 1.0 / aspect else aspect
-      correctedAspect
-    }
+      }.getOrDefault(0),
+      rotate = rotate,
+    )
   }
 
   class TrackDelegate(

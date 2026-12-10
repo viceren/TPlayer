@@ -440,6 +440,43 @@ internal fun resolveFilePathForHistory(
   }
 
 /**
+ * 视频输出宽高比计算（#38：抽自 `MPVView.getVideoOutAspect` 的核心计算部分）。
+ *
+ * 原实现的 mpv 属性读取与计算逻辑混在一起，无法测试；这里把三个输入作为
+ * 参数传入（调用方负责读 mpv），计算本身可测。
+ *
+ * 规则（三条都是易错边界，各有单测固定）：
+ * 1. rawAspect 无效（null 或 < 0.001）时，退回用 width/height 计算；
+ *    width/height 任一 <= 0 则无解（返回 null）
+ * 2. 最终宽高比 <= 0.001 视为无解（**注意**：原实现里这个 return null 是
+ *    `?.let { return null }` 的 non-local return，语义就是整个函数返回 null）
+ * 3. `rotate % 180 == 90`（即 90/270 度）时宽高比取倒数——手机竖拍视频
+ *    带旋转元数据的场景，不纠正会显示成横向拉伸
+ *
+ * @param rawAspect mpv 的 `video-params/aspect`；null 表示无该属性
+ * @param width 视频宽（px）；<= 0 表示未知
+ * @param height 视频高（px）；<= 0 表示未知
+ * @param rotate mpv 的 `video-params/rotate`
+ */
+internal fun computeVideoOutAspect(
+  rawAspect: Double?,
+  width: Int,
+  height: Int,
+  rotate: Int,
+): Double? {
+  val aspect = if (rawAspect == null || rawAspect < 0.001) {
+    if (width > 0 && height > 0) width.toDouble() / height.toDouble() else null
+  } else {
+    rawAspect
+  }
+
+  if (aspect == null || aspect <= 0.001) return null
+
+  val isRotated = (rotate % 180 == 90)
+  return if (isRotated) 1.0 / aspect else aspect
+}
+
+/**
  * 判断该 URI 是否 M3U/M3U8 播放列表流（#38）。
  *
  * 原实现有三处几乎相同的重复判断，且写法是
