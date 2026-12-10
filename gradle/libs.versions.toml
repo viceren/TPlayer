@@ -35,6 +35,17 @@ constraintlayoutCompose = "1.1.2"
 [libraries]
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+
+# 显式对齐 compose foundation/animation 版本（真机验证发现的致命问题，2026-12-10）：
+# material3 被钉在 1.5.0-alpha15（代码用了 Expressive 的 alpha-only API），
+# 而该 alpha 版的依赖元数据**自身不同步**——它的 pom 声明 foundation/animation
+# = 1.11.0-alpha06，却用 Gradle constraint 要求 ui = 1.11.0-rc01。
+# 结果：APK 里 foundation(alpha06) 与 ui(rc01) 混装，
+# foundation 的 ScrollableNode 调用 ui 的 PointerEventType.getPan() 时
+# NoSuchMethodError → **真机一进主界面就崩**（见 BUILD.md §5.1）。
+# 这两个显式声明把 foundation/animation 抬到与 ui 同一档次，消除混装。
+androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version = "1.11.0-rc01" }
+androidx-compose-animation = { group = "androidx.compose.animation", name = "animation", version = "1.11.0-rc01" }
 commons-net = { module = "commons-net:commons-net", version.ref = "commonsNet" }
 smbj = { module = "com.hierynomus:smbj", version.ref = "smbj" }
 lazycolumnscrollbar = { module = "com.github.nanihadesuka:LazyColumnScrollbar", version.ref = "lazycolumnscrollbar" }

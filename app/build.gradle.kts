@@ -271,6 +271,11 @@ dependencies {
   implementation(libs.androidx.ui)
   implementation(libs.androidx.ui.graphics)
   implementation(libs.androidx.material3.android)
+  // 见 libs.versions.toml 里 androidx-compose-foundation 的注释：
+  // 消除 material3-alpha15 造成的 foundation(alpha06)/ui(rc01) 混装，
+  // 否则真机一进主界面就 NoSuchMethodError 崩溃。
+  implementation(libs.androidx.compose.foundation)
+  implementation(libs.androidx.compose.animation)
   implementation(libs.material.views)
   implementation(libs.androidx.compose.material)
   implementation(libs.androidx.ui.tooling.preview)
