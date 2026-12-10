@@ -72,16 +72,32 @@ Caused by: java.nio.file.FileSystemException:
 
 **当前状态**：本地提交尚未推送，需所有者明确指令后才执行。
 
-### 3.1 只保留最新 APK
+### 3.1 只保留最新 + 只保留一天
 
-每次构建的 APK **覆盖上一次**，不累积历史版本。三重保证：
+按所有者 2026-12-10 两条要求：
+
+**（a）只保留最新**：每次构建的 APK 覆盖上一次，不累积历史版本。三重保证：
 
 1. artifact 名固定为 `tplayer-debug`（不含 commit SHA）。`upload-artifact@v4`
    对同名 artifact 是**覆盖**语义，旧文件被直接替换
-2. `retention-days: 7` 作为第二道保险
+2. `retention-days: 1` 作为第二道保险
 3. `concurrency` + `cancel-in-progress: true` 取消进行中的旧构建
 
-若要对比两个版本的 APK，需在覆盖前自行下载留存。
+**（b）保留一天**（省 Actions 存储配额）：
+
+`retention-days: 1` —— artifact **存在一天后自动删除**。
+
+> ⚠️ **副作用**：超过 24 小时未下载，artifact 就没了。届时不能从
+> Actions 页面下载，需要重新触发一次构建：
+> Actions → "Build APK (downloadable)" → Run workflow（`workflow_dispatch`）。
+>
+> 同理，想对比两个版本的 APK 必须在覆盖/过期前自行下载留存。
+
+下载命令（固定名，拿到的即当前最新一次）：
+
+```bash
+gh run download --repo viceren/TPlayer --name tplayer-debug
+```
 
 ### 3.2 获取 APK
 

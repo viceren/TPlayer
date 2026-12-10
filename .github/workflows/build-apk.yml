@@ -64,7 +64,8 @@ jobs:
       # **只保留最新 APK**（所有者要求，2026-12-10）：
       # 1) artifact 名固定为 tplayer-debug（不含 commit SHA）——upload-artifact@v4
       #    对同名 artifact 是**覆盖**语义，旧的会被替换掉
-      # 2) retention-days 设短（7 天）作为第二道保险
+      # 2) retention-days: 1 —— 所有者要求，**一天后自动删除**省 Actions 存储配额。
+      #    副作用：超过一天未下载就没了，需重新触发构建（见 BUILD.md §3.1）
       # 3) concurrency/cancel-in-progress 保证进行中的旧构建被取消
       # 下载时用固定名：gh run download --repo viceren/TPlayer --name tplayer-debug
       - name: Upload debug APK (overwrites previous)
@@ -73,4 +74,4 @@ jobs:
           name: tplayer-debug
           path: app/build/outputs/apk/standard/debug/app-standard-arm64-v8a-debug.apk
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1

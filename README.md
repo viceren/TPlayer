@@ -60,7 +60,7 @@ sdkmanager --channel=3 "platforms;android-37.0" "build-tools;37.0.0"
 
 ```bash
 # 下载最新 main 的 debug APK（可直接装机）
-gh run download --repo viceren/TPlayer --name tplayer-debug-<SHORT_SHA>
+gh run download --repo viceren/TPlayer --name tplayer-debug
 adb install -r app-standard-arm64-v8a-debug.apk
 ```
 
