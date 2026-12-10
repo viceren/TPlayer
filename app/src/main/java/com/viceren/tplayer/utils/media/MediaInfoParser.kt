@@ -19,7 +19,12 @@ package com.viceren.tplayer.utils.media
  * - Japanese seasons:      San no Shou → Season 3
  * - Multi-episode:         S01E01E02 or S01E01-E03 → S01E01
  * - Episode with title:    Breaking.Bad.S05E16.Felina.720p.mkv → "Breaking Bad" S05E16 "Felina"
- * - Cross-format episode:  1x02, EP05, Episode 5, #05 patterns
+ *  - Cross-format episode:  1x02, EP05, Episode 5 patterns
+ *
+ *  注：早期 KDoc 声称支持 "#05 patterns"，但实现中 HASH_EPISODE_REGEX 仅用于
+ *  从标题里剔除 #05 噪音，**不提取集数**（实测 episode = null）。
+ *  已在 MediaInfoParserTest.hashEpisodeIsStrippedNotParsed 固定该行为；
+ *  若要真正支持，需在解析阶段加 hash 分支（属功能变更，未做）。
  */
 
 data class ParsedMediaInfo(
