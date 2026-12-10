@@ -46,6 +46,29 @@ androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", versi
 # 这两个显式声明把 foundation/animation 抬到与 ui 同一档次，消除混装。
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version = "1.11.0-rc01" }
 androidx-compose-animation = { group = "androidx.compose.animation", name = "animation", version = "1.11.0-rc01" }
+
+# ── 预发布依赖混装风险清单（2026-12-10 全量排查，见 BUILD.md §5.2）──
+#
+# 排查方法：解析 runtimeClasspath，提取所有含 alpha/beta/rc 的坐标，
+# 按「group:artifact」分组看是否出现多个不同档位。
+#
+# 当前 41 个预发布坐标的分布：
+#   androidx.compose.*  : 全部 1.11.0-rc01  ✓（foundation/animation 的
+#                          alpha06 只是 material3 的原始声明，已被箭头
+#                          提升到 rc01，最终一致）
+#   androidx.compose.material3 : 1.5.0-alpha15（唯一显式 alpha 钉版；
+#                          material3 与 material3-android 同版本，自身无混装）
+#   org.jetbrains.androidx.lifecycle : 2.10.0-beta01（3 个 artifact 同版本，
+#                          自身一致；但它是 JetBrains 版 lifecycle，
+#                          与 androidx.lifecycle 并存——**未来若代码混用
+#                          两者的 ViewModel/ViewModelStoreOwner 会出问题**）
+#
+# 结论：material3 是唯一的 alpha 钉版，也是唯一造成过混装的一个（已修）。
+#       升级 material3 或 BOM 后，**必须重跑此排查**。
+#
+# 一行排查命令：
+#   ./gradlew :app:dependencies --configuration standardDebugRuntimeClasspath \
+#     | grep -oE '[a-z0-9.-]+:[a-z0-9.-]+:[0-9][^ )|]*' | grep -E 'alpha|beta|rc' | sort -u
 commons-net = { module = "commons-net:commons-net", version.ref = "commonsNet" }
 smbj = { module = "com.hierynomus:smbj", version.ref = "smbj" }
 lazycolumnscrollbar = { module = "com.github.nanihadesuka:LazyColumnScrollbar", version.ref = "lazycolumnscrollbar" }
