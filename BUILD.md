@@ -57,35 +57,51 @@ Caused by: java.nio.file.FileSystemException:
 
 ---
 
-## 3. 如何获取 CI 构建的 APK
+## 3. 凭证与推送规则（**强制**）
 
-### 3.1 自动构建（每次 push 到 main）
+> 2026-12-10 项目所有者明确要求，违反本条等同越权操作：
 
-`.github/workflows/build-apk.yml`：构建 **debug** APK 并上传 artifact。
+### 3.0 推送必须得到明确指令
 
-下载方式（任选）：
+**本地提交推送到 GitHub 之前，必须得到所有者的明确指令**
+（例如"现在推送""push 到 github"）。不得因为"改了代码""要触发 CI"
+"积压了很多提交"等理由擅自 `git push`。
+
+原因：push 是不可逆的远端操作，会影响 Actions 配额、仓库历史、
+以及他人可见的状态。
+
+**当前状态**：本地提交尚未推送，需所有者明确指令后才执行。
+
+### 3.1 只保留最新 APK
+
+每次构建的 APK **覆盖上一次**，不累积历史版本。三重保证：
+
+1. artifact 名固定为 `tplayer-debug`（不含 commit SHA）。`upload-artifact@v4`
+   对同名 artifact 是**覆盖**语义，旧文件被直接替换
+2. `retention-days: 7` 作为第二道保险
+3. `concurrency` + `cancel-in-progress: true` 取消进行中的旧构建
+
+若要对比两个版本的 APK，需在覆盖前自行下载留存。
+
+### 3.2 获取 APK
 
 ```bash
-# GitHub CLI（推荐）
-gh run download --repo viceren/TPlayer --name tplayer-debug-<SHORT_SHA>
+# GitHub CLI（固定名，拿到的一定是最新一次构建）
+gh run download --repo viceren/TPlayer --name tplayer-debug
 
-# 或网页：Actions → 对应 run → Artifacts → tplayer-debug-<SHORT_SHA>
+# 网页：Actions → 最新一次 run → Artifacts → tplayer-debug
 ```
 
 debug APK **自带 debug 签名**，可直接安装：
 
 ```bash
-adb install -r tplayer-debug-<SHORT_SHA>.apk
-# 或 cli 直接下到设备
 adb install -r app-standard-arm64-v8a-debug.apk
 ```
 
 > `paths-ignore` 已排除 `**.md` / `docs/**`：只改文档的 push 不触发构建。
+> 也可 Actions → "Build APK (downloadable)" → Run workflow 手动触发。
 
-### 3.2 手动触发
-
-Actions → "Build APK (downloadable)" → Run workflow。
-用于本地没改代码、但要重新出一个包含最新 main 的 APK。
+---
 
 ### 3.3 release 包（混淆 + 资源裁剪）
 

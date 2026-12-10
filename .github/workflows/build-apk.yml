@@ -11,6 +11,10 @@ name: Build APK (downloadable)
 #
 # 本 workflow 构建 **debug** APK：debug 变体自带 debug 签名，无需 keystore
 # secret 即可安装到真机。release（混淆/资源裁剪）走 release.yml + secrets。
+#
+# **凭证与推送规则（所有者明确要求，2026-12-10）**：
+#   - 本地提交推送到 GitHub **必须得到所有者的明确指令**，不得擅自 push
+#   - 每次构建的 APK artifact 覆盖上一次，只保留最新（见下方 upload 步骤注释）
 
 on:
   push:
@@ -37,10 +41,6 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Generate short SHA
-        id: sha
-        run: echo "SHORT=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
-
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
@@ -61,10 +61,16 @@ jobs:
       - name: Sanity: unit tests
         run: ./gradlew testStandardDebugUnitTest
 
-      - name: Upload debug APK
+      # **只保留最新 APK**（所有者要求，2026-12-10）：
+      # 1) artifact 名固定为 tplayer-debug（不含 commit SHA）——upload-artifact@v4
+      #    对同名 artifact 是**覆盖**语义，旧的会被替换掉
+      # 2) retention-days 设短（7 天）作为第二道保险
+      # 3) concurrency/cancel-in-progress 保证进行中的旧构建被取消
+      # 下载时用固定名：gh run download --repo viceren/TPlayer --name tplayer-debug
+      - name: Upload debug APK (overwrites previous)
         uses: actions/upload-artifact@v4
         with:
-          name: tplayer-debug-${{ steps.sha.outputs.SHORT }}
+          name: tplayer-debug
           path: app/build/outputs/apk/standard/debug/app-standard-arm64-v8a-debug.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
