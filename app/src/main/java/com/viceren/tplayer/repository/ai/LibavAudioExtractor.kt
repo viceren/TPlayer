@@ -238,17 +238,8 @@ class LibavAudioExtractor(private val context: Context?) {
                 null
             }
             if (info != null && info.size >= 6) {
-                // 与原版一致：[streamIndex, codecId, sampleRate, channels, durationMs, mediaType]
-                list.add(
-                    TrackInfo(
-                        index = info[0],
-                        codecId = info[1],
-                        sampleRate = info[2],
-                        channels = info[3],
-                        durationMs = info[4].toLong(),
-                        mediaType = info[5]
-                    )
-                )
+                // #38：数组→TrackInfo 的映射与长度校验抽到顶层 trackInfoFromRaw（可单测）
+                trackInfoFromRaw(info)?.let { list.add(it) }
             }
         }
         cachedTracks = list
@@ -267,4 +258,29 @@ class LibavAudioExtractor(private val context: Context?) {
         try { pfd?.close() } catch (_: Throwable) {}
         pfd = null
     }
+}
+
+/**
+ * 把 native `trackInfo` 返回的 IntArray 映射为 [LibavAudioExtractor.TrackInfo]。
+ *
+ * #38：抽自 tracks() 的 for 循环内联逻辑。原实现的 `info.size >= 6` 是防
+ * native 返回长度不足的**唯一防线**，与硬编码下标 info[0]..info[5] 一样
+ * 没有测试守护——防线失效会崩在 JNI 边界上（最难查的一类崩溃）。
+ *
+ * 字段顺序（与 native 约定一致，不可改）：
+ * [streamIndex, codecId, sampleRate, channels, durationMs, mediaType]
+ *
+ * @param raw native 返回的 IntArray；null 或长度 < 6 时返回 null，
+ *   调用方应跳过而不是崩在下标越界
+ */
+internal fun trackInfoFromRaw(raw: IntArray?): LibavAudioExtractor.TrackInfo? {
+    if (raw == null || raw.size < 6) return null
+    return LibavAudioExtractor.TrackInfo(
+        index = raw[0],
+        codecId = raw[1],
+        sampleRate = raw[2],
+        channels = raw[3],
+        durationMs = raw[4].toLong(),
+        mediaType = raw[5],
+    )
 }
