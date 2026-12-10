@@ -146,3 +146,41 @@ adb install -r app-standard-arm64-v8a-debug.apk
 | `Could not find <group>:<artifact>:<version>` | 版本号是猜的。先用 `Invoke-WebRequest` 查 maven-metadata.xml 确认存在 |
 | 构建慢到无法忍受 | 推到 CI 跑，本地只留 `compileStandardDebugKotlin` |
 | Room 迁移测试失败但 schema 在 `app/schemas` | `./gradlew stageRoomSchemasForAndroidTest` 重新 staging |
+
+### 5.1 CI 失败排查（2026-12-10 实测经验）
+
+**先判断症状类别**——这决定排查方向，避免在错误的方向上花 20 分钟：
+
+| 症状 | 含义 | 方向 |
+|---|---|---|
+| run `failure` 且 **jobs 列表为空** | workflow 文件语法错误，job 从未启动 | 验证 YAML，别查构建日志 |
+| run `failure` 且有失败 step | 真构建失败 | 看该 step 日志 |
+| run `cancelled` | 被 `concurrency/cancel-in-progress` 取消 | 正常现象 |
+
+**匿名拿不到 logs**（`/actions/runs/{id}/logs` 返回 403，`/jobs` 返回空）。
+可用信息：`GET /repos/{owner}/{repo}/actions/runs`（公开仓库可匿名），
+能看到每个 run 的 status/conclusion/head_sha/时间。
+
+**YAML 裸冒号陷阱（本次实例）**：
+`- name: Sanity: unit tests` 的值含第二个`: `，被当作嵌套 mapping，
+报 `bad indentation of a mapping entry`。修复：值加双引号。
+**凡 name 值里出现冒号都加引号。**
+
+**验证 workflow 的可靠方式**（不依赖 CI）：
+```bash
+# 一次性安装解析器
+npm install js-yaml --prefix /tmp/yamlcheck
+node -e "const y=require('/tmp/yamlcheck/node_modules/js-yaml'),f=require('fs');
+ y.load(f.readFileSync('.github/workflows/build-apk.yml','utf8')) && console.log('YAML OK')"
+```
+本次 6 个 workflow 里只有 `build-apk.yml` 有这个问题，其余全部合法。
+
+**本地复现 CI 命令**（区分"代码问题"与"环境问题"）：
+```bash
+# 删 build 目录模拟 CI 干净工作区，再跑 CI 的同一条命令
+rm -rf app/build build
+./gradlew testStandardDebugUnitTest lintStandardDebug lintVitalStandardRelease assembleStandardRelease
+```
+本次实测：该命令本地全部通过（24 分钟），而 CI 同一 SHA 失败
+→ 判定为 CI 环境问题（最可能是 free runner 的内存/并发限制：
+两个 workflow 同时启动 + R8 fullMode 内存密集）。
