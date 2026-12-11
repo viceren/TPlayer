@@ -192,6 +192,37 @@ adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml
 - [ ] 播放器启动播放无崩溃
 - [ ] `adb logcat -d` 无 `FATAL EXCEPTION` / `NoSuchMethodError`
 
+### 4.4 首次完整执行记录（2026-12-11，迭代 71）
+
+第一次按本文档从零走完整个流程，**全绿**：
+
+| 检查点 | 结果 | 证据 |
+|---|---|---|
+| 下载 CI artifact | ✅ | `tplayer-debug` 78.55MB / 20.5s |
+| 装机 | ✅ | `Success` |
+| 启动 + 触摸滚动无崩溃 | ✅ | logcat 无 `NoSuchMethodError`（compose 混装修复得到确认） |
+| 文件大小格式 | ✅ | UI 文本 `Camera` / `15 Videos` / **`1.0 GB`** |
+| 播放器播放 | ✅ | logcat `playing=true` + 锁屏截图显示 `正在播放` 与媒体控制键 |
+| Room 迁移 + CredentialCrypto | ✅ | **`OK (11 tests)`**（此前 3 个迁移测试一直失败，见 §5.4） |
+
+**流程中踩到并已验证的三件事**：
+
+1. **跑 instrumentation 前必须卸载**（§4 步骤 2 的重要性在此时才显出来）：
+   设备上装着 CI 版而 Gradle 要装自己构建的版，签名不同 →
+   `INSTALL_FAILED_UPDATE_INCOMPATIBLE`。若不先 `adb uninstall`，
+   `connectedStandardDebugAndroidTest` 直接失败。
+   注意 `adb uninstall` 可能报 `DELETE_FAILED_INTERNAL_ERROR`，
+   但 Gradle 的安装仍可能成功（实测如此）——**不要看到 uninstall 失败就放弃**。
+
+2. **设备会自动 Dozing，导致 `uiautomator dump` 拿到空树**：
+   这不代表应用坏了。用 `adb shell input keyevent KEYCODE_WAKEUP` 唤醒，
+   或用 `am start -W` 的 `Status: ok` + logcat 证据判断（本次播放状态
+   就是从 logcat 的 `SeekBarViewModel: ... playing=true` 确认的）。
+
+3. **`screencap` 截图是最终确认手段**：
+   锁屏媒体控制清晰显示文件名 + `正在播放` + 控制键，
+   这是"应用真的在播"最硬的证据，比任何 logcat 都直观。
+
 ---
 
 ## 5. 故障排查速查
